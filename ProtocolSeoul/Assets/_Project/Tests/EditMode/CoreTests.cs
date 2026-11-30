@@ -299,6 +299,25 @@ namespace ProtocolSeoul.Tests
             Assert.AreEqual(0, ledger.CorrectCount);
         }
 
+        // 나이 (C082, 4차 회의 D5): 나이 = 2050 − 출생 연도 (생일 무관). 방문자가 말한 나이 = 통행증 나이 = DB 나이 → 정상이면 통과
+        [Test]
+        public void Age_Is2050MinusBirthYear_SameForPassDbAndJudge()
+        {
+            Assert.AreEqual(56, Portraits.Age(new DateTime(1994, 1, 1)));
+            Assert.AreEqual(56, Portraits.Age(new DateTime(1994, 12, 31)));
+            Assert.AreEqual(25, Portraits.Age(new DateTime(2025, 3, 2)));
+            Assert.AreEqual(56, Portraits.Age(ResidentDatabase.KangBirth), "강00 56세");
+            var db = Db();
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                var v = new VisitorGenerator(db, seed).Generate(Day(1), ErrorKind.None);
+                var r = db.FindByName(v.Pass.Name);
+                Assert.AreEqual(2050 - v.Pass.BirthDate.Year, v.SaidAge, $"seed {seed} 말한 나이");
+                Assert.AreEqual(Portraits.Age(r.BirthDate), Portraits.Age(v.Pass.BirthDate), $"seed {seed} DB 나이");
+                Assert.AreEqual(Verdict.Pass, Rules.Judge(v, Day(1), db).verdict, $"seed {seed} 판정");
+            }
+        }
+
         // 초상 (C038): 모든 주민이 초상을 받고, 초상 캡션의 성별이 주민번호 성별과 같음. 서류 사진 = DB 사진.
         [Test]
         public void EveryResident_HasPortrait_MatchingSexAndAge()
@@ -315,6 +334,81 @@ namespace ProtocolSeoul.Tests
             var v = new VisitorGenerator(db, 9).Generate(Day(1), ErrorKind.None);
             Assert.AreEqual(v.Face, v.Pass.Photo);
             Assert.AreEqual(db.FindByName(v.Pass.Name).Face, v.Pass.Photo);
+        }
+
+        // C115 (C113 F2): 일반 입성자를 seed 1~20 × 모든 일차로 생성. 스토리 방문자(Story != null)는 뺌
+        static List<Visitor> GeneralVisitors(ResidentDatabase db)
+        {
+            var list = new List<Visitor>();
+            foreach (var day in DayConfig.Defaults())
+                for (int seed = 1; seed <= 20; seed++)
+                    list.AddRange(new VisitorGenerator(db, seed).GenerateDay(day).Where(v => v.Story == null));
+            return list;
+        }
+
+        // 예약 목록을 잠시 바꿔 실행하고 원래 목록으로 되돌림
+        static void WithReserved(IEnumerable<int> ids, Action body)
+        {
+            var saved = Portraits.Reserved.ToList();
+            try { Portraits.Reserved.Clear(); Portraits.Reserved.UnionWith(ids); body(); }
+            finally { Portraits.Reserved.Clear(); Portraits.Reserved.UnionWith(saved); }
+        }
+
+        // C115: 예약 목록에 초상 1개를 넣으면 일반 입성자(100명 이상)에서 그 초상 0회. 주민 DB·사진 다름 오류 얼굴도 안 씀
+        [Test]
+        public void ReservedPortrait_NeverUsedByGeneralVisitors()
+        {
+            int top = 0;
+            WithReserved(new int[0], () =>
+            {
+                var before = GeneralVisitors(Db());
+                // 빈 목록일 때 가장 많이 나온 초상을 예약해 봄 (나오던 초상이 사라지는지 확인)
+                top = before.GroupBy(v => v.Face.Portrait).OrderByDescending(g => g.Count()).First().Key;
+                Assert.That(before.Count(v => v.Face.Portrait == top), Is.GreaterThan(0));
+            });
+            WithReserved(new[] { top }, () =>
+            {
+                var db = Db();
+                var after = GeneralVisitors(db);
+                Assert.That(after.Count, Is.GreaterThanOrEqualTo(100), "생성 수");
+                Assert.AreEqual(0, after.Count(v => v.Face.Portrait == top), $"p{top:00} 일반 입성자 얼굴");
+                Assert.AreEqual(0, after.Count(v => v.Pass.Photo.Portrait == top), $"p{top:00} 통행증 사진");
+                foreach (var r in db.All.Where(r => r.Name != ResidentDatabase.KangName && r.Name != ResidentDatabase.JinName))
+                    Assert.AreNotEqual(top, r.Face.Portrait, $"{r.Name} DB 초상");
+            });
+        }
+
+        // C115: 스토리 방문자(강00·진00)는 예약 초상을 그대로 씀
+        [Test]
+        public void ReservedPortrait_StoryVisitorsKeepIt()
+        {
+            var db0 = Db();
+            int kangP = db0.FindByName(ResidentDatabase.KangName).Face.Portrait;
+            int jinP = db0.FindByName(ResidentDatabase.JinName).Face.Portrait;
+            WithReserved(new[] { kangP, jinP }, () =>
+            {
+                var db = Db();
+                Assert.AreEqual(kangP, db.FindByName(ResidentDatabase.KangName).Face.Portrait, "강00 DB");
+                Assert.AreEqual(jinP, db.FindByName(ResidentDatabase.JinName).Face.Portrait, "진00 DB");
+                var day3 = new VisitorGenerator(db, 1).GenerateDay(Day(3));
+                Assert.AreEqual(kangP, day3.Single(v => v.Story == "kang").Face.Portrait, "강00 3일차");
+                Assert.AreEqual(jinP, day3.Single(v => v.Story == "jin").Face.Portrait, "진00 3일차");
+                Assert.AreEqual(0, GeneralVisitors(db).Count(v => v.Face.Portrait == kangP || v.Face.Portrait == jinP), "일반 입성자");
+            });
+        }
+
+        // C115: 빈 목록이면 후보가 예약 기능 전과 같음 (모든 나이·성별에서 allowReserved 여부와 무관)
+        [Test]
+        public void ReservedPortrait_EmptyList_SameCandidates()
+        {
+            WithReserved(new int[0], () =>
+            {
+                for (int age = 0; age <= 100; age++)
+                    foreach (bool male in new[] { true, false })
+                        CollectionAssert.AreEqual(
+                            Portraits.Candidates(age, male, true).Select(e => e.Id).ToList(),
+                            Portraits.Candidates(age, male).Select(e => e.Id).ToList(), $"{age} {male}");
+            });
         }
 
         // C049: 5일차 = 4일차 확인 항목(DB 대조 포함) + 위조문서 판별. 선별소 도장 · 검역소견서 도장이 모양이 다르거나 없으면 신고. 1~4일차엔 도장 판정 없음
@@ -404,6 +498,30 @@ namespace ProtocolSeoul.Tests
             Assert.IsFalse(ledger.Fired);
             ledger.Record(gen.Generate(Day(1), ErrorKind.None), Verdict.Deny); // 실수 5 → 퇴출
             Assert.IsTrue(ledger.Fired);
+        }
+
+        // 세이브 (C079): 저장 내용이 그대로 읽히고, 같은 seed면 같은 방문자가 다시 만들어짐 (불러오기의 전제)
+        [Test]
+        public void SaveData_RoundTrip_AndSameSeedSameVisitors()
+        {
+            var s = new SaveData { DayIndex = 1, InDay = true, VisitorIndex = 2, VisitorCount = 6, Seed = 163, RunTotal = 25, JinChoice = "통과", KangChoice = (int)Verdict.Deny, KangSuicide = true, Chosen = new[] { 0, 1 } };
+            var r = SaveData.FromJson(s.ToJson());
+            Assert.IsNotNull(r);
+            Assert.AreEqual(1, r.DayIndex);
+            Assert.IsTrue(r.InDay);
+            Assert.AreEqual(2, r.VisitorIndex);
+            Assert.AreEqual(163, r.Seed);
+            Assert.AreEqual(25, r.RunTotal);
+            Assert.AreEqual("통과", r.JinChoice);
+            Assert.AreEqual((int)Verdict.Deny, r.KangChoice);
+            Assert.IsTrue(r.KangSuicide);
+            CollectionAssert.AreEqual(new[] { 0, 1 }, r.Chosen);
+            Assert.IsNull(SaveData.FromJson(""));
+            Assert.IsNull(SaveData.FromJson("{\"Version\":999}"));
+
+            var a = new VisitorGenerator(Db(), 163 * 31 + 2).GenerateDay(Day(2));
+            var b = new VisitorGenerator(Db(), 163 * 31 + 2).GenerateDay(Day(2));
+            CollectionAssert.AreEqual(a.Select(v => v.Line + v.Correct + v.Reason).ToList(), b.Select(v => v.Line + v.Correct + v.Reason).ToList());
         }
     }
 }

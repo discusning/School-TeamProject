@@ -1,0 +1,1280 @@
+fileFormatVersion: 2
+guid: 93e276f5181ac784da5e5f74b6d28b95
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 4088273056159102416
+    second: btn_report_kill_0
+  - first:
+      213: 5607046543601133117
+    second: btn_report_kill_1
+  - first:
+      213: 5311283089986195090
+    second: btn_report_kill_2
+  - first:
+      213: 4386921214636595225
+    second: btn_report_kill_3
+  - first:
+      213: 7839729810164151700
+    second: btn_report_kill_4
+  - first:
+      213: -3564092496535653295
+    second: btn_report_kill_5
+  - first:
+      213: 6480176971671738304
+    second: btn_report_kill_6
+  - first:
+      213: -7035088058082510478
+    second: btn_report_kill_7
+  - first:
+      213: 4069060183568621271
+    second: btn_report_kill_8
+  - first:
+      213: 3288398231893336671
+    second: btn_report_kill_9
+  - first:
+      213: 6357852258050168452
+    second: btn_report_kill_10
+  - first:
+      213: 3637980273660380241
+    second: btn_report_kill_11
+  - first:
+      213: -7462939638161891671
+    second: btn_report_kill_12
+  - first:
+      213: -8033805058463151260
+    second: btn_report_kill_13
+  - first:
+      213: 8676186979248919047
+    second: btn_report_kill_14
+  - first:
+      213: -2845568715225707724
+    second: btn_report_kill_15
+  - first:
+      213: -1513680106289021932
+    second: btn_report_kill_16
+  - first:
+      213: 1456028093645933099
+    second: btn_report_kill_17
+  - first:
+      213: -4346306304155824160
+    second: btn_report_kill_18
+  - first:
+      213: 7263597880622953453
+    second: btn_report_kill_19
+  - first:
+      213: 3995575164772978653
+    second: btn_report_kill_20
+  - first:
+      213: 2663331039704617491
+    second: btn_report_kill_21
+  - first:
+      213: 7773224034097160363
+    second: btn_report_kill_22
+  - first:
+      213: -4875222443802659337
+    second: btn_report_kill_23
+  - first:
+      213: -5319294430914869506
+    second: btn_report_kill_24
+  - first:
+      213: 2321920387397048997
+    second: btn_report_kill_25
+  - first:
+      213: 2509257041145430271
+    second: btn_report_kill_26
+  - first:
+      213: -5623006524105381281
+    second: btn_report_kill_27
+  - first:
+      213: 4092135716907414888
+    second: btn_report_kill_28
+  - first:
+      213: 8328842271120496988
+    second: btn_report_kill_29
+  - first:
+      213: 6896264949410358146
+    second: btn_report_kill_30
+  - first:
+      213: 4854325544027740177
+    second: btn_report_kill_31
+  - first:
+      213: 7242180103826428477
+    second: btn_report_kill_32
+  - first:
+      213: -1990225869245601978
+    second: btn_report_kill_33
+  - first:
+      213: -8901880698359244659
+    second: btn_report_kill_34
+  - first:
+      213: 4485318278295480381
+    second: btn_report_kill_35
+  - first:
+      213: -7500382341475441033
+    second: btn_report_kill_36
+  - first:
+      213: -2798223926704386065
+    second: btn_report_kill_37
+  - first:
+      213: -9048681810248070031
+    second: btn_report_kill_38
+  - first:
+      213: -2978719498462565849
+    second: btn_report_kill_39
+  - first:
+      213: -6021694488763558172
+    second: btn_report_kill_40
+  - first:
+      213: -6282707697877427504
+    second: btn_report_kill_41
+  - first:
+      213: 8595023508655238688
+    second: btn_report_kill_42
+  - first:
+      213: -272701420962695248
+    second: btn_report_kill_43
+  - first:
+      213: -3194156375139002349
+    second: btn_report_kill_44
+  - first:
+      213: 7676102693483112273
+    second: btn_report_kill_45
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 1
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 2
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 4096
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: btn_report_kill_0
+      rect:
+        serializedVersion: 2
+        x: 185
+        y: 602
+        width: 74
+        height: 96
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0d5f9291fa67cb830800000000000000
+      internalID: 4088273056159102416
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_1
+      rect:
+        serializedVersion: 2
+        x: 312
+        y: 554
+        width: 136
+        height: 147
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d366d6ebf1b30dd40800000000000000
+      internalID: 5607046543601133117
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_2
+      rect:
+        serializedVersion: 2
+        x: 442
+        y: 595
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 29e8a2874d775b940800000000000000
+      internalID: 5311283089986195090
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_3
+      rect:
+        serializedVersion: 2
+        x: 450
+        y: 586
+        width: 14
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9181a001a9971ec30800000000000000
+      internalID: 4386921214636595225
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_4
+      rect:
+        serializedVersion: 2
+        x: 557
+        y: 564
+        width: 25
+        height: 51
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 495ffd5c9b05ccc60800000000000000
+      internalID: 7839729810164151700
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_5
+      rect:
+        serializedVersion: 2
+        x: 602
+        y: 562
+        width: 12
+        height: 35
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1547b5df1ccc98ec0800000000000000
+      internalID: -3564092496535653295
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_6
+      rect:
+        serializedVersion: 2
+        x: 629
+        y: 568
+        width: 22
+        height: 33
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0c7192e4f963ee950800000000000000
+      internalID: 6480176971671738304
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_7
+      rect:
+        serializedVersion: 2
+        x: 647
+        y: 594
+        width: 22
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 27936664fa85e5e90800000000000000
+      internalID: -7035088058082510478
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_8
+      rect:
+        serializedVersion: 2
+        x: 649
+        y: 607
+        width: 12
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7de1b4b9da4387830800000000000000
+      internalID: 4069060183568621271
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_9
+      rect:
+        serializedVersion: 2
+        x: 700
+        y: 677
+        width: 118
+        height: 27
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f52660ce4ccb2ad20800000000000000
+      internalID: 3288398231893336671
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_10
+      rect:
+        serializedVersion: 2
+        x: 756
+        y: 586
+        width: 210
+        height: 116
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 486de7f71f0ab3850800000000000000
+      internalID: 6357852258050168452
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_11
+      rect:
+        serializedVersion: 2
+        x: 1209
+        y: 610
+        width: 162
+        height: 92
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 154c767b8c3bc7230800000000000000
+      internalID: 3637980273660380241
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_12
+      rect:
+        serializedVersion: 2
+        x: 1259
+        y: 569
+        width: 17
+        height: 42
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9ae9d2f70ff4e6890800000000000000
+      internalID: -7462939638161891671
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_13
+      rect:
+        serializedVersion: 2
+        x: 1416
+        y: 584
+        width: 11
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 46b419f3dd0328090800000000000000
+      internalID: -8033805058463151260
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_14
+      rect:
+        serializedVersion: 2
+        x: 1420
+        y: 589
+        width: 13
+        height: 30
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7025007d612086870800000000000000
+      internalID: 8676186979248919047
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_15
+      rect:
+        serializedVersion: 2
+        x: 1430
+        y: 675
+        width: 33
+        height: 26
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 43bc10974528288d0800000000000000
+      internalID: -2845568715225707724
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_16
+      rect:
+        serializedVersion: 2
+        x: 1462
+        y: 691
+        width: 11
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 41c311196f35efae0800000000000000
+      internalID: -1513680106289021932
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_17
+      rect:
+        serializedVersion: 2
+        x: 1502
+        y: 616
+        width: 60
+        height: 73
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b2a41c836d9d43410800000000000000
+      internalID: 1456028093645933099
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_18
+      rect:
+        serializedVersion: 2
+        x: 1592
+        y: 580
+        width: 36
+        height: 34
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0ef40cfa171dea3c0800000000000000
+      internalID: -4346306304155824160
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_19
+      rect:
+        serializedVersion: 2
+        x: 1617
+        y: 588
+        width: 67
+        height: 98
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: de3bfc9c9cb7dc460800000000000000
+      internalID: 7263597880622953453
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_20
+      rect:
+        serializedVersion: 2
+        x: 1633
+        y: 586
+        width: 7
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ddf8aa16172237730800000000000000
+      internalID: 3995575164772978653
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_21
+      rect:
+        serializedVersion: 2
+        x: 1679
+        y: 561
+        width: 156
+        height: 136
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3129ddc387d06f420800000000000000
+      internalID: 2663331039704617491
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_22
+      rect:
+        serializedVersion: 2
+        x: 1792
+        y: 584
+        width: 15
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ba0e3ef131a00eb60800000000000000
+      internalID: 7773224034097160363
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_23
+      rect:
+        serializedVersion: 2
+        x: 1802
+        y: 592
+        width: 7
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7f57124740bb75cb0800000000000000
+      internalID: -4875222443802659337
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_24
+      rect:
+        serializedVersion: 2
+        x: 1886
+        y: 564
+        width: 96
+        height: 134
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ef60b9dd5e11e26b0800000000000000
+      internalID: -5319294430914869506
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_25
+      rect:
+        serializedVersion: 2
+        x: 44
+        y: 26
+        width: 1051
+        height: 549
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5aad98f4a4e193020800000000000000
+      internalID: 2321920387397048997
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_26
+      rect:
+        serializedVersion: 2
+        x: 442
+        y: 563
+        width: 12
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ff00f9bfbfba2d220800000000000000
+      internalID: 2509257041145430271
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_27
+      rect:
+        serializedVersion: 2
+        x: 591
+        y: 564
+        width: 13
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f5aaef8bb5117f1b0800000000000000
+      internalID: -5623006524105381281
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_28
+      rect:
+        serializedVersion: 2
+        x: 1921
+        y: 562
+        width: 13
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 86574f2e0cf2ac830800000000000000
+      internalID: 4092135716907414888
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_29
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 23
+        width: 972
+        height: 510
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c591560eaedf59370800000000000000
+      internalID: 8328842271120496988
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_30
+      rect:
+        serializedVersion: 2
+        x: 1200
+        y: 532
+        width: 887
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 283e49afe6474bf50800000000000000
+      internalID: 6896264949410358146
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_31
+      rect:
+        serializedVersion: 2
+        x: 1159
+        y: 235
+        width: 9
+        height: 266
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 118d0ebec570e5340800000000000000
+      internalID: 4854325544027740177
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_32
+      rect:
+        serializedVersion: 2
+        x: 690
+        y: 130
+        width: 9
+        height: 17
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d32d9f70f64618460800000000000000
+      internalID: 7242180103826428477
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_33
+      rect:
+        serializedVersion: 2
+        x: 861
+        y: 128
+        width: 7
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 647a2d8dd1c4164e0800000000000000
+      internalID: -1990225869245601978
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_34
+      rect:
+        serializedVersion: 2
+        x: 1727
+        y: 132
+        width: 16
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d8814654baa267480800000000000000
+      internalID: -8901880698359244659
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_35
+      rect:
+        serializedVersion: 2
+        x: 1971
+        y: 128
+        width: 7
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d386e5ab53d0f3e30800000000000000
+      internalID: 4485318278295480381
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_36
+      rect:
+        serializedVersion: 2
+        x: 153
+        y: 113
+        width: 7
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7766eb8cff949e790800000000000000
+      internalID: -7500382341475441033
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_37
+      rect:
+        serializedVersion: 2
+        x: 678
+        y: 85
+        width: 45
+        height: 36
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fef49ce0a26ba29d0800000000000000
+      internalID: -2798223926704386065
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_38
+      rect:
+        serializedVersion: 2
+        x: 1993
+        y: 106
+        width: 21
+        height: 17
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 17c00a6e5df9c6280800000000000000
+      internalID: -9048681810248070031
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_39
+      rect:
+        serializedVersion: 2
+        x: 1993
+        y: 91
+        width: 9
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 72aeb98e56679a6d0800000000000000
+      internalID: -2978719498462565849
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_40
+      rect:
+        serializedVersion: 2
+        x: 2003
+        y: 95
+        width: 7
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4e6125b44c4ae6ca0800000000000000
+      internalID: -6021694488763558172
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_41
+      rect:
+        serializedVersion: 2
+        x: 255
+        y: 71
+        width: 17
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0da5760d2a65fc8a0800000000000000
+      internalID: -6282707697877427504
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_42
+      rect:
+        serializedVersion: 2
+        x: 1386
+        y: 66
+        width: 13
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 02ee68db758a74770800000000000000
+      internalID: 8595023508655238688
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_43
+      rect:
+        serializedVersion: 2
+        x: 1681
+        y: 65
+        width: 11
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0b736c1a08b273cf0800000000000000
+      internalID: -272701420962695248
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_44
+      rect:
+        serializedVersion: 2
+        x: 2051
+        y: 63
+        width: 9
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3185ace33b31ca3d0800000000000000
+      internalID: -3194156375139002349
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_report_kill_45
+      rect:
+        serializedVersion: 2
+        x: 221
+        y: 47
+        width: 11
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 157ea70eabef68a60800000000000000
+      internalID: 7676102693483112273
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable: {}
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

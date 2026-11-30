@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace ProtocolSeoul.Game
 {
     // 방문자 얼굴. 초상 그림(Art/Portraits/Resources/Portraits/pNN.png, C038)이 있으면 그림, 없으면 도형 얼굴.
-    // 외부인: 같은 초상을 좌우 반전(EyeOffset ≠ 0)하거나 위로 늘림(Neck = 1, 목이 길어 보임) — 보고서 9-6.
+    // 외부인: 같은 초상을 좌우 반전, 목 김(Neck = 1)은 반전 + 위로 늘림 — 보고서 9-6, C081.
     public static class FaceView
     {
         static readonly Color[] Skins = { new(0.96f, 0.82f, 0.68f), new(0.87f, 0.69f, 0.52f), new(0.72f, 0.53f, 0.38f), new(0.55f, 0.39f, 0.28f) };
@@ -13,7 +13,12 @@ namespace ProtocolSeoul.Game
         static readonly Color Coat = new(0.28f, 0.33f, 0.3f);
         static readonly Color Eye = new(0.08f, 0.08f, 0.1f);
         public const float PortraitAspect = 0.75f; // 초상 그림 3:4
-        const float NeckStretch = 1.12f;
+        const float NeckStretch = 1.2f; // C081: 1.12는 아래가 잘려 거의 안 보였음
+
+        // C081: 외부인(얼굴 이상)은 모두 좌우 반전. 목 김(Neck = 1)은 반전 + 세로 늘림.
+        // 전에는 Neck 외부인(절반)이 반전 없이 12%만 늘어나 부스에서 서류 사진과 같아 보였음 (4차 회의 시연 버그)
+        public static Vector3 PortraitScale(Face f) =>
+            new(f.EyeOffset != 0 || f.Neck != 0 ? -1f : 1f, f.Neck == 1 ? NeckStretch : 1f, 1f);
 
         static readonly Dictionary<int, Sprite> _portraits = new();
 
@@ -31,6 +36,7 @@ namespace ProtocolSeoul.Game
         public static void Draw(Transform area, Face f, Color bg, bool topAlign = false)
         {
             Ui.Clear(area);
+            if (topAlign) { LastTop = null; LastTopImage = null; }
             var portrait = Portrait(f.Portrait);
             if (portrait != null) { if (topAlign) DrawPortraitTop(area, f, portrait); else DrawPortrait(area, f, portrait); return; }
 
@@ -69,15 +75,19 @@ namespace ProtocolSeoul.Game
             var fit = img.gameObject.AddComponent<AspectRatioFitter>();
             fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             fit.aspectRatio = s.rect.width / s.rect.height;
-            rt.localScale = new Vector3(f.EyeOffset != 0 ? -1f : 1f, f.Neck == 1 ? NeckStretch : 1f, 1f);
+            rt.localScale = PortraitScale(f);
         }
 
-        // 부스 초상: 칸 폭을 꽉 채움 (3:4 유지). 위를 맞추고 넘치는 아래쪽을 자름
+        // C137: 인물이 그림 아래쪽에 작게 그려진 초상 (위 빈 벽이 큼). 위 맞춤이면 머리 윗부분만 보여 아래(어깨)를 칸 아래에 맞춤
+        static readonly HashSet<int> BottomAlign = new() { 29 };
+
+        // 부스 초상: 칸 폭을 꽉 채움 (3:4 유지). 위를 맞추고 넘치는 아래쪽을 자름 (BottomAlign은 아래를 맞추고 위를 자름)
         static void DrawPortraitTop(Transform area, Face f, Sprite s)
         {
             if (area.GetComponent<RectMask2D>() == null) area.gameObject.AddComponent<RectMask2D>();
-            var holder = Ui.Rect(area, "PortraitTop", 0, 1, 1, 1);
-            holder.pivot = new Vector2(0.5f, 1f);
+            bool bottom = BottomAlign.Contains(f.Portrait);
+            var holder = bottom ? Ui.Rect(area, "PortraitTop", 0, 0, 1, 0) : Ui.Rect(area, "PortraitTop", 0, 1, 1, 1);
+            holder.pivot = new Vector2(0.5f, bottom ? 0f : 1f);
             var hf = holder.gameObject.AddComponent<AspectRatioFitter>();
             hf.aspectMode = AspectRatioFitter.AspectMode.WidthControlsHeight;
             hf.aspectRatio = s.rect.width / s.rect.height;
@@ -86,7 +96,12 @@ namespace ProtocolSeoul.Game
             var rt = img.rectTransform;
             rt.pivot = new Vector2(0.5f, 1f); // 목 늘림(외부인)도 위 기준 → 머리 위가 잘리지 않음
             rt.anchoredPosition = Vector2.zero;
-            rt.localScale = new Vector3(f.EyeOffset != 0 ? -1f : 1f, f.Neck == 1 ? NeckStretch : 1f, 1f);
+            rt.localScale = PortraitScale(f);
+            LastTop = holder; LastTopImage = img;
         }
+
+        // 마지막으로 그린 부스 초상 (입장·퇴장 움직임용, C120). holder를 옮기고 img 색으로 검정 실루엣 ↔ 원래 색
+        public static RectTransform LastTop;
+        public static Image LastTopImage;
     }
 }

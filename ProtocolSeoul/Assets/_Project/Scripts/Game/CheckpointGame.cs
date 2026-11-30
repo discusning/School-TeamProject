@@ -26,7 +26,8 @@ namespace ProtocolSeoul.Game
     {
         // Art: 항목 칸 그림 3상태 (0 기본 · 1 선택됨 노랑 · 2 불일치 빨강). 없으면 색으로 표시.
         // Tints: 3상태 색을 따로 쓰는 칸 (대화 로그 말풍선 — 흰 글자가 읽히도록 어두운 색)
-        class FieldCell { public Source Src; public Field Field; public Image Bg; public Color Normal; public Sprite[] Art; public Color[] Tints; }
+        // Frame·FrameArt: 칸 위에 얹는 틀 그림 3상태 (초상 칸 틀 05번 · 사진 칸 24번, C123). 있으면 칸 색은 칠하지 않고 틀만 바꿈
+        class FieldCell { public Source Src; public Field Field; public Image Bg; public Color Normal; public Sprite[] Art; public Color[] Tints; public Image Frame; public Sprite[] FrameArt; }
 
         static readonly Color BadColor = new(1f, 0.55f, 0.45f);
         static readonly Color[] LogTints = { new(0f, 0f, 0f, 0.55f), new(0.5f, 0.4f, 0.05f, 0.9f), new(0.6f, 0.12f, 0.1f, 0.9f) };
@@ -34,6 +35,7 @@ namespace ProtocolSeoul.Game
         static void Paint(FieldCell c, int state)
         {
             if (c?.Bg == null) return;
+            if (c.Frame != null && c.FrameArt != null) { c.Frame.sprite = c.FrameArt[state]; return; }
             if (c.Tints != null) { c.Bg.color = c.Tints[state]; return; }
             if (c.Art != null && c.Art[state] != null) { c.Bg.sprite = c.Art[state]; c.Bg.color = Color.white; return; }
             c.Bg.color = state == 0 ? c.Normal : state == 1 ? Ui.Pick : BadColor;
@@ -46,6 +48,89 @@ namespace ProtocolSeoul.Game
         {
             var a = new[] { Ui.Art($"cell_{k}_normal", 14), Ui.Art($"cell_{k}_pick", 14), Ui.Art($"cell_{k}_bad", 14) };
             return a[0] == null ? null : a;
+        }
+
+        // 받은 UI 그림 (C123, 11/29 zip). 한 장에 상태 칸이 나란히 있어 칸마다 잘라 씀 (원본 왼쪽 위 기준 px, 그림이 있는 범위만)
+        //   초상 칸 틀 05_초상칸틀_2 (2172×724): 기본 · 선택됨 · 불일치. 세트 _1·_2 중 _2 (통과·거부 금속판과 같은 느낌 — 가정)
+        static Sprite[] PortraitFrameArt => Ui.ArtParts("frame_portrait", new RectInt(30, 25, 663, 670), new RectInt(754, 25, 663, 670), new RectInt(1479, 25, 663, 670));
+        //   사진 칸 24_사진칸 (1881×836): 기본 · 선택됨 · 불일치 (점선 틀, 가운데 투명)
+        static Sprite[] PhotoFrameArt => Ui.ArtParts("photo_cell", new RectInt(49, 57, 539, 720), new RectInt(671, 57, 539, 720), new RectInt(1293, 57, 539, 720));
+        //   검사 안내 줄 09_검사안내줄_1 (2135×736): 안내 · 일치 · 불일치 · 관련 없음 (위→아래). 세트 _1 (가정)
+        static Sprite[] InspectLineArtSet => Ui.ArtParts("inspect_line", new RectInt(27, 32, 2081, 160), new RectInt(27, 210, 2081, 154), new RectInt(27, 382, 2081, 154), new RectInt(27, 555, 2081, 153));
+        //   신고·제거 버튼 20-21_신고제거버튼 (2172×724): 왼쪽 신고 · 오른쪽 제거, 상태 1종 (마우스 올림·클릭·비활성은 색 변화)
+        static Sprite ReportArt => Ui.ArtPart("btn_report_kill", 52, 192, 951, 328);
+        static Sprite KillArt => Ui.ArtPart("btn_report_kill", 1168, 192, 952, 328);
+        //   자물쇠 가림 (C125): 그림에 자물쇠가 늘 그려져 있음 → 켜진 때는 자물쇠 자리(칸 기준 x 760~868, y 44~182)를 같은 판의 빈 금속 부분으로 덮음.
+        //   위 조각은 바로 왼쪽(x 642~750)의 같은 줄, 아래 조각은 바로 아래(y 182~226)의 같은 열. 잠긴 때는 덮개를 숨겨 원래 자물쇠가 보임
+        static Sprite[] LockCoverArt(int ox) => Ui.ArtParts("btn_report_kill", new RectInt(ox + 642, 236, 108, 94), new RectInt(ox + 760, 374, 108, 44));
+        //   C128 (받은 그대로 적용): 택일·칸 자리는 ReceivedArt.cs 한 곳. 단말기 탭 0 선택됨 · 1 선택 안 됨
+        static Sprite[] TabArt => Ui.ArtParts(ReceivedArt.Name("term_tab", ReceivedArt.TermTab), ReceivedArt.TabOn, ReceivedArt.TabOff);
+        static RectInt CertR => ReceivedArt.CertRect;
+        static Sprite CertArt => Ui.ArtPart(ReceivedArt.Name("cert", ReceivedArt.Cert), CertR.x, CertR.y, CertR.width, CertR.height);
+        // 검역 소견서 그림 안 자리 (원본 1536×1024 px → 잘라 낸 그림 기준 비율 x0, y0, x1, y1. y는 아래가 0)
+        static Vector4 CertBox(float x0, float y0, float x1, float y1) =>
+            new((x0 - CertR.x) / CertR.width, 1f - (y1 - CertR.y) / CertR.height, (x1 - CertR.x) / CertR.width, 1f - (y0 - CertR.y) / CertR.height);
+
+        // 칸 위에 틀 그림을 얹음 (그림 비율 유지, 칸 가운데). 얼굴 그림을 그린 뒤 불러야 틀이 얼굴 위에 보임
+        static void AddFrame(FieldCell cell, Sprite[] art)
+        {
+            if (cell == null || art == null) return;
+            var fit = Ui.Fit(cell.Bg.transform, "Frame", 0, 0, 1, 1, art[0].rect.width / art[0].rect.height);
+            var img = fit.gameObject.AddComponent<Image>();
+            img.sprite = art[0];
+            img.raycastTarget = false;
+            cell.Frame = img;
+            cell.FrameArt = art;
+        }
+
+        // 신고·제거 버튼에 받은 그림을 씀. 글자는 그림 가운데 회색 글줄 칸 (그림 기준 x 0.368~0.773, y 0.378~0.576)
+        //   lockCover가 있으면 자물쇠 덮개를 만들어 돌려줌 (켜진 때 보임 · 잠긴 때 숨김, C125)
+        static GameObject ArtButton(Button b, Sprite art, Sprite[] lockCover)
+        {
+            if (b == null || art == null) return null;
+            var area = Ui.Fit(b.transform.parent, b.name + "Area", 0, 0, 1, 1, art.rect.width / art.rect.height);
+            var rt = (RectTransform)area.parent;
+            var br = b.image.rectTransform;
+            rt.anchorMin = br.anchorMin; rt.anchorMax = br.anchorMax; rt.offsetMin = br.offsetMin; rt.offsetMax = br.offsetMax;
+            rt.SetSiblingIndex(br.GetSiblingIndex());
+            br.SetParent(area, false);
+            br.anchorMin = Vector2.zero; br.anchorMax = Vector2.one; br.offsetMin = br.offsetMax = Vector2.zero;
+            b.image.sprite = art;
+            b.image.color = Color.white;
+            // 마우스 올림·클릭·사용 불가 (그림 1종, C123 재작업): 흰 그림에 1보다 큰 색을 곱하면 잘려 변화가 없음 →
+            //   버튼 그림 모양으로 가린 덮개 한 장의 색만 바꿈 (올림 밝게 · 클릭 어둡게 · 불가 더 어둡게). 그림 자체 색은 그대로
+            var t = b.GetComponentInChildren<Text>();
+            b.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            var tint = Ui.Box(b.transform, "StateTint", 0, 0, 1, 1, Color.white);
+            tint.raycastTarget = false;
+            tint.transform.SetSiblingIndex(0); // 글자 아래
+            // 자물쇠 덮개 (C125): 덮개 색(올림·클릭·불가)보다 아래에 깔아 같이 밝아지고 어두워짐
+            GameObject cover = null;
+            if (lockCover != null)
+            {
+                float w = art.rect.width, h = art.rect.height;
+                cover = Ui.Rect(b.transform, "LockCover", 0, 0, 1, 1).gameObject;
+                cover.transform.SetSiblingIndex(0);
+                Ui.Picture(cover.transform, "Top", 760f / w, 1f - 138f / h, 868f / w, 1f - 44f / h, lockCover[0]);
+                Ui.Picture(cover.transform, "Bottom", 760f / w, 1f - 182f / h, 868f / w, 1f - 138f / h, lockCover[1]);
+            }
+            b.targetGraphic = tint;
+            b.transition = Selectable.Transition.ColorTint;
+            var cb = b.colors;
+            cb.normalColor = new Color(1f, 1f, 1f, 0f);
+            cb.selectedColor = new Color(1f, 1f, 1f, 0f);
+            cb.highlightedColor = new Color(1f, 1f, 1f, 0.04f); // 선형 색 공간이라 작은 값도 밝게 보임
+            cb.pressedColor = new Color(0f, 0f, 0f, 0.35f);
+            cb.disabledColor = new Color(0f, 0f, 0f, 0.45f);
+            cb.colorMultiplier = 1f;
+            cb.fadeDuration = 0.05f;
+            b.colors = cb;
+            var tr = t.rectTransform;
+            tr.anchorMin = new Vector2(0.368f, 0.378f); tr.anchorMax = new Vector2(0.773f, 0.576f);
+            tr.offsetMin = tr.offsetMax = Vector2.zero;
+            Ui.Shrink(t, 10);
+            t.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.7f);
+            return cover;
         }
         const float PassAspect = 1536f / 1024f, DbAspect = 1598f / 984f;
         // 통행증 그림(1536×1024)의 제목 글줄 칸 (테두리 안쪽 x 270~1265, 높이는 테두리 가운데 y 90~164) — 그림 기준 비율 (x0, y0, x1, y1)
@@ -66,6 +151,8 @@ namespace ProtocolSeoul.Game
 
         Text _header, _counter, _rule, _speech, _inspectLine, _inspectBtnText, _verdictText, _verdictWhy;
         Button _inspectBtn;
+        InspectLineArt _lineArt;
+        void LineKind(int k) { if (_lineArt != null) _lineArt.Set(k); }
         Sprite[] _inspectArtOff, _inspectArtOn;
         Sprite _bandOk, _bandBad, _boothBg;
         Text _who;
@@ -102,7 +189,89 @@ namespace ProtocolSeoul.Game
         bool _suicidePending;  // 4일차 강00 반려 직후 강00의 자살 장면을 띄울 차례 (분기 C)
         bool _kangSuicide;     // 강00의 자살을 봄 (조직/범죄 엔딩 루트 진행 가능, 분기 C)
 
-        void SetVerdictButtons(bool on) { _passBtn.interactable = _denyBtn.interactable = _killBtn.interactable = _reportBtn.interactable = on; }
+        // 제거·신고 잠김 (C125): 잠긴 때는 누를 수 없고 자물쇠 그림이 보임. 켜진 때는 자물쇠를 덮음.
+        //   규칙 — 제거: 1일차부터 켜짐 (1주차 스토리 261122 "1일차 통과, 거부, 사살 버튼 활성화"). 신고: 5일차부터 보임 (같은 문서 "신고 버튼 활성화", 1~4일차 숨김 C057).
+        //   스토리 인물(3일차 진00·강00, 4일차 강00)은 통과·거부만 (C085) → 이때 제거·신고 잠김
+        GameObject _killLock, _reportLock;
+        // 영역 이름 머리글 (NPC 영역·대화창·서류 검토·단말기·최종 처분): 개발용 글이라 화면에서 숨김 (C042 개발 할 일 1, C125 — 디자인 D1 답 없음, 가정)
+        const bool ZoneNames = false;
+        bool VerdictLocked => _visitors != null && _vi >= 0 && _vi < _visitors.Count && IsStory(V);
+        void SetVerdictButtons(bool on)
+        {
+            _passBtn.interactable = _denyBtn.interactable = on;
+            bool locked = VerdictLocked;
+            _killBtn.interactable = _reportBtn.interactable = on && !locked;
+            if (_killLock != null) _killLock.SetActive(!locked);
+            if (_reportLock != null) _reportLock.SetActive(!locked);
+        }
+
+        // 스토리 대사 (4차 회의 261124 안건 1, C085): 페이퍼 플리즈처럼 대사가 나오는 동안 판정 버튼 · 서류 · 검사 모드 · 단말기 탭을 잠금.
+        //   대사만 하는 인물 (3일차 강00 귓속말 · 4일차 강00의 사례): 판정 없음. 대사가 끝나면 스스로 나감 (다음 방문자 버튼 없음)
+        //   서류를 내는 인물 (3일차 진00 · 4일차 위조 서류 강00): 대사 뒤 "올바르게 들어온 사람인지"만 판단 → 통과 · 거부만 누를 수 있음
+        // 대사 한 줄은 글자 수만큼 보여 줌. 대화창을 클릭하면 다음 줄로 넘어감 (시간·넘기기는 가정)
+        bool _talking, _leaving, _talkSkip;
+        Coroutine _talkCo;
+        const float TalkPerChar = 0.07f, TalkMin = 1.6f, TalkMax = 7f, LeaveDelay = 1.2f;
+        static bool IsStory(Visitor v) => v.Story != null;
+        static bool TalkOnly(Visitor v) => v.Story == "kang" || v.Story == VisitorGenerator.KangThanks;
+        const string TalkLockHint = "대사가 끝나면 조작할 수 있습니다";
+
+        // 대사가 나오는 동안 잠금: 판정 버튼 · 단말기 탭 누를 수 없음 (서류 · 칸 · 검사 모드는 각 함수에서 막음)
+        void SetTalking(bool on)
+        {
+            _talking = on;
+            if (on) { SetVerdictButtons(false); SetInspect(false); }
+            foreach (var b in _termTabs) b.interactable = !on;
+        }
+
+        void StopTalk()
+        {
+            if (_talkCo != null) StopCoroutine(_talkCo);
+            _talkCo = null;
+            _leaving = _talkSkip = false;
+            SetTalking(false);
+        }
+
+        // 잠긴 동안 누르면 안내 줄에 이유를 띄움
+        bool TalkBlocked()
+        {
+            if (!_talking) return false;
+            _inspectLine.text = TalkLockHint;
+            _inspectLine.color = Ui.Pick;
+            return true;
+        }
+
+        IEnumerator StoryTalk(List<(bool player, string text)> lines)
+        {
+            SetTalking(true);
+            string who = V.PassMissing ? "방문자" : V.Pass.Name;
+            _speech.text = "";
+            foreach (var (player, text) in lines)
+            {
+                AddBubble(player, player ? "플레이어" : who, text);
+                if (!player) _speech.text = text; // 대화창은 방문자 말만 (플레이어 말은 대화 로그에)
+                float wait = Mathf.Clamp(text.Length * TalkPerChar, TalkMin, TalkMax);
+                _talkSkip = false;
+                for (float t = 0f; t < wait && !_talkSkip; t += Time.deltaTime) yield return null;
+            }
+            if (TalkOnly(V))
+            {
+                // 대사가 끝나면 스스로 나감 (잠금은 나갈 때까지 유지)
+                _leaving = true;
+                yield return new WaitForSeconds(LeaveDelay);
+                if (_walkOn) { StopWalk(); yield return ExitWalk(false); } // 대사만 하는 인물도 검정이 되며 왼쪽으로 나감 (C120)
+                _talkCo = null;
+                _leaving = false;
+                SetTalking(false);
+                if (_overlay == null) Advance();
+                yield break;
+            }
+            _talkCo = null;
+            SetTalking(false);
+            _inspectLine.text = "";
+            // 스토리 인물은 올바르게 들어온 사람인지만 판단: 통과 · 거부 (제거 · 신고는 누를 수 없음)
+            _passBtn.interactable = _denyBtn.interactable = true;
+        }
         static string Who(Visitor v) => v.PassMissing ? "(통행증 없음)" : v.Pass.Name;
 
         // 서류 연출 (3차 회의 261117): 작은 서류가 위에서 내려오고, 클릭하면 서류 검토 영역 가득 확대
@@ -117,6 +286,35 @@ namespace ProtocolSeoul.Game
 
         AudioSource _audio;
         AudioClip _stamp, _buzz, _ding, _tick;
+        AudioClip _gunshot; // 제거 퇴장의 총소리 자리 (C120). 소리 파일을 받으면 여기에 넣음. 없으면 Play가 아무것도 안 함
+
+        // ───────────── 방문자 입장·퇴장 실루엣 (C120, 노단비 11/26 답 2·3·4·10번). 조정값은 VisitorWalk.cs 맨 위 ─────────────
+        Coroutine _walkCo;
+        bool _walkOn = true; // 예전 확인 실행(-shots·-uicheck 등)은 초상이 늘 보이는 화면 기준이라 끔. -walkcheck는 켬
+
+        void StopWalk()
+        {
+            if (_walkCo != null) StopCoroutine(_walkCo);
+            _walkCo = null;
+        }
+
+        void StartEnter()
+        {
+            StopWalk();
+            if (!_walkOn || FaceView.LastTop == null) return;
+            FaceView.LastTopImage.color = VisitorWalk.EnterColor(0f);
+            FaceView.LastTop.anchoredPosition = new Vector2(_boothFace.rect.width, 0f);
+            _walkCo = StartCoroutine(VisitorWalk.Enter(FaceView.LastTop, FaceView.LastTopImage, _boothFace.rect.width));
+        }
+
+        IEnumerator ExitWalk(bool kill) => VisitorWalk.Exit(FaceView.LastTop, FaceView.LastTopImage, _boothFace.rect.width, kill, () => Play(_gunshot));
+
+        void StartExit(bool kill)
+        {
+            StopWalk();
+            if (!_walkOn || FaceView.LastTop == null) return;
+            _walkCo = StartCoroutine(ExitWalk(kill));
+        }
 
         Visitor V => _visitors[_vi];
         Resident Record => V.PassMissing ? null : _db.FindByName(V.Pass.Name);
@@ -143,8 +341,148 @@ namespace ProtocolSeoul.Game
         {
             string shots = ArgStr("-shots");
             if (shots != null) Application.runInBackground = true; // 창이 앞에 없어도 자동 촬영이 멈추지 않게
-            ShowDayIntro();
+            // 저장 파일: 기본 persistentDataPath/save.json, -savefile <경로>로 바꿈.
+            // 확인 실행(-shots·-keycheck·-dragcheck·-daycheck·-savecheck)은 기본 save.json을 쓰지 않음 (C095):
+            //   -savefile이 없으면 -savecheck는 <폴더>/save.json, 나머지는 저장하지 않음
+            string keyCheck = ArgStr("-keycheck");
+            string dragCheck = ArgStr("-dragcheck");
+            string check = ArgStr("-savecheck");
+            string dayCheck = ArgStr("-daycheck");
+            string uiCheck = ArgStr("-uicheck"); // C123 받은 UI 그림 확인
+            string lockCheck = ArgStr("-lockcheck"); // C125 제거·신고 잠김 확인
+            string artCheck = ArgStr("-artcheck"); // C128 받은 그림 그대로 적용 확인
+            string walkCheck = ArgStr("-walkcheck"); // C120 입장·퇴장 실루엣 확인
+            string portraitCheck = ArgStr("-portraitcheck"); // C135 초상 30장 게임 화면 확인
+            bool checkRun = shots != null || keyCheck != null || check != null || dayCheck != null || dragCheck != null || uiCheck != null || lockCheck != null || artCheck != null || portraitCheck != null;
+            _walkOn = !checkRun; // 예전 확인 실행은 움직임 없이 (초상이 늘 제자리에 보이는 기준)
+            checkRun |= walkCheck != null;
+            _savePath = ArgStr("-savefile")
+                ?? (!checkRun ? SaveData.DefaultPath
+                    : check != null ? Path.Combine(check, "save.json")
+                    : null);
+            if (check != null || dayCheck != null || keyCheck != null || dragCheck != null || uiCheck != null || lockCheck != null || artCheck != null || walkCheck != null || portraitCheck != null) Application.runInBackground = true;
+            // 시작 화면 (4차 회의 261124 A2·안건 4): 일차를 골라 그 일차부터 시작. 저장 파일이 있으면 이어 하기도 같이
+            // 자동 촬영(-shots)은 지금처럼 1일차 안내 화면부터
+            if (shots != null) ShowDayIntro();
+            else ShowStartScreen();
             if (shots != null) StartCoroutine(ShotRun(shots));
+            else if (check != null) StartCoroutine(SaveCheckRun(check));
+            else if (dayCheck != null) StartCoroutine(DayCheckRun(dayCheck));
+            else if (keyCheck != null) StartCoroutine(KeyCheckRun(keyCheck));
+            else if (dragCheck != null) StartCoroutine(DragCheckRun(dragCheck));
+            else if (uiCheck != null) StartCoroutine(UiCheckRun(uiCheck));
+            else if (lockCheck != null) StartCoroutine(LockCheckRun(lockCheck));
+            else if (artCheck != null) StartCoroutine(ArtCheckRun(artCheck));
+            else if (walkCheck != null) StartCoroutine(WalkCheckRun(walkCheck));
+            else if (portraitCheck != null) StartCoroutine(PortraitCheckRun(portraitCheck));
+        }
+
+        // ───────────── 시작 화면 (일차 선택 · 이어 하기) ─────────────
+
+        void ShowStartScreen()
+        {
+            var save = SaveData.Load(_savePath);
+            if (save != null && save.DayIndex >= _days.Count) save = null;
+            var o = OpenOverlay();
+            var panel = Ui.Box(o, "Panel", 0.22f, 0.2f, 0.78f, 0.8f, Ui.Booth);
+            var t = panel.transform;
+            Ui.Label(t, "Title", 0.06f, 0.84f, 0.94f, 0.96f, "시작할 일차 선택", 46, Ui.Light, TextAnchor.MiddleCenter);
+            // 일차 버튼: 고른 일차의 안내 화면부터 (앞 일차를 하지 않음). 누적 배급 0, 강00 이벤트 선택 없음으로 시작
+            int n = _days.Count;
+            float gap = 0.02f, x0 = 0.06f, w = (0.88f - gap * (n - 1)) / n;
+            for (int i = 0; i < n; i++)
+            {
+                int k = i;
+                float x = x0 + i * (w + gap);
+                Ui.Shrink(Ui.Button(t, $"Day{_days[i].Day}", x, 0.5f, x + w, 0.78f, $"{_days[i].Day}일차", Ui.PassGreen, Color.white, 32, () => ChooseDay(k)).GetComponentInChildren<Text>(), 18);
+            }
+            if (save == null)
+            {
+                Ui.Label(t, "NoSave", 0.06f, 0.1f, 0.94f, 0.42f, "저장된 게임 없음", 26, new Color(0.7f, 0.7f, 0.7f), TextAnchor.MiddleCenter);
+                return;
+            }
+            string where = save.InDay
+                ? (save.VisitorIndex >= save.VisitorCount ? $"{save.DayIndex + 1}일차 정산" : $"{save.DayIndex + 1}일차 · 방문자 {save.VisitorIndex + 1} / {save.VisitorCount}")
+                : $"{save.DayIndex + 1}일차 시작";
+            Ui.Shrink(Ui.Label(t, "Where", 0.06f, 0.3f, 0.94f, 0.46f, $"저장된 게임: {where}\n저장 {save.SavedAt}", 26, Ui.Pick, TextAnchor.MiddleCenter), 16);
+            Ui.Button(t, "Continue", 0.3f, 0.06f, 0.7f, 0.26f, "이어 하기", new Color(0.25f, 0.35f, 0.55f), Color.white, 32, () => LoadGame(save));
+        }
+
+        // 고른 일차부터 새로 시작. 안내 화면이 뜨면 그 일차 시작으로 자동 저장 (저장 파일을 덮어씀)
+        void ChooseDay(int index)
+        {
+            CloseOverlay();
+            _dayIndex = Mathf.Clamp(index, 0, _days.Count - 1);
+            _runTotal = 0;
+            _jinChoice = null; _kangChoice = null; _kangSuicide = false;
+            ShowDayIntro();
+        }
+
+        // ───────────── 세이브 (자동 저장 · 이어 하기) ─────────────
+
+        string _savePath;
+        string _dayJinChoice; // 이 일차 방문자를 만들 때의 진00 처분 (불러올 때 같은 방문자를 다시 만듦)
+
+        void AutoSave(bool inDay)
+        {
+            if (_savePath == null) return;
+            var s = new SaveData
+            {
+                SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                DayIndex = _dayIndex,
+                InDay = inDay,
+                VisitorIndex = inDay ? _vi : 0,
+                VisitorCount = inDay ? _visitors.Count : 0,
+                Seed = _seed,
+                RunTotal = _runTotal,
+                JinChoice = _jinChoice ?? "",
+                DayJinChoice = inDay ? _dayJinChoice ?? "" : "",
+                KangChoice = _kangChoice.HasValue ? (int)_kangChoice.Value : -1,
+                KangSuicide = _kangSuicide,
+            };
+            if (inDay)
+            {
+                var chosen = Enumerable.Repeat(-1, _vi).ToArray();
+                foreach (var e in _ledger.Entries)
+                {
+                    int i = _visitors.IndexOf(e.Visitor);
+                    if (i >= 0 && i < _vi) chosen[i] = (int)e.Chosen;
+                }
+                s.Chosen = chosen;
+            }
+            try { s.Write(_savePath); }
+            catch (Exception ex) { Debug.LogWarning("[Save] 저장 실패: " + ex.Message); }
+        }
+
+        // 시작 화면의 "이어 하기"
+        void LoadGame(SaveData s)
+        {
+            CloseOverlay();
+            _seed = s.Seed;
+            _dayIndex = s.DayIndex;
+            _runTotal = s.RunTotal;
+            _kangSuicide = s.KangSuicide;
+            if (!s.InDay)
+            {
+                _jinChoice = s.JinChoice == "" ? null : s.JinChoice;
+                ShowDayIntro();
+                return;
+            }
+            // 그 일차 방문자를 만들던 때와 같은 조건으로 다시 만든 뒤, 저장된 판정을 차례로 다시 적음
+            _jinChoice = s.DayJinChoice == "" ? null : s.DayJinChoice;
+            SetupDay();
+            _jinChoice = s.JinChoice == "" ? null : s.JinChoice;
+            _kangChoice = s.KangChoice < 0 ? null : (Verdict)s.KangChoice;
+            int upto = Mathf.Min(s.VisitorIndex, _visitors.Count);
+            for (int i = 0; i < upto; i++)
+            {
+                var v = _visitors[i];
+                if (v.Story == VisitorGenerator.KangThanks) { _kangThanked = true; _ledger.Bonus += DayLedger.KangThanksBonus; continue; }
+                if (i < s.Chosen.Length && s.Chosen[i] >= 0) _ledger.Record(v, (Verdict)s.Chosen[i]);
+            }
+            _vi = upto;
+            if (_vi >= _visitors.Count) ShowSettlement();
+            else ShowVisitor();
         }
 
         void Update()
@@ -159,6 +497,15 @@ namespace ProtocolSeoul.Game
             if (kb.tabKey.wasPressedThisFrame && _overlay == null) SetLog(!LogOpen);
             if (kb.escapeKey.wasPressedThisFrame && _overlay == null && DocOpen) { CloseDoc(); Play(_tick); }
             if (kb.f11Key.wasPressedThisFrame) ToggleFullScreen();
+            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) NextByKey();
+        }
+
+        // "다음 방문자" 단축키 Enter (4차 회의 261124 안건 1 편의 기능, C086). 키 종류는 가정.
+        // 버튼이 보이고 누를 수 있을 때만 버튼과 같은 Next() — 판정 전 · 스토리 대사 중 · 겹친 창(정산 등)에서는 안 먹음
+        bool NextKeyReady => _nextBtn.gameObject.activeInHierarchy && _nextBtn.interactable && _overlay == null && !_talking;
+        void NextByKey()
+        {
+            if (NextKeyReady) Next();
         }
 
         // F11: 전체 화면 ↔ 창 (창은 모니터의 80%, 16:9, 크기 조절 가능)
@@ -194,19 +541,48 @@ namespace ProtocolSeoul.Game
             // 왼쪽 위 날짜도 안내 화면부터 그날로 (전에는 근무 시작 전까지 전날 날짜가 남음, C060)
             _header.text = Day.DayLabel;
             _rule.text = "오늘의 규칙: " + Day.RuleShort;
+            var dayArt = Ui.Art(ReceivedArt.Name("day_start", ReceivedArt.DayStart));
+            if (dayArt != null)
+            {
+                // 하루 시작 창 그림 (25번, C128, 1672×941 검은 바탕 불투명 그대로): 같은 자리(960×648) 안에 그림 비율대로.
+                //   제목 칸 x 262~1410 · y 143~243 / 안내 글 x 275~1397 · y 270~470 / 글머리 상자 x 250~1422 · y 480~690 (글머리 x 318~347)
+                //   근무 시작 버튼 x 405~1265 · y 717~850 (▶ x 990~1040). 버튼은 그림 위에 같은 크기의 투명 버튼 (그림 상태 1종)
+                const float W = 1672f, H = 941f;
+                var fit = Ui.Fit(o, "Panel", 0.25f, 0.2f, 0.75f, 0.8f, W / H);
+                Ui.Picture(fit, "Art", 0, 0, 1, 1, dayArt);
+                Text Put(string name, float x0, float y0, float x1, float y1, string text, int size, Color c, TextAnchor a, int min) =>
+                    Ui.Shrink(Ui.Label(fit, name, x0 / W, 1f - y1 / H, x1 / W, 1f - y0 / H, text, size, c, a, 4), min);
+                Put("Title", 262, 143, 1410, 243, Day.DayLabel, 40, Ui.Light, TextAnchor.MiddleCenter, 16);
+                Put("Brief", 275, 270, 1397, 470, Day.Briefing, 26, Ui.Ink, TextAnchor.MiddleCenter, 14);
+                Put("Rule", 365, 495, 1400, 675, "오늘의 규칙: " + Day.RuleShort, 24, Ui.Ink, TextAnchor.MiddleLeft, 12);
+                var start = Ui.Button(fit, "Start", 405f / W, 1f - 850f / H, 1265f / W, 1f - 717f / H, "근무 시작", new Color(1f, 1f, 1f, 0f), Ui.Light, 30, StartDay);
+                var st = start.GetComponentInChildren<Text>().rectTransform;
+                st.anchorMin = new Vector2(35f / 860f, 0.1f); st.anchorMax = new Vector2(575f / 860f, 0.9f); st.offsetMin = st.offsetMax = Vector2.zero;
+                AutoSave(false);
+                return;
+            }
             var panel = Ui.Box(o, "Panel", 0.25f, 0.2f, 0.75f, 0.8f, Ui.Booth);
             Ui.Label(panel.transform, "Title", 0.06f, 0.8f, 0.94f, 0.95f, Day.DayLabel, 48, Ui.Light, TextAnchor.MiddleCenter);
             Ui.Shrink(Ui.Label(panel.transform, "Brief", 0.08f, 0.38f, 0.92f, 0.78f, Day.Briefing, 30, Ui.Light, TextAnchor.MiddleCenter), 18);
             Ui.Shrink(Ui.Label(panel.transform, "Rule", 0.08f, 0.26f, 0.92f, 0.36f, "오늘의 규칙: " + Day.RuleShort, 26, Ui.Pick, TextAnchor.MiddleCenter), 16); // 2일차 규칙 글자가 길어짐 (C060)
             Ui.Button(panel.transform, "Start", 0.35f, 0.06f, 0.65f, 0.2f, "근무 시작", Ui.PassGreen, Color.white, 32, StartDay);
+            AutoSave(false); // 일차 시작 때 자동 저장
         }
 
         void StartDay()
         {
             CloseOverlay();
             if (_dayIndex == 0) { _jinChoice = null; _kangSuicide = false; }
+            SetupDay();
+            ShowVisitor();
+        }
+
+        // 그날 방문자·정산·화면 머리를 준비 (첫 방문자는 아직 안 띄움). 불러오기도 이 함수를 씀
+        void SetupDay()
+        {
             _kangChoice = null;
             _kangThanked = _suicidePending = false;
+            _dayJinChoice = _jinChoice;
             // 4일차 강00: 3일차에 진00을 들여보냈으면 위조 서류로 옴 (분기 B·C), 거부·반려했으면 사례하러 옴 (분기 A)
             _visitors = new VisitorGenerator(_db, _seed * 31 + Day.Day) { JinPassed = _jinChoice == "통과", JinDenied = _jinChoice != null && _jinChoice != "통과" }.GenerateDay(Day);
             _ledger = new DayLedger();
@@ -216,16 +592,17 @@ namespace ProtocolSeoul.Game
             _termTabs[0].gameObject.SetActive(DbDay); // 1일차: 주민등록 DB 없음 → DB 탭 숨김
             _reportBtn.gameObject.SetActive(Day.Day >= ReportFromDay); // 신고: 1~4일차엔 아예 안 보임
             // 대화 로그에 날짜 줄 없음 (대화로그 PDF 4·6쪽, C051)
-            ShowVisitor();
         }
 
         void ShowVisitor()
         {
+            StopTalk();
             _decided = false;
             SetInspect(false);
             _counter.text = $"방문자 {_vi + 1} / {_visitors.Count}";
             _speech.text = V.Line;
             FaceView.Draw(_boothFace, V.Face, _boothBg != null ? Color.clear : Ui.Booth * 1.2f, true); // 배경 그림이 있으면 얼굴 뒤로 검문소가 보임. 폭을 꽉 채우고 아래를 자름 (C050)
+            StartEnter(); // 검정 실루엣으로 오른쪽에서 걸어 들어옴 (C120)
             _termTab = DbDay ? 0 : 1;
             CloseDoc();
             BuildSmallDocs();
@@ -234,34 +611,40 @@ namespace ProtocolSeoul.Game
             SetLog(false);
             // 대화 로그는 지금 검사 중인 방문자의 대화만 (1인 1로그, 대화로그 PDF 4·5·6쪽). 새 방문자가 오면 비움
             ClearLog();
+            _nextBtn.gameObject.SetActive(false);
+            Play(_tick);
+            if (IsStory(V))
+            {
+                // 스토리 인물: 대사를 한 줄씩 띄우는 동안 잠금 (C085)
+                var lines = new List<(bool, string)> { (true, PlayerAsk), (false, V.Line) };
+                if (V.Story == VisitorGenerator.KangThanks) ShowKangThanks(lines);
+                if (TalkOnly(V)) _decided = true; // 판정 없음
+                _talkCo = StartCoroutine(StoryTalk(lines));
+                return;
+            }
             AddBubble(true, "플레이어", PlayerAsk);
             AddBubble(false, V.PassMissing ? "방문자" : V.Pass.Name, V.Line);
             SetVerdictButtons(true);
-            _nextBtn.gameObject.SetActive(false);
-            Play(_tick);
-            if (V.Story == VisitorGenerator.KangThanks) ShowKangThanks();
         }
 
         // 4일차 강00의 사례 (1주차 스토리 261122 분기 A): 고마움을 표한 후 사라짐 (물질적인 감사), 사연을 물어보면 딸 이야기를 고백.
-        // 질문 기능이 없어 사연 질문·고백은 대화 로그에 바로 이어 남김. 판정 없음 → 다음 방문자 버튼만
-        void ShowKangThanks()
+        // 질문 기능이 없어 사연 질문·고백을 대사에 바로 이어 붙임. 판정 없음 → 대사가 끝나면 스스로 나감 (C085)
+        void ShowKangThanks(List<(bool, string)> lines)
         {
-            _decided = true;
             _kangThanked = true;
             _ledger.Bonus += DayLedger.KangThanksBonus;
-            AddBubble(true, "플레이어", VisitorGenerator.KangAskLine);
-            AddBubble(false, "방문자", VisitorGenerator.KangConfessLine);
-            // 첫마디 칸에 사례 말 + 고백 (판정 띠는 띄우지 않음 — 띠가 첫마디 칸을 가림). 사라짐·물질적인 감사는 정산에 적음
-            _speech.text = V.Line + "\n" + VisitorGenerator.KangConfessLine;
-            SetVerdictButtons(false);
-            _nextBtn.gameObject.SetActive(true);
+            lines.Add((true, VisitorGenerator.KangAskLine));
+            lines.Add((false, VisitorGenerator.KangConfessLine));
         }
 
         void Decide(Verdict chosen)
         {
-            if (_decided || _overlay != null) return;
+            if (_decided || _overlay != null || TalkBlocked()) return;
+            if (IsStory(V) && chosen is Verdict.Kill or Verdict.Report) return; // 스토리 인물은 통과 · 거부만 (C085)
             _decided = true;
             _ledger.Record(V, chosen);
+            // 퇴장 (C120, 노단비 4번): 처분을 누르면 바로. 제거는 아래로, 통과·거부는 왼쪽으로. 신고도 왼쪽 (가정)
+            StartExit(chosen == Verdict.Kill);
             if (V.Story == "jin")
             {
                 // 강00 이벤트 (1주차 스토리 261122): 진00 처분을 선택 결과로 저장. 정답·오답으로 매기지 않음 (가정)
@@ -290,7 +673,9 @@ namespace ProtocolSeoul.Game
                 ? (ok ? "문제 없는 방문자" : "이 방문자는 문제가 없었습니다")
                 : (ok ? "이유: " : "놓친 것: ") + Fmt.ErrorText(V.Reason);
             // 판정 결과: 초상 아래쪽 띠. 대화 로그에는 판정 줄 없음 (대화로그 PDF 4·6쪽, C051)
-            ShowBand(ok, $"{(ok ? "정답" : "오답")} — 처리 {Name(chosen)} / 정답 {Name(V.Correct)}", why);
+            // 맞으면 띠 없음, 틀리면 오답 띠만. 띠에 "정답 ○○" 글자 없음 (노단비 1126 답 13번, C130)
+            if (ok) SetBand(false);
+            else ShowBand(false, $"오답 — 처리 {Name(chosen)}", why);
             SetVerdictButtons(false);
             _nextBtn.gameObject.SetActive(true);
         }
@@ -314,7 +699,7 @@ namespace ProtocolSeoul.Game
 
         void Next()
         {
-            if (!_decided || _overlay != null) return;
+            if (!_decided || _overlay != null || _talking) return;
             if (_suicidePending) { _suicidePending = false; ShowKangSuicide(); return; }
             Advance();
         }
@@ -345,6 +730,7 @@ namespace ProtocolSeoul.Game
         void Advance()
         {
             _vi++;
+            AutoSave(true); // 방문자 1명 처리 뒤 자동 저장 (일차 중간부터 이어 하기)
             if (_vi >= _visitors.Count) ShowSettlement();
             else ShowVisitor();
         }
@@ -433,7 +819,7 @@ namespace ProtocolSeoul.Game
 
         // ───────────── 검사 모드 (보고서 9-5) ─────────────
 
-        void ToggleInspect() => SetInspect(!_inspect);
+        void ToggleInspect() { if (TalkBlocked()) return; SetInspect(!_inspect); }
 
         void SetInspect(bool on)
         {
@@ -456,7 +842,7 @@ namespace ProtocolSeoul.Game
 
         void OnCellClicked(FieldCell cell)
         {
-            if (_overlay != null) return;
+            if (_overlay != null || TalkBlocked()) return;
             // 검사 모드가 꺼져 있으면 확대된 서류의 칸을 눌러도 서류 다시 클릭으로 봄 → 축소
             if (!_inspect && DocOpen && IsDocSrc(cell.Src)) { ShrinkDoc(); return; }
             if (!_inspect) { _inspectLine.text = "칸을 비교하려면 검사 모드를 켜세요 [Space]"; return; }
@@ -476,15 +862,19 @@ namespace ProtocolSeoul.Game
             switch (result)
             {
                 case CompareResult.Match:
-                    _inspectLine.text = $"[일치] {PairName(_pickA, cell)}";
+                    // 노단비 11/26 답 9번: "일치"/"불일치" 글자만 (위치 그대로). 그림이 없으면 전처럼 칸 이름까지
+                    _inspectLine.text = _lineArt != null ? "일치" : $"[일치] {PairName(_pickA, cell)}";
                     _inspectLine.color = new Color(0.55f, 1f, 0.6f);
+                    LineKind(1);
                     Play(_ding);
                     break;
                 case CompareResult.Mismatch:
-                    _inspectLine.text = _pickA.Src == Source.Log || cell.Src == Source.Log
+                    _inspectLine.text = _lineArt != null ? "불일치"
+                        : _pickA.Src == Source.Log || cell.Src == Source.Log
                         ? $"[불일치] {PairName(_pickA, cell)} — 말과 서류가 다릅니다"
                         : $"[불일치] {PairName(_pickA, cell)} — 두 칸이 다릅니다";
                     _inspectLine.color = new Color(1f, 0.5f, 0.45f);
+                    LineKind(2);
                     Paint(_pickA, 2); Paint(cell, 2);
                     Play(_buzz);
                     break;
@@ -493,6 +883,7 @@ namespace ProtocolSeoul.Game
                         ? "관련 없음 — 말한 이름 · 나이 · 목적지 칸과만 비교됩니다"
                         : "관련 없음 — 같은 종류의 칸끼리만 비교됩니다";
                     _inspectLine.color = Ui.Pick;
+                    LineKind(3);
                     break;
             }
             _pickA = null;
@@ -519,9 +910,28 @@ namespace ProtocolSeoul.Game
 
             // 위쪽 바
             var bar = Ui.Box(root, "Header", 0, 0.955f, 1, 1, new Color(0.07f, 0.07f, 0.08f)).transform;
-            _header = Ui.Label(bar, "Day", 0.01f, 0, 0.25f, 1, "", 26, Ui.Light);
-            _counter = Ui.Label(bar, "Count", 0.25f, 0, 0.45f, 1, "", 26, Ui.Light, TextAnchor.MiddleCenter);
-            _rule = Ui.Label(bar, "Rule", 0.45f, 0, 0.99f, 1, "", 24, Ui.Pick, TextAnchor.MiddleRight);
+            // 위쪽 바 그림 (02-04, C128): 칸 3개를 잘라 날짜(왼쪽)·방문자 번호(가운데)·오늘의 규칙(오른쪽) 자리에 비율대로. 글자는 각 칸의 초록 글자 칸 안
+            var topArt = Ui.ArtParts("top_bar", ReceivedArt.TopDay, ReceivedArt.TopCount, ReceivedArt.TopRule);
+            if (topArt != null)
+            {
+                Text TopCell(string name, float x0, float x1, RectInt r, Vector2 slot, int size, Color c, TextAnchor a)
+                {
+                    var fit = Ui.Fit(bar, name + "Area", x0, 0, x1, 1, r.width / (float)r.height);
+                    Ui.Picture(fit, "Art", 0, 0, 1, 1, Ui.ArtPart("top_bar", r.x, r.y, r.width, r.height));
+                    float sx0 = (slot.x - r.x) / r.width, sx1 = (slot.y - r.x) / r.width;
+                    float sy0 = 1f - (ReceivedArt.TopSlotY1 - r.y) / r.height, sy1 = 1f - (ReceivedArt.TopSlotY0 - r.y) / r.height;
+                    return Ui.Shrink(Ui.Label(fit, name, sx0, sy0, sx1, sy1, "", size, c, a, 2), 8);
+                }
+                _header = TopCell("Day", 0.003f, 0.1f, ReceivedArt.TopDay, ReceivedArt.TopDaySlot, 24, Ui.Light, TextAnchor.MiddleCenter);
+                _counter = TopCell("Count", 0.25f, 0.45f, ReceivedArt.TopCount, ReceivedArt.TopCountSlot, 24, Ui.Light, TextAnchor.MiddleCenter);
+                _rule = TopCell("Rule", 0.772f, 0.997f, ReceivedArt.TopRule, ReceivedArt.TopRuleSlot, 22, Ui.Pick, TextAnchor.MiddleLeft);
+            }
+            else
+            {
+                _header = Ui.Label(bar, "Day", 0.01f, 0, 0.25f, 1, "", 26, Ui.Light);
+                _counter = Ui.Label(bar, "Count", 0.25f, 0, 0.45f, 1, "", 26, Ui.Light, TextAnchor.MiddleCenter);
+                _rule = Ui.Label(bar, "Rule", 0.45f, 0, 0.99f, 1, "", 24, Ui.Pick, TextAnchor.MiddleRight);
+            }
 
             // ① NPC 영역 (좌측): 초상(판정 결과 띠) · 첫마디 · 대화 로그 버튼
             var npcImg = Ui.Box(root, "NpcArea", 0, 0, 0.4f, 0.95f, Ui.Booth);
@@ -539,12 +949,14 @@ namespace ProtocolSeoul.Game
                 Ui.Box(npc, "Shade", 0, 0, 1, 0.215f, new Color(0f, 0f, 0f, 0.6f)).raycastTarget = false;
                 Ui.Box(npc, "ShadeTop", 0, 0.95f, 1, 1, new Color(0f, 0f, 0f, 0.5f)).raycastTarget = false;
             }
-            Ui.Label(npc, "Zone", 0.03f, 0.955f, 0.97f, 0.995f, "NPC 영역 — 방문자 얼굴 · 대화", 20, Soon);
+            Ui.Label(npc, "Zone", 0.03f, 0.955f, 0.64f, 0.995f, "NPC 영역 — 방문자 얼굴 · 대화", 20, Soon).gameObject.SetActive(ZoneNames);
             // 초상 (C050, 대화로그 PDF 2쪽 수정안 · 3차 회의 "캐릭터는 화면을 꽉 채우게"): NPC 영역 폭을 꽉 채우고
             // 머리 위를 칸 위에 맞춤. 3:4 그림이 칸보다 길어 가슴 아래는 잘림. 칸 아래 끝은 대화창 바로 위
             _boothCell = MakeCell(npc, 0.02f, 0.215f, 0.98f, 0.95f, Source.Booth, Field.Photo, null, _boothBg != null ? Color.clear : Ui.Booth * 1.2f, Ui.Light, out _);
             var faceArea = Ui.Rect(_boothCell.Bg.transform, "FaceArea", 0, 0, 1, 1, 4);
             _boothFace = Ui.Rect(faceArea, "Face", 0, 0, 1, 1);
+            // 초상 칸 틀 (05번, C123): 얼굴 위에 얹음. 선택됨·불일치는 칸 전체 색 대신 틀 그림으로 (그림 비율 유지, 칸 가운데)
+            AddFrame(_boothCell, PortraitFrameArt);
             // 판정 결과 띠: 초상 바깥 아래, 판정 뒤 첫마디 칸 위에 뜸 (첫마디는 대화 로그에 남음). 그림 비율 유지, 글자는 그림의 글줄 칸 2개에 씀
             _bandOk = Ui.Art("band_ok");
             _bandBad = Ui.Art("band_bad");
@@ -569,20 +981,76 @@ namespace ProtocolSeoul.Game
 
             // 대화창: NPC 영역 맨 아래 (PDF 2쪽 수정안). 하단 버튼 줄 없음
             _who = Ui.Label(npc, "Who", 0.03f, 0.17f, 0.97f, 0.21f, "대화창 — 방문자의 첫마디", 20, new Color(0.7f, 0.7f, 0.7f));
-            var bubble = Ui.Box(npc, "Bubble", 0.02f, 0.015f, 0.98f, 0.165f, Ui.Light).transform;
-            _bubble = bubble.gameObject;
-            _speech = Ui.Shrink(Ui.Label(bubble, "Text", 0, 0, 1, 1, "", 30, Ui.Ink, TextAnchor.MiddleLeft, 20), 18);
+            _who.enabled = ZoneNames; // 개발용 머리글 (C125)
+            // 대화창 그림 (07번, C128): 초상 칸 아래 빈 줄(0.012~0.212)에 그림 비율대로, 글자는 그림의 종이 칸 안. 이름표(초록 칸)는 비워 둠
+            var dialogArt = Ui.ArtPart(ReceivedArt.Name("dialog", ReceivedArt.Dialog), ReceivedArt.DialogRect.x, ReceivedArt.DialogRect.y, ReceivedArt.DialogRect.width, ReceivedArt.DialogRect.height);
+            if (dialogArt != null)
+            {
+                var bubbleImg = Ui.Box(npc, "Bubble", 0.02f, 0.012f, 0.98f, 0.212f, Color.clear);
+                _bubble = bubbleImg.gameObject;
+                var r = ReceivedArt.DialogRect;
+                var fit = Ui.Fit(bubbleImg.transform, "Dialog", 0, 0, 1, 1, r.width / (float)r.height);
+                Ui.Picture(fit, "Art", 0, 0, 1, 1, dialogArt);
+                Vector2 py = ReceivedArt.DialogPaperY;
+                _speech = Ui.Shrink(Ui.Label(fit, "Text", (68f - r.x) / r.width, 1f - (py.y - r.y) / r.height, (2100f - r.x) / r.width, 1f - (py.x - r.y) / r.height, "", 30, Ui.Ink, TextAnchor.MiddleLeft, 12), 16);
+            }
+            else
+            {
+                var bubble = Ui.Box(npc, "Bubble", 0.02f, 0.015f, 0.98f, 0.165f, Ui.Light).transform;
+                _bubble = bubble.gameObject;
+                _speech = Ui.Shrink(Ui.Label(bubble, "Text", 0, 0, 1, 1, "", 30, Ui.Ink, TextAnchor.MiddleLeft, 20), 18);
+            }
+            // 스토리 대사 중 대화창 클릭 → 다음 줄 (C085)
+            var skip = _bubble.AddComponent<Button>();
+            skip.transition = Selectable.Transition.None;
+            skip.onClick.AddListener(() => { if (_talking && !_leaving) _talkSkip = true; });
 
-            // 대화 로그 버튼: 좌측 상단, 초상 위 (PDF 2·3쪽). 단축키 [Tab] 유지
-            var logBtn = Ui.Button(npc, "LogOpen", 0.03f, 0.885f, 0.37f, 0.94f, "대화 로그 [Tab]", new Color(0.06f, 0.06f, 0.07f, 0.85f), Color.white, 22, () => { SetLog(!LogOpen); Play(_tick); });
+            // 대화 로그 버튼: NPC 영역 맨 위 줄 왼쪽 (대화로그 PDF 2쪽 "좌측 상단으로 이동"), 초상 칸 틀 바깥 줄이라 틀을 가리지 않음 (C123 재작업 → C125 왼쪽). 단축키 [Tab] 유지
+            // 그림 (08번, C128): 기본·올림·클릭 3칸. 같은 줄 높이에 그림 비율대로 (왼쪽). 글자 "대화 로그"는 말풍선 아이콘과 키 사이, "Tab"은 키 그림 위
+            var logArt = Ui.ArtParts("btn_log", ReceivedArt.LogBtn);
+            Button logBtn;
+            Transform logTop;
+            if (logArt != null)
+            {
+                var r = ReceivedArt.LogBtn[0];
+                var fit = Ui.Fit(npc, "LogOpenArea", 0.02f, 0.953f, 0.2f, 0.997f, r.width / (float)r.height);
+                logBtn = Ui.SpriteButton(fit, "LogOpen", 0, 0, 1, 1, "대화 로그", new[] { logArt[0], logArt[1], logArt[2], logArt[0] }, Ui.Light, 22, () => { SetLog(!LogOpen); Play(_tick); });
+                var lt = logBtn.GetComponentInChildren<Text>();
+                lt.rectTransform.anchorMin = new Vector2(0.345f, 0.2f); lt.rectTransform.anchorMax = new Vector2(0.69f, 0.8f);
+                lt.rectTransform.offsetMin = lt.rectTransform.offsetMax = Vector2.zero;
+                Ui.Shrink(lt, 6);
+                Ui.Shrink(Ui.Label(logBtn.transform, "Key", 0.694f, 0.3f, 0.876f, 0.7f, "Tab", 16, Ui.Ink, TextAnchor.MiddleCenter), 6);
+                logTop = fit.parent;
+            }
+            else
+            {
+                logBtn = Ui.Button(npc, "LogOpen", 0.02f, 0.953f, 0.35f, 0.997f, "대화 로그 [Tab]", new Color(0.06f, 0.06f, 0.07f, 0.85f), Color.white, 22, () => { SetLog(!LogOpen); Play(_tick); });
+                logTop = logBtn.transform;
+            }
             // 검사 모드 안내 줄: 하단 버튼 줄이 빠져 초상 아래쪽에 겹쳐 띄움 (기획 원문에 자리 없음 — 가정)
-            _inspectLine = Ui.Label(npc, "Inspect", 0.04f, 0.22f, 0.96f, 0.285f, "", 24, Ui.Pick, TextAnchor.MiddleLeft);
+            // 안내 줄 그림 (09번, C123): 같은 자리에 그림 비율대로 띠를 깔고 글자는 그림의 글줄 칸 (x 267~2018 / 2081 기준)에 씀
+            var lineArt = InspectLineArtSet;
+            Transform lineBox = null;
+            if (lineArt != null)
+            {
+                var lineFit = Ui.Fit(npc, "InspectArea", 0.02f, 0.218f, 0.98f, 0.29f, lineArt[0].rect.width / lineArt[0].rect.height);
+                lineBox = lineFit.parent;
+                var band = lineFit.gameObject.AddComponent<Image>();
+                band.sprite = lineArt[0];
+                band.preserveAspect = true;
+                band.raycastTarget = false;
+                _inspectLine = Ui.Shrink(Ui.Label(lineFit, "Inspect", 0.115f, 0.15f, 0.957f, 0.85f, "", 24, Ui.Light, TextAnchor.MiddleLeft, 4), 12);
+                _lineArt = lineFit.gameObject.AddComponent<InspectLineArt>();
+                _lineArt.Label = _inspectLine; _lineArt.Band = band; _lineArt.Kinds = lineArt;
+            }
+            else
+                _inspectLine = Ui.Label(npc, "Inspect", 0.04f, 0.22f, 0.96f, 0.285f, "", 24, Ui.Pick, TextAnchor.MiddleLeft);
             _inspectLine.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
             _inspectLine.raycastTarget = false;
             (_bandOk != null ? _verdictBand.transform.parent : _verdictBand.transform).SetAsLastSibling(); // 띠는 대화창 위에 뜸
             BuildLog(npc);
-            _inspectLine.transform.SetAsLastSibling(); // 대화 로그를 연 채 비교해도 안내 줄이 덮개 위에 보임 (C061)
-            logBtn.transform.SetAsLastSibling(); // 로그 덮개 위에도 버튼이 보임. 다시 누르면 닫힘 (PDF 4쪽 수정안 그림에 닫기 버튼 없음 — 가정)
+            (lineBox != null ? lineBox : _inspectLine.transform).SetAsLastSibling(); // 대화 로그를 연 채 비교해도 안내 줄이 덮개 위에 보임 (C061)
+            logTop.SetAsLastSibling(); // 로그 덮개 위에도 버튼이 보임. 다시 누르면 닫힘 (PDF 4쪽 수정안 그림에 닫기 버튼 없음 — 가정)
 
             // ② 서류 검토 영역 (우측 상단): 방문자가 낸 작은 서류가 위에서 내려옴 → 클릭하면 확대 (닫기 · Esc)
             //    그날 필요한 서류 중 방문자가 낸 것만 칸이 생김. 안 낸 서류는 칸·글자 없음
@@ -590,7 +1058,7 @@ namespace ProtocolSeoul.Game
             deskImg.gameObject.AddComponent<RectMask2D>(); // 위에서 내려오는 서류가 영역 밖에서는 안 보이게
             _desk = deskImg.rectTransform;
             var desk = _desk.transform;
-            Ui.Label(desk, "Zone", 0.03f, 0.9f, 0.97f, 0.99f, "서류 검토 — 서류를 클릭하면 크게 봅니다", 20, Soon);
+            Ui.Label(desk, "Zone", 0.03f, 0.9f, 0.97f, 0.99f, "서류 검토 — 서류를 클릭하면 크게 봅니다", 20, Soon).gameObject.SetActive(ZoneNames);
             _tray = Ui.Rect(desk, "Tray", 0, 0, 1, 0.9f);
             _docView = (RectTransform)Ui.Box(desk, "OpenDoc", 0.02f, 0.02f, 0.98f, 0.98f, Ui.Paper).transform;
             // 확대된 서류를 다시 클릭 → 작은 서류 자리로 축소 (칸·닫기 버튼 클릭은 각자 처리)
@@ -607,14 +1075,29 @@ namespace ProtocolSeoul.Game
             for (int i = 0; i < termNames.Length; i++)
             {
                 int k = i;
-                _termTabs.Add(Ui.Button(term, "TermTab" + i, 0.02f + i * 0.33f, 0.88f, 0.34f + i * 0.33f, 0.98f, termNames[i], Ui.Terminal * 2.2f, Ui.TermText, 22, () => { _termTab = k; RebuildTerminal(); Play(_tick); }));
+                // 탭 그림 (15번, C128): 선택됨·선택 안 됨 2장. 탭 자리에 그림 비율대로, 글자는 테두리 안쪽
+                Transform tabParent = term;
+                float tx0 = 0.02f + i * 0.33f, tx1 = 0.34f + i * 0.33f, ty0 = 0.88f, ty1 = 0.98f;
+                if (TabArt != null)
+                {
+                    tabParent = Ui.Fit(term, "TermTabArea" + i, tx0, ty0, tx1, ty1, TabArt[0].rect.width / TabArt[0].rect.height);
+                    tx0 = ty0 = 0; tx1 = ty1 = 1;
+                }
+                var tab = Ui.Button(tabParent, "TermTab" + i, tx0, ty0, tx1, ty1, termNames[i], Ui.Terminal * 2.2f, Ui.TermText, 22, () => { if (TalkBlocked()) return; _termTab = k; RebuildTerminal(); Play(_tick); });
+                if (TabArt != null)
+                {
+                    var tt = tab.GetComponentInChildren<Text>().rectTransform;
+                    tt.anchorMin = new Vector2(0.06f, 0.2f); tt.anchorMax = new Vector2(0.94f, 0.8f); tt.offsetMin = tt.offsetMax = Vector2.zero;
+                    Ui.Shrink(tab.GetComponentInChildren<Text>(), 10);
+                }
+                _termTabs.Add(tab);
             }
-            Ui.Label(term, "Zone", 0.69f, 0.88f, 0.98f, 0.98f, "단말기", 20, Ui.TermText * 0.6f, TextAnchor.MiddleRight);
+            Ui.Label(term, "Zone", 0.69f, 0.88f, 0.98f, 0.98f, "단말기", 20, Ui.TermText * 0.6f, TextAnchor.MiddleRight).gameObject.SetActive(ZoneNames);
             _termContent = Ui.Rect(term, "Content", 0, 0, 1, 0.87f, 8);
 
             // ④ 판정 버튼 (우측): 최종 처분 4종 + 검사 모드 + 다음
             var verdict = Ui.Box(root, "Verdict", 0.805f, 0, 1, 0.95f, Ui.Booth).transform;
-            Ui.Label(verdict, "Zone", 0.06f, 0.955f, 0.94f, 0.995f, "최종 처분", 20, Soon);
+            Ui.Label(verdict, "Zone", 0.06f, 0.955f, 0.94f, 0.995f, "최종 처분", 20, Soon).gameObject.SetActive(ZoneNames);
             // 통과·거부: 받은 금속판 그림 4상태 (기본·마우스 올림·클릭·비활성). 글자는 그림 위에 게임 글꼴로
             var passArt = Ui.ArtSet("btn_pass_normal", "btn_pass_hover", "btn_pass_pressed", "btn_pass_disabled");
             var denyArt = Ui.ArtSet("btn_deny_normal", "btn_deny_hover", "btn_deny_pressed", "btn_deny_disabled");
@@ -635,6 +1118,10 @@ namespace ProtocolSeoul.Game
             _killBtn = Ui.Button(verdict, "Kill", 0.06f, 0.54f, 0.94f, 0.65f, "제거", new Color(0.35f, 0.05f, 0.05f), Color.white, 36, () => Decide(Verdict.Kill));
             // 신고: 5일차 신고 버튼 활성화 (문서위조는 범죄, 1주차 스토리 261122). 신고 버튼 그림은 아직 없음 → 다른 판정 버튼과 같은 글자 버튼 (색은 가정)
             _reportBtn = Ui.Button(verdict, "Report", 0.06f, 0.42f, 0.94f, 0.53f, "신고", new Color(0.62f, 0.4f, 0.08f), Color.white, 36, () => Decide(Verdict.Report));
+            // 신고·제거 버튼 그림 (20·21번, C123): 같은 자리에 그림 비율대로. 상태 그림이 1종이라 올림·클릭·비활성은 덮개 색 변화 (ArtButton)
+            // 자물쇠: 잠긴 때만 보임 (C125, SetVerdictButtons)
+            _killLock = ArtButton(_killBtn, KillArt, LockCoverArt(1168));
+            _reportLock = ArtButton(_reportBtn, ReportArt, LockCoverArt(52));
             _reportBtn.gameObject.SetActive(false);
             // 검사 모드: 끔/켬 × 기본·마우스 올림·클릭 그림. 글자는 그림 가운데 회색 글줄 칸에
             _inspectArtOff = Ui.ArtSet("inspect_off_normal", "inspect_off_hover", "inspect_off_pressed");
@@ -654,7 +1141,20 @@ namespace ProtocolSeoul.Game
                 _inspectBtn = Ui.Button(verdict, "Inspect", 0.06f, 0.22f, 0.94f, 0.36f, "", new Color(0.55f, 0.45f, 0.1f), Color.white, 24, ToggleInspect);
                 _inspectBtnText = _inspectBtn.GetComponentInChildren<Text>();
             }
-            _nextBtn = Ui.Button(verdict, "Next", 0.06f, 0.03f, 0.94f, 0.18f, "다음 방문자 ▶", new Color(0.25f, 0.35f, 0.55f), Color.white, 28, Next);
+            // 다음 방문자 그림 (23번, C128): 세로 3칸을 기본·올림·클릭으로 잘라 씀. 그림에 ▶가 있어 글자는 "다음 방문자 [Enter]"만, ▶ 왼쪽 칸에
+            var nextArt = Ui.ArtParts(ReceivedArt.Name("btn_next", ReceivedArt.NextBtn), ReceivedArt.NextStates);
+            if (nextArt != null)
+            {
+                var nfit = Ui.Fit(verdict, "NextArea", 0.04f, 0.03f, 0.96f, 0.18f, nextArt[0].rect.width / nextArt[0].rect.height);
+                _nextBtn = Ui.SpriteButton(nfit, "Next", 0, 0, 1, 1, "다음 방문자 [Enter]", new[] { nextArt[0], nextArt[1], nextArt[2], nextArt[0] }, Ui.Light, 26, Next);
+                var nt = _nextBtn.GetComponentInChildren<Text>();
+                // 안쪽 칸 x 150~1430 중 ▶(x 1445~) 왼쪽, 세로는 안쪽 칸 (원본 칸 1584×262 기준)
+                nt.rectTransform.anchorMin = new Vector2(0.09f, 0.22f); nt.rectTransform.anchorMax = new Vector2(0.84f, 0.78f);
+                nt.rectTransform.offsetMin = nt.rectTransform.offsetMax = Vector2.zero;
+                Ui.Shrink(nt, 10);
+            }
+            else
+                _nextBtn = Ui.Button(verdict, "Next", 0.06f, 0.03f, 0.94f, 0.18f, "다음 방문자 [Enter] ▶", new Color(0.25f, 0.35f, 0.55f), Color.white, 28, Next);
             SetInspect(false);
         }
 
@@ -695,12 +1195,29 @@ namespace ProtocolSeoul.Game
                 Ui.Shrink(Ui.Label(card.transform, "Title", PassTitle.x, PassTitle.y, PassTitle.z, PassTitle.w, DocName(Doc.Pass), 14, Ui.Ink, TextAnchor.MiddleCenter), 8);
                 // "클릭": 카드 아래 물결선 밑 빈 띠 가운데 (모서리 장식 피함)
                 Ui.Shrink(Ui.Label(card.transform, "Hint", 0.1f, 0.04f, 0.9f, 0.15f, "클릭", 16, Ui.Ink * 2.2f, TextAnchor.MiddleCenter), 8);
+                AddDocDrag(card.gameObject, area, kind);
                 return area;
             }
             // 통행증 칸은 왼쪽 큰 자리, 나머지 서류는 오른쪽에 나란히 (3장이면 폭을 줄임)
             float w = passArt != null && i > 0 ? (_docKinds.Count > 2 ? 0.2f : 0.22f) : 0.22f;
             float gap = _docKinds.Count > 2 ? 0.235f : 0.27f;
             float x0 = i == 0 ? (passArt != null ? 0.14f : 0.05f) : passArt != null ? 0.52f + (i - 1) * gap : 0.05f + i * 0.27f;
+            var certArt = CertArt;
+            if (kind == Doc.Cert && certArt != null)
+            {
+                // 검역 소견서 그림 (12번, C128): 같은 자리 안에 그림 비율대로 (가로 그림이라 자리 폭에 맞춰 작아짐). 제목은 그림의 제목 칸, 도장은 그림에 그려져 있음
+                var area = Ui.Rect(_tray, "SmallDoc" + i, x0, 0.08f, x0 + w, 0.86f);
+                var fit = Ui.Fit(area, "Card", 0, 0, 1, 1, CertR.width / (float)CertR.height);
+                var card = Ui.Button(fit, "Button", 0, 0, 1, 1, "", Color.white, Ui.Ink, 18, () => OpenDoc(k));
+                card.image.sprite = certArt;
+                Destroy(card.GetComponentInChildren<Text>().gameObject);
+                var tb = CertBox(135, 183, 970, 279);
+                Ui.Shrink(Ui.Label(card.transform, "Title", tb.x, tb.y, tb.z, tb.w, DocName(Doc.Cert), 14, Ui.Light, TextAnchor.MiddleCenter), 6);
+                var hb = CertBox(140, 760, 720, 855);
+                Ui.Shrink(Ui.Label(card.transform, "Hint", hb.x, hb.y, hb.z, hb.w, "클릭", 14, Ui.Ink * 2.2f, TextAnchor.MiddleLeft), 6);
+                AddDocDrag(card.gameObject, area, kind);
+                return area;
+            }
             var b = Ui.Button(_tray, "SmallDoc" + i, x0, 0.08f, x0 + w, 0.86f, "", Ui.Paper, Ui.Ink, 18, () => OpenDoc(k));
             var t = b.transform;
             Ui.Label(t, "Title", 0.06f, 0.8f, 0.94f, 0.97f, DocName(kind), 20, Ui.Ink, TextAnchor.MiddleCenter);
@@ -724,7 +1241,25 @@ namespace ProtocolSeoul.Game
             string stampText = kind == Doc.Pass ? V.Pass.Stamp : kind == Doc.Cert ? V.Cert?.Stamp : null;
             if (kind != Doc.Permit && !string.IsNullOrEmpty(stampText)) Ui.Circle(t, "Stamp", 0.56f, 0.05f, 0.9f, 0.2f, new Color(0.7f, 0.12f, 0.1f, 0.75f));
             Ui.Label(t, "Hint", 0.04f, 0.02f, 0.55f, 0.2f, "클릭", 16, Ui.Ink * 2.2f, TextAnchor.MiddleLeft);
+            AddDocDrag(b.gameObject, b.image.rectTransform, kind);
             return b.image.rectTransform;
+        }
+
+        // 서류 끌어 옮기기 (4차 회의 261124 안건 2 "서류 드래그 이동 채택", C114): 누른 채 끌면 서류 검토 칸 안에서 옮겨지고 놓은 자리에 남음.
+        //   짧게 누르면 지금처럼 확대. 내려오는 중 · 스토리 대사 중 · 겹친 창(정산 등) · 서류 확대 중에는 안 끌림. 새 방문자가 오면 칸을 새로 만들어 다시 위에서 내려옴
+        // 집은 모습: 끄는 동안 GrabScale배 확대 (지금 서류 그림 그대로). 집기 그림 파일이 UI 폴더에 있으면 그 그림으로 바뀜
+        //   이름 (Art/UI/Resources/UI): doc_grab_pass · doc_grab_cert · doc_grab_permit (서류별), 없으면 doc_grab (모든 서류 공통). 확대 배율은 가정
+        const float GrabScale = 1.15f;
+        static string GrabKey(Doc d) => d switch { Doc.Pass => "pass", Doc.Cert => "cert", _ => "permit" };
+
+        void AddDocDrag(GameObject handle, RectTransform target, Doc kind)
+        {
+            var d = handle.AddComponent<DragMove>();
+            d.Target = target;
+            d.GrabScale = GrabScale;
+            d.GrabArt = new[] { "doc_grab_" + GrabKey(kind), "doc_grab" };
+            d.CanDrag = () => _dropCo == null && _overlay == null && !DocOpen && !TalkBlocked();
+            d.Dropped = () => Play(_tick);
         }
 
         IEnumerator DropDocs(List<RectTransform> docs)
@@ -750,7 +1285,7 @@ namespace ProtocolSeoul.Game
         // 작은 서류 클릭 → 서류 검토 영역 가득 확대 (작은 서류 자리에서 커지는 움직임)
         void OpenDoc(int i)
         {
-            if (_overlay != null || i < 0 || i >= _smallDocs.Count) return;
+            if (_overlay != null || TalkBlocked() || i < 0 || i >= _smallDocs.Count) return;
             _tab = i;
             _docView.gameObject.SetActive(true);
             RebuildDoc();
@@ -763,7 +1298,7 @@ namespace ProtocolSeoul.Game
         // 확대된 서류 다시 클릭: 작은 서류 자리로 줄어드는 움직임 뒤 닫힘 (커질 때의 반대)
         void ShrinkDoc()
         {
-            if (_overlay != null || !DocOpen || _docHome.HasValue) return;
+            if (_overlay != null || _talking || !DocOpen || _docHome.HasValue) return;
             if (_tab < 0 || _tab >= _smallDocs.Count) { CloseDoc(); Play(_tick); return; }
             if (_zoomCo != null) StopCoroutine(_zoomCo);
             _zoomCo = StartCoroutine(ShrinkTo(_smallDocs[_tab]));
@@ -833,10 +1368,13 @@ namespace ProtocolSeoul.Game
             _zoomCo = null;
         }
 
+        // 생년월일 칸 글: "yyyy.MM.dd (N세)". 나이는 Portraits.Age (2050 − 출생 연도) 하나만 씀 — 통행증·DB 같은 글 (C082)
+        static string BirthWithAge(DateTime d) => $"{Fmt.Date(d)} ({Portraits.Age(d)}세)";
+
         // 임시통행증 글줄 (Day.PassFields). 생년월일(나이) 칸은 모든 일차, 범죄기록 칸은 2일차~ (C060)
         (Field f, string v)[] PassRows(TravelPass p) => Day.PassFields.Select(f => (f, f switch
         {
-            Field.BirthDate => $"{Fmt.Date(p.BirthDate)} ({Portraits.Age(p.BirthDate)}세)",
+            Field.BirthDate => BirthWithAge(p.BirthDate),
             Field.CriminalRecord => p.CriminalRecord ?? "없음",
             Field.IssueDate => Fmt.Date(p.IssueDate),
             Field.Name => p.Name,
@@ -864,6 +1402,7 @@ namespace ProtocolSeoul.Game
                 Ui.Shrink(Ui.Label(card, "Title", PassTitle.x, PassTitle.y, PassTitle.z, PassTitle.w, "임시 통행증 — 1차 선별소 발급", 22, Ui.Ink, TextAnchor.MiddleCenter), 12);
                 var photo = MakeCell(card, 0.083f, 0.219f, 0.379f, 0.754f, Source.TravelPass, Field.Photo, null, new Color(1f, 1f, 1f, 0f), Ui.Ink, out _);
                 FaceView.Draw(Ui.Rect(photo.Bg.transform, "Face", 0, 0, 1, 1, 9), p.Photo, new Color(0.8f, 0.8f, 0.78f));
+                AddFrame(photo, PhotoFrameArt); // 사진 칸 점선 틀 (24번, C123)
                 // 글줄 칸 (원본 1536×1024, 테두리 포함): x 636~1414, y 251~313 · 339~402 · 430~491 · 517~580 · 610~672.
                 // 항목 칸 그림을 그림의 글줄 칸과 같은 크기로 겹침 (전에는 칸보다 커서 테두리가 어긋나 보임, C059)
                 // 6번째 줄(2일차~ 범죄기록 + 생년월일, C060)은 5번째 줄 아래 같은 간격 700~762에 항목 칸 그림으로 그림
@@ -906,6 +1445,57 @@ namespace ProtocolSeoul.Game
                 DocRowW(t, 0.03f, 0.64f, 0.97f, Source.EntryPermit, Field.Reason, e.Reason);
                 DocRowW(t, 0.03f, 0.48f, 0.97f, Source.EntryPermit, Field.Destination, e.Destination);
             }
+            else if (CertArt != null)
+            {
+                // 검역 소견서 그림 (12번, C128) 위에 칸을 그림 자리대로 얹음 (원본 1536×1024 px 기준):
+                //   제목 칸 x 135~970 · y 183~279 / 글줄 3개 (회색 이름 칸 x 135~302 + 밑줄 x 325~970) y 320~380 · 426~486 · 533~593
+                //   오른쪽 잠금 칸 3개 x 1037~1418 · y 197~392 · 422~620 · 648~848 (간이·정밀·심층) / 도장 원 x 737~965 · y 620~845
+                var c = V.Cert;
+                _docView.GetComponent<Image>().color = Color.clear;
+                var card = Ui.Fit(t, "Card", 0, 0, 1, 0.9f, CertR.width / (float)CertR.height);
+                Ui.Picture(card, "Art", 0, 0, 1, 1, CertArt);
+                var tb = CertBox(135, 183, 970, 279);
+                Ui.Shrink(Ui.Label(card, "Title", tb.x, tb.y, tb.z, tb.w, "검역 소견서", 28, Ui.Light, TextAnchor.MiddleCenter), 12);
+                string[] levels = { "간이: 혈압 · 맥박 · 체온", "정밀: 채혈(색·점도) · 폐활량(폐 잡음)", "심층: 간이 PCR · 흉부 X-ray" };
+                float[,] lockY = { { 197, 392 }, { 422, 620 }, { 648, 848 } };
+                for (int i = 0; i < levels.Length; i++)
+                {
+                    var lb = CertBox(1190, lockY[i, 0] + 20, 1405, lockY[i, 1] - 20);
+                    var box = Ui.Rect(card, "Level" + i, lb.x, lb.y, lb.z, lb.w);
+                    Ui.Shrink(Ui.Label(box, "Name", 0, 0.45f, 1, 0.98f, levels[i], 16, Ui.Light, TextAnchor.MiddleLeft), 8);
+                    Ui.Shrink(Ui.Label(box, "Soon", 0, 0.02f, 1, 0.45f, "(준비 중)", 16, Ui.Light * 0.8f, TextAnchor.MiddleLeft), 8);
+                }
+                (Field f, string v)[] rows = { (Field.Name, c.Name), (Field.TestDate, Fmt.Date(c.TestDate)), (Field.TestResult, c.Result) };
+                float[] rowY0 = { 320, 426, 533 };
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    var rb = CertBox(135, rowY0[i], 970, rowY0[i] + 60);
+                    var cell = MakeCell(card, rb.x, rb.y, rb.z, rb.w, Source.Quarantine, rows[i].f, rows[i].v, new Color(1f, 1f, 1f, 0f), Ui.Ink, out _);
+                    // 이름 글자는 회색 이름 칸(x 135~302), 값은 밑줄 위(x 325~970)
+                    var nr = cell.Bg.transform.Find("Name").GetComponent<Text>();
+                    nr.rectTransform.anchorMin = new Vector2(0f, 3f / 60f); nr.rectTransform.anchorMax = new Vector2(167f / 835f, 50f / 60f);
+                    nr.rectTransform.offsetMin = nr.rectTransform.offsetMax = Vector2.zero;
+                    nr.color = Ui.Light; nr.alignment = TextAnchor.MiddleCenter;
+                    var vr = cell.Bg.transform.Find("Value").GetComponent<RectTransform>();
+                    vr.anchorMin = new Vector2(195f / 835f, 0f); vr.anchorMax = Vector2.one;
+                    vr.offsetMin = vr.offsetMax = Vector2.zero;
+                }
+                // 도장: 그림의 도장 원 자리에 도장 글자 (위조 판정에 글자가 필요). 도장이 없는 위조면 그림의 도장을 같은 그림의 빈 종이 조각으로 덮음
+                var sb = CertBox(737, 620, 965, 845);
+                if (string.IsNullOrEmpty(c.Stamp))
+                {
+                    var blank = Ui.ArtPart(ReceivedArt.Name("cert", ReceivedArt.Cert), 440, 735, 228, 110);
+                    { var cv = CertBox(729, 612, 973, 853); if (blank != null) Ui.Picture(card, "StampCover", cv.x, cv.y, cv.z, cv.w, blank); }
+                }
+                var stampCell = MakeCell(card, sb.x, sb.y, sb.z, sb.w, Source.Quarantine, Field.Stamp, c.Stamp ?? "", new Color(1f, 1f, 1f, 0f), new Color(0.7f, 0.12f, 0.1f), out var cst);
+                Destroy(stampCell.Bg.transform.Find("Name").gameObject);
+                var csr = cst.rectTransform;
+                csr.anchorMin = new Vector2(0.1f, 0.1f); csr.anchorMax = new Vector2(0.9f, 0.9f);
+                cst.alignment = TextAnchor.MiddleCenter;
+                cst.fontSize = 22; cst.resizeTextMaxSize = 22;
+                var hb = CertBox(140, 725, 720, 855);
+                Ui.Shrink(Ui.Label(card, "Hint", hb.x, hb.y, hb.z, hb.w, $"오늘 {Fmt.Date(Day.Today)}\n검사일 {Rules.QuarantineValidDays}일 이내만 유효", 18, Ui.Ink * 1.6f, TextAnchor.LowerLeft), 10);
+            }
             else
             {
                 var c = V.Cert;
@@ -935,7 +1525,12 @@ namespace ProtocolSeoul.Game
 
         void RebuildTerminal()
         {
-            for (int i = 0; i < _termTabs.Count; i++) _termTabs[i].image.color = i == _termTab ? Ui.Terminal * 4f : Ui.Terminal * 1.6f;
+            var tabArt = TabArt;
+            for (int i = 0; i < _termTabs.Count; i++)
+            {
+                if (tabArt != null) { _termTabs[i].image.sprite = tabArt[i == _termTab ? 0 : 1]; _termTabs[i].image.color = Color.white; }
+                else _termTabs[i].image.color = i == _termTab ? Ui.Terminal * 4f : Ui.Terminal * 1.6f;
+            }
             _cells.RemoveAll(c => c.Src == Source.Database);
             Ui.Clear(_termContent);
             var t = _termContent.transform;
@@ -960,7 +1555,7 @@ namespace ProtocolSeoul.Game
                 FaceView.Draw(Ui.Rect(photo.Bg.transform, "Face", 0, 0, 1, 1, 4), r.Face, new Color(0.25f, 0.32f, 0.27f));
                 TermRow(t, 0.27f, 0.86f, Field.Name, r.Name);
                 TermRow(t, 0.27f, 0.74f, Field.ResidentId, r.ResidentId);
-                TermRow(t, 0.27f, 0.62f, Field.BirthDate, Fmt.Date(r.BirthDate));
+                TermRow(t, 0.27f, 0.62f, Field.BirthDate, BirthWithAge(r.BirthDate));
                 TermRow(t, 0.27f, 0.50f, Field.Address, r.Address);
                 bool crimeOn = Day.Has(ErrorKind.CriminalRecord);
                 MakeCell(t, 0.02f, 0.16f, 0.98f, 0.32f, Source.Database, Field.CriminalRecord,
@@ -984,9 +1579,10 @@ namespace ProtocolSeoul.Game
             // 사진 칸: 그림의 모서리 꺾쇠 안쪽
             var photo = MakeCell(scr, 0.066f, 0.35f, 0.266f, 0.761f, Source.Database, Field.Photo, null, new Color(1f, 1f, 1f, 0f), Ui.TermText, out _);
             FaceView.Draw(Ui.Rect(photo.Bg.transform, "Face", 0, 0, 1, 1, 6), r.Face, new Color(0.25f, 0.32f, 0.27f));
+            AddFrame(photo, PhotoFrameArt); // 사진 칸 점선 틀 (24번, C123). 통행증과 같은 그림을 칸 크기에 맞춰 줄여 씀
             // 글줄 칸 가운데 (원본 984줄 기준 위에서부터): 278 · 382 · 486 · 590
             float[] rowY = { 278, 382, 486, 590 };
-            (Field f, string v)[] rows = { (Field.Name, r.Name), (Field.ResidentId, r.ResidentId), (Field.BirthDate, Fmt.Date(r.BirthDate)), (Field.Address, r.Address) };
+            (Field f, string v)[] rows = { (Field.Name, r.Name), (Field.ResidentId, r.ResidentId), (Field.BirthDate, BirthWithAge(r.BirthDate)), (Field.Address, r.Address) };
             for (int i = 0; i < rows.Length; i++)
                 MakeCell(scr, 0.297f, 1f - (rowY[i] + 46f) / 984f, 0.955f, 1f - (rowY[i] - 46f) / 984f, Source.Database, rows[i].f, rows[i].v, Ui.Terminal * 2.2f, Ui.TermText, out _, DbCellArt);
             // 범죄 이력 칸: 없음(체크) · 기록 있음(경고) · 권한 없음(자물쇠) 그림
@@ -1013,29 +1609,86 @@ namespace ProtocolSeoul.Game
         // 규칙 및 매뉴얼: 오늘의 규칙 · 필수 제출 서류 목록은 지금 규칙에서 채움. 위조 판별 예시(5일차~)·검역 판독 기준(검역 소견서 나오는 날)은 원문 예시로 채움.
         void BuildManual(Transform t)
         {
+            var manualArt = Ui.Art(ReceivedArt.Name("manual", ReceivedArt.Manual));
+            if (manualArt != null) { BuildManualArt(t, manualArt); return; }
             var docs = "임시 통행증" + (CertDay ? " · 검역 소견서" : "") + (PermitDay ? " · 입성 사유서" : "");
             var sb = new StringBuilder();
             sb.AppendLine("■ 오늘의 규칙: " + Day.RuleShort);
             sb.AppendLine("■ 필수 제출 서류: " + docs);
-            // 확인 항목 문구는 1주차 스토리 261122 "일차별 확인 항목과 판정" 표에서 옮김
-            if (Day.Has(ErrorKind.OutsiderAppearance)) sb.AppendLine("■ 얼굴에 이상한 부분이 있는가? → 제거");
-            if (Day.Has(ErrorKind.PassDateWrong)) sb.AppendLine($"■ 임시통행증은 받은 날만 입성 가능 (오늘 {Fmt.Date(Day.Today)})");
-            if (Day.Has(ErrorKind.AgeMismatch)) sb.AppendLine("■ 나이를 물어보고, 임시통행증의 나이와 일치하는가?");
-            if (Day.Has(ErrorKind.SpokenNameMismatch)) sb.AppendLine("■ 말한 이름이 임시통행증의 이름과 일치하는가?");
-            if (Day.Has(ErrorKind.PhotoMismatch)) sb.AppendLine("■ 실제 얼굴이 임시통행증의 사진과 같은가?");
-            if (Day.Has(ErrorKind.NotSeoul)) sb.AppendLine("■ 서울사람인가? (1일차엔 서울사람만 받을 수 있음)");
-            if (DbDay) sb.AppendLine("■ DB와 대조했을때 문제가 없는가? (주민번호, 이름, 주소)");
-            if (Day.Has(ErrorKind.EntryReasonDenied)) sb.AppendLine("■ 입성사유 허용 : 공격적이지 않으면 허용 (예: 가족 합류, 의료, 배정 근무)");
-            if (Day.Has(ErrorKind.EntryDestMismatch)) sb.AppendLine("■ 사유서의 목적지가 방문자가 말한 목적지와 일치하는가? (대화 로그로 확인)");
-            if (Day.HasForgery) sb.AppendLine("■ DB에 선별소 도장, 검역소견서 도장이 위조되지 않았는가? (도장의 모양이 다르다, 도장이 없다) → 신고");
-            if (Day.Has(ErrorKind.QuarantineExpired)) sb.AppendLine($"■ 검역 소견서 검사일: 오늘 기준 {Rules.QuarantineValidDays}일 이내");
-            if (Day.Has(ErrorKind.CriminalRecord)) sb.AppendLine("■ DB에 범죄 이력이 있으면 거부");
+            foreach (var c in ManualChecks()) sb.AppendLine("■ " + c);
             Ui.Shrink(Ui.Label(t, "Rules", 0.03f, 0.25f, 0.97f, 0.98f, sb.ToString().TrimEnd(), 22, Ui.TermText, TextAnchor.UpperLeft), 12);
             // 그날 나오는 자료만 (C060): 위조 판별은 5일차~, 검역 소견서는 2일차~
             // 위조 서류 판별 예시: 원문 "(도장의 모양이 다르다, 도장이 없다)" + 게임의 정상·위조 도장 글자 (예시 글자는 가정)
-            if (Day.HasForgery) Ui.Shrink(Ui.Label(t, "Forge", 0.03f, 0.13f, 0.97f, 0.24f, $"■ 위조 서류 판별 예시: 정상 「{Rules.GenuineStamp}」 / 위조 「{Rules.ForgedStamps[0]}」「{Rules.ForgedStamps[3]}」 · 도장 없음", 20, Ui.TermText, TextAnchor.MiddleLeft), 12);
+            if (Day.HasForgery) Ui.Shrink(Ui.Label(t, "Forge", 0.03f, 0.13f, 0.97f, 0.24f, "■ " + ForgeExample, 20, Ui.TermText, TextAnchor.MiddleLeft), 12);
             // 검역 소견서 판독 기준: 기획 추가 261115 단말기 영역 원문 예시 그대로
-            if (CertDay) Ui.Shrink(Ui.Label(t, "Quar", 0.03f, 0.02f, 0.97f, 0.13f, "■ 검역 소견서 판독 기준 (예: 눈 충혈은 허용, 회색빛 안색은 거부 사유 등)", 20, Ui.TermText, TextAnchor.MiddleLeft), 12);
+            if (CertDay) Ui.Shrink(Ui.Label(t, "Quar", 0.03f, 0.02f, 0.97f, 0.13f, "■ " + QuarExample, 20, Ui.TermText, TextAnchor.MiddleLeft), 12);
+        }
+
+        // 확인 항목 (그날 규칙에 있는 것만). 문구는 1주차 스토리 261122 "일차별 확인 항목과 판정" 표에서 옮김
+        List<string> ManualChecks()
+        {
+            var a = new List<string>();
+            if (Day.Has(ErrorKind.OutsiderAppearance)) a.Add("얼굴에 이상한 부분이 있는가? → 제거");
+            if (Day.Has(ErrorKind.PassDateWrong)) a.Add($"임시통행증은 받은 날만 입성 가능 (오늘 {Fmt.Date(Day.Today)})");
+            if (Day.Has(ErrorKind.AgeMismatch)) a.Add("나이를 물어보고, 임시통행증의 나이와 일치하는가?");
+            if (Day.Has(ErrorKind.SpokenNameMismatch)) a.Add("말한 이름이 임시통행증의 이름과 일치하는가?");
+            if (Day.Has(ErrorKind.PhotoMismatch)) a.Add("실제 얼굴이 임시통행증의 사진과 같은가?");
+            if (Day.Has(ErrorKind.NotSeoul)) a.Add("서울사람인가? (1일차엔 서울사람만 받을 수 있음)");
+            if (DbDay) a.Add("DB와 대조했을때 문제가 없는가? (주민번호, 이름, 주소)");
+            if (Day.Has(ErrorKind.EntryReasonDenied)) a.Add("입성사유 허용 : 공격적이지 않으면 허용 (예: 가족 합류, 의료, 배정 근무)");
+            if (Day.Has(ErrorKind.EntryDestMismatch)) a.Add("사유서의 목적지가 방문자가 말한 목적지와 일치하는가? (대화 로그로 확인)");
+            if (Day.HasForgery) a.Add("DB에 선별소 도장, 검역소견서 도장이 위조되지 않았는가? (도장의 모양이 다르다, 도장이 없다) → 신고");
+            if (Day.Has(ErrorKind.QuarantineExpired)) a.Add($"검역 소견서 검사일: 오늘 기준 {Rules.QuarantineValidDays}일 이내");
+            if (Day.Has(ErrorKind.CriminalRecord)) a.Add("DB에 범죄 이력이 있으면 거부");
+            return a;
+        }
+
+        static string ForgeExample => $"위조 서류 판별 예시: 정상 「{Rules.GenuineStamp}」 / 위조 「{Rules.ForgedStamps[0]}」「{Rules.ForgedStamps[3]}」 · 도장 없음";
+        const string QuarExample = "검역 소견서 판독 기준 (예: 눈 충혈은 허용, 회색빛 안색은 거부 사유 등)";
+
+        // 규칙 및 매뉴얼 그림 (17번, C128, 1448×1086 불투명 그대로): 단말기 칸 안에 그림 비율대로, 글자는 그림 자리대로 (원본 px)
+        //   manual 1·2: 머리 칸 2개 (도장 아이콘 y 77~197 · 달력 아이콘 y 458~578), 글머리 3개씩 (y 251·315·378 / 630·693·756), 잠금 줄 2개 (y 830~925 · 942~1035)
+        //   manual 3·4: 머리 칸 1개 (y 77~197), 글머리 6개 (y 257·347·437·528·621·727), 잠금 줄 2개 (같음)
+        //   머리 칸 1 = 오늘의 규칙, 글머리 = 확인 항목. 두 묶음 그림은 머리 칸 2 = 필수 제출 서류 (서류마다 한 줄).
+        //   잠금 줄 = 위조 서류 판별 예시(5일차~) · 검역 판독 기준(검역 소견서 나오는 날). 안 나오는 날은 글 없이 자물쇠 그림만
+        void BuildManualArt(Transform t, Sprite art)
+        {
+            const float W = 1448f, H = 1086f;
+            var scr = Ui.Fit(t, "Manual", 0, 0, 1, 1, W / H);
+            Ui.Picture(scr, "Art", 0, 0, 1, 1, art);
+            Text Put(string name, float x0, float y0, float x1, float y1, string text, int size, Color c, int min = 8) =>
+                Ui.Shrink(Ui.Label(scr, name, x0 / W, 1f - y1 / H, x1 / W, 1f - y0 / H, text, size, c, TextAnchor.MiddleLeft, 2), min);
+            // 글머리 줄: 줄 수가 글머리 수 이하면 글머리 높이에 맞춤, 넘치면 같은 범위를 줄 수로 나눔 (글머리 그림과 어긋남)
+            void Rows(string name, List<string> items, float[] bullets, float y0, float y1)
+            {
+                float step = bullets.Length > 1 ? bullets[1] - bullets[0] : y1 - y0;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    float a, b;
+                    if (items.Count <= bullets.Length) { a = bullets[i] - step / 2f; b = bullets[i] + step / 2f; }
+                    else { float h = (y1 - y0) / items.Count; a = y0 + i * h; b = a + h; }
+                    Put(name + i, 175, a, 1400, b, items[i], 20, Ui.TermText, 6);
+                }
+            }
+            var headInk = new Color(0.92f, 1f, 0.86f);
+            var docs = new List<string> { "임시 통행증" };
+            if (CertDay) docs.Add("검역 소견서");
+            if (PermitDay) docs.Add("입성 사유서");
+            var checks = ManualChecks();
+            Put("Rule", 262, 85, 1390, 190, "오늘의 규칙: " + Day.RuleShort, 24, headInk);
+            if (ReceivedArt.Manual <= 2)
+            {
+                Rows("Check", checks, new float[] { 251, 315, 378 }, 215, 425);
+                Put("DocsHead", 262, 466, 1390, 571, "필수 제출 서류", 24, headInk);
+                Rows("Doc", docs, new float[] { 630, 693, 756 }, 600, 790);
+            }
+            else
+            {
+                checks.Insert(0, "필수 제출 서류: " + string.Join(" · ", docs));
+                Rows("Check", checks, new float[] { 257, 347, 437, 528, 621, 727 }, 215, 790);
+            }
+            if (Day.HasForgery) Put("Forge", 215, 835, 1395, 920, ForgeExample, 20, Ui.Light);
+            if (CertDay) Put("Quar", 215, 947, 1395, 1030, QuarExample, 20, Ui.Light);
         }
 
         void TermRow(Transform t, float x0, float yTop, Field f, string value) =>
@@ -1287,6 +1940,34 @@ namespace ProtocolSeoul.Game
                     .Select(b => b.GetComponentInChildren<Text>().text.Replace("\n", " "));
                 log.AppendLine($"  C057 {day} 판정 버튼 {string.Join(" > ", btns)} / 신고 보임 {_reportBtn.gameObject.activeInHierarchy} / 검사 모드 버튼 글자 수 {InspectTextCount()}");
             }
+            // C085: 스토리 대사 중 판정 버튼 · 서류 · 검사 모드를 눌러 봄 → 아무것도 안 바뀌어야 함
+            IEnumerator TalkLockCheck(string tag)
+            {
+                while (_talking && string.IsNullOrEmpty(_speech.text)) yield return null; // 방문자 대사가 나올 때까지
+                bool talking = _talking;
+                int entries = _ledger.Entries.Count;
+                var ped = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+                foreach (var b in new[] { _passBtn, _denyBtn, _killBtn }) ExecuteEvents.Execute(b.gameObject, ped, ExecuteEvents.pointerClickHandler);
+                Decide(Verdict.Pass); // 버튼을 거치지 않고 불러도 막힘
+                if (_smallDocs.Count > 0) ExecuteEvents.Execute(_smallDocs[0].GetComponentInChildren<Button>().gameObject, ped, ExecuteEvents.pointerClickHandler);
+                bool docOpen = DocOpen;
+                ToggleInspect();
+                log.AppendLine($"  C085 {tag} 대사 중 {talking}: 말 \"{_speech.text}\" / 판정 버튼 통과 {_passBtn.interactable} 거부 {_denyBtn.interactable} 제거 {_killBtn.interactable} 신고 {_reportBtn.interactable} / 클릭 뒤 판정 기록 {entries}→{_ledger.Entries.Count}, 판정됨 {_decided} / 작은 서류 {_smallDocs.Count}장 클릭 → 열림 {docOpen} / 검사 모드 {_inspect} / 단말기 탭 {_termTabs[1].interactable} / 다음 버튼 {_nextBtn.gameObject.activeSelf} / 안내 \"{_inspectLine.text}\"");
+                yield return Shot($"c085_{tag}_talking_locked");
+            }
+            // C085: 대사 끝 장면 → 스스로 나간 뒤 장면 (다음 방문자 버튼을 누르지 않음)
+            IEnumerator TalkLeaveShots(string tag)
+            {
+                int vi = _vi;
+                string who = Who(V);
+                while (_talking && !_leaving) yield return null;
+                yield return Shot($"c085_{tag}_talk_end");
+                log.AppendLine($"  C085 {tag} 대사 끝: 말 \"{_speech.text}\" / 로그 말풍선 {_logContent.childCount}개 / 다음 버튼 {_nextBtn.gameObject.activeSelf} / 판정 버튼 통과 {_passBtn.interactable}");
+                while (_vi == vi && _overlay == null) yield return null;
+                log.AppendLine($"  C085 {tag} 스스로 나감: {who} → {(_overlay == null ? $"방문자 {_vi + 1}/{_visitors.Count} {Who(V)}" : "정산")} / 판정 기록 {_ledger.Entries.Count(e => e.Visitor.Story == "kang" || e.Visitor.Story == VisitorGenerator.KangThanks)}건 (대사만 하는 인물)");
+                yield return new WaitForSeconds(DropTime);
+                yield return Shot($"c085_{tag}_after_leave");
+            }
             // C060: 방문자마다 나온 자료 종류 · 통행증 글줄 · 왼쪽 위 날짜와 발급일. 그날 첫 정상 발급 통행증은 확대 캡처 + 매뉴얼 캡처
             var c060Shot = new HashSet<string>();
             IEnumerator C060(string day)
@@ -1459,17 +2140,18 @@ namespace ProtocolSeoul.Game
                 yield return C060("d3");
                 if (V.Story == "kang")
                 {
-                    yield return new WaitForSeconds(DropTime + DropStagger * 2);
+                    // C085: 대사 중 잠금 → 대사 끝 → 스스로 나감 (판정 없음)
+                    yield return TalkLockCheck("d3_kang");
                     yield return Shot("c049_d3_kang");
-                    SetLog(true);
-                    yield return Shot("c049_d3_kang_log");
-                    SetLog(false);
-                    Decide(V.Correct);
-                    yield return Shot("c049_d3_kang_result");
+                    yield return TalkLeaveShots("d3_kang");
+                    continue;
                 }
                 else if (V.Story == "jin")
                 {
-                    yield return new WaitForSeconds(DropTime + DropStagger * 2);
+                    yield return TalkLockCheck("d3_jin");
+                    while (_talking) yield return null;
+                    log.AppendLine($"  C085 d3_jin 대사 끝: 통과 {_passBtn.interactable} 거부 {_denyBtn.interactable} 제거 {_killBtn.interactable} 신고 {_reportBtn.interactable}");
+                    yield return Shot("c085_d3_jin_after_talk");
                     OpenDoc(_docKinds.IndexOf(Doc.Permit));
                     yield return new WaitForSeconds(ZoomTime + 0.05f);
                     yield return Shot("c049_d3_jin");
@@ -1511,13 +2193,11 @@ namespace ProtocolSeoul.Game
                 log.AppendLine($"D4A {Who(V)} 말 \"{V.Line}\" 심은 오류 {V.Planted} → 정답 {V.Correct} ({V.Reason})");
                 if (V.Story == VisitorGenerator.KangThanks)
                 {
-                    yield return new WaitForSeconds(DropTime + DropStagger * 2);
-                    yield return Shot("c049_d4A_kang_thanks"); // 서류 없음 · 판정 버튼 꺼짐 · 다음 방문자 버튼
+                    yield return TalkLockCheck("d4A_kang_thanks");
+                    yield return Shot("c049_d4A_kang_thanks"); // 서류 없음 · 판정 버튼 꺼짐 · 다음 방문자 버튼 없음
                     log.AppendLine($"  C049 분기 A 강00의 사례: 판정 버튼 누를 수 있음 {_passBtn.interactable}, 다음 버튼 {_nextBtn.gameObject.activeSelf}, 작은 서류 {_docKinds.Count}장, 사례 {_ledger.Bonus}");
-                    SetLog(true);
-                    yield return Shot("c049_d4A_kang_thanks_log"); // 사례 말 · 사연 질문 · 딸 고백
-                    log.AppendLine($"  C049 분기 A 로그 말풍선 {_logContent.childCount}개");
-                    SetLog(false);
+                    yield return TalkLeaveShots("d4A_kang_thanks");
+                    continue;
                 }
                 else Decide(V.Correct);
                 Next(); yield return null;
@@ -1537,6 +2217,8 @@ namespace ProtocolSeoul.Game
                 {
                     if (V.Story == VisitorGenerator.KangForged)
                     {
+                        if (branch == "B") yield return TalkLockCheck("d4_kang_forged");
+                        while (_talking) yield return null;
                         yield return new WaitForSeconds(DropTime + DropStagger * 2);
                         if (branch == "B")
                         {
@@ -1649,12 +2331,933 @@ namespace ProtocolSeoul.Game
                 yield return ReasonShots($"d{di + 1}_extra");
             }
 
+            // C081: 외부인 부스 초상(반전 · 반전+늘림)과 통행증 사진 비교, 일반 방문자는 그대로 (2일차, 통행증 펼침)
+            foreach (var (eye, neck, tag) in new[] { (0, 0, "normal"), (1, 0, "outsider_flip"), (0, 1, "outsider_neck") })
+            {
+                CloseOverlay(); _dayIndex = 1; StartDay();
+                var ov = new VisitorGenerator(_db, 1081).Generate(Day, eye + neck > 0 ? ErrorKind.OutsiderAppearance : ErrorKind.None);
+                var of = ov.Pass.Photo; of.EyeOffset = eye; of.Neck = neck; ov.Face = of;
+                (ov.Correct, ov.Reason) = Rules.Judge(ov, Day, _db);
+                _visitors[0] = ov;
+                ShowVisitor();
+                yield return new WaitForSeconds(DropTime + DropStagger * 2);
+                yield return Shot($"c081_{tag}_booth");
+                OpenDoc(_docKinds.IndexOf(Doc.Pass));
+                yield return new WaitForSeconds(ZoomTime + 0.05f);
+                yield return Shot($"c081_{tag}_booth_and_pass");
+                var booth = _boothFace.GetComponentsInChildren<Image>().FirstOrDefault(i => i.name == "Portrait");
+                log.AppendLine($"  C081 {tag}: 부스 {V.Face} 크기 {(booth != null ? booth.rectTransform.localScale.ToString() : "-")} / 통행증 사진 {V.Pass.Photo} → 정답 {V.Correct} ({V.Reason})");
+                CloseDoc();
+            }
+
+            // C082: 나이 = 2050 − 출생 연도. 같은 주민 3명을 1일차(말한 나이 · 통행증)와 2일차(통행증 · DB)로 촬영
+            for (int i = 0; i < 3; i++)
+            {
+                CloseOverlay(); _dayIndex = 0; StartDay();
+                var a1 = new VisitorGenerator(_db, 1082 + i * 7).Generate(Day, ErrorKind.None);
+                _visitors[0] = a1;
+                ShowVisitor();
+                yield return new WaitForSeconds(DropTime + DropStagger * 2);
+                OpenDoc(_docKinds.IndexOf(Doc.Pass));
+                yield return new WaitForSeconds(ZoomTime + 0.05f);
+                SetLog(true);
+                yield return Shot($"c082_{i + 1}_d1_said_pass");
+                string passAge = PassRows(V.Pass).First(r => r.f == Field.BirthDate).v;
+                log.AppendLine($"  C082 {i + 1} 1일차 {V.Pass.Name} 출생 {V.Pass.BirthDate.Year} → 2050−출생={2050 - V.Pass.BirthDate.Year} / 말 \"{V.Line}\" / 통행증 \"{passAge}\" / 판정 기준 Age {Portraits.Age(V.Pass.BirthDate)} → 정답 {V.Correct} ({V.Reason})");
+                SetLog(false);
+                CloseDoc();
+
+                CloseOverlay(); _dayIndex = 1; StartDay();
+                var a2 = new VisitorGenerator(_db, 1082 + i * 7).Generate(Day, ErrorKind.None);
+                var res = _db.FindByName(a1.Pass.Name);
+                a2.Face = res.Face;
+                a2.Pass.Name = res.Name; a2.Pass.ResidentId = res.ResidentId; a2.Pass.BirthDate = res.BirthDate; a2.Pass.Address = res.Address; a2.Pass.Photo = res.Face; a2.Pass.CriminalRecord = res.CriminalRecord;
+                if (a2.Cert != null) a2.Cert.Name = res.Name;
+                (a2.Correct, a2.Reason) = Rules.Judge(a2, Day, _db);
+                _visitors[0] = a2;
+                ShowVisitor();
+                yield return new WaitForSeconds(DropTime + DropStagger * 2);
+                OpenDoc(_docKinds.IndexOf(Doc.Pass));
+                yield return new WaitForSeconds(ZoomTime + 0.05f);
+                _termTab = 0; RebuildTerminal();
+                yield return Shot($"c082_{i + 1}_d2_pass_db");
+                string pass2 = PassRows(V.Pass).First(r => r.f == Field.BirthDate).v;
+                string dbAge = BirthWithAge(Record.BirthDate);
+                log.AppendLine($"  C082 {i + 1} 2일차 {V.Pass.Name} 통행증 \"{pass2}\" / DB \"{dbAge}\" / 검사 비교 통행증 {Inspector.Value(V, Record, Source.TravelPass, Field.BirthDate)} DB {Inspector.Value(V, Record, Source.Database, Field.BirthDate)} 같음 {pass2 == dbAge && pass2 == passAge} → 정답 {V.Correct} ({V.Reason})");
+                CloseDoc();
+            }
+
             // 실수 5번 → 퇴출 (1일차를 다시 시작해 일부러 모두 틀림)
             CloseOverlay(); _dayIndex = 0; _runTotal = 0; StartDay();
             while (_overlay == null) { Decide(Wrong(V)); Next(); yield return null; }
             log.AppendLine($"  퇴출 확인: 실수 {_ledger.Mistakes} → {_ledger.Stage}");
             yield return Shot("c049_fired_settlement");
             File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        // ───────────── 세이브 확인 (-savecheck <폴더> -savefile <경로>) ─────────────
+        // 1번 실행 (저장 파일 없음): 새 게임 → 1일차 끝 → 2일차 방문자 2명 처리 → 촬영 후 종료
+        // 2번 실행 (저장 파일 있음): 이어 하기 창 → 이어 하기 → 촬영 → 2일차 끝까지 진행 → 종료
+        IEnumerator SaveCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            string logPath = Path.Combine(dir, "savecheck_log.txt");
+            var log = new StringBuilder();
+            bool resumed = _overlay != null && OverlayButtons().Contains("이어 하기");
+            IEnumerator Shot(string name)
+            {
+                yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.3f);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
+                log.AppendLine("shot " + name);
+                yield return null;
+            }
+            void Press(string name) => _overlay.GetComponentsInChildren<Button>().First(b => b.name == name).onClick.Invoke();
+            string State() => _overlay != null
+                ? $"창 \"{OverlayTexts()}\""
+                : $"{_header.text} / {_counter.text} / 방문자 {Who(V)} 말 \"{V.Line}\" / 정답 {_ledger.CorrectCount} 실수 {_ledger.Mistakes} / 누적 {_runTotal} / seed {_seed}";
+            IEnumerator PlayCorrect(int count)
+            {
+                for (int i = 0; i < count && _overlay == null; i++)
+                {
+                    if (!_decided) Decide(V.Correct);
+                    Next();
+                    yield return null;
+                }
+            }
+            yield return null;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] 저장 파일 {_savePath} 있음 {File.Exists(_savePath)} / 이어 하기 창 {resumed}");
+            if (!resumed)
+            {
+                log.AppendLine("  시작 화면: " + State());
+                yield return Shot("01_no_save_new_game");
+                Press("Day1");      // 시작 화면 → 1일차 (C080)
+                Press("Start");
+                yield return PlayCorrect(99);
+                log.AppendLine("  1일차 정산: " + State());
+                Press("Next");      // 다음 날 ▶ → 2일차 안내 (자동 저장)
+                Press("Start");
+                Decide(V.Correct); Next(); yield return null;                                   // 1번째: 맞게
+                Decide(V.Correct == Verdict.Pass ? Verdict.Deny : Verdict.Pass); Next(); yield return null; // 2번째: 일부러 틀림
+                log.AppendLine("  저장 직전: " + State());
+                yield return Shot("02_before_quit");
+                log.AppendLine("  저장 파일: " + File.ReadAllText(_savePath).Replace("\n", " "));
+            }
+            else
+            {
+                yield return Shot("03_continue_prompt");
+                log.AppendLine("  이어 하기 창: " + State());
+                Press("Continue");
+                log.AppendLine("  불러온 뒤: " + State());
+                yield return Shot("04_after_load");
+                yield return PlayCorrect(99);
+                log.AppendLine("  2일차 끝까지 진행 → " + State());
+                yield return Shot("05_after_load_settlement");
+            }
+            File.AppendAllText(logPath, log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        // ───────────── 일차 선택 확인 (-daycheck <폴더> -savefile <경로>) ─────────────
+        // 시작 화면 → 1·2·3일차를 차례로 골라 안내 화면 · 근무 화면(그날 서류를 펼침)을 촬영 → 종료 (C080)
+        IEnumerator DayCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            IEnumerator Shot(string name, float wait)
+            {
+                yield return new WaitForSeconds(wait);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
+                log.AppendLine("shot " + name);
+                yield return null;
+            }
+            void Press(string name) => _overlay.GetComponentsInChildren<Button>().First(b => b.name == name).onClick.Invoke();
+            yield return null;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] seed {_seed} / 저장 파일 {_savePath}");
+            log.AppendLine("시작 화면 버튼: " + OverlayButtons());
+            yield return Shot("00_start_screen", 0.3f);
+            int days = Mathf.Min(3, _days.Count);
+            for (int i = 0; i < days; i++)
+            {
+                if (i > 0) ShowStartScreen();
+                int d = _days[i].Day;
+                Press($"Day{d}");
+                log.AppendLine($"{d}일차 고름 → 안내 화면: {OverlayTexts()}");
+                yield return Shot($"{d}a_day{d}_intro", 0.3f);
+                Press("Start");
+                // 그날 나오는 서류를 모두 낸 방문자까지 넘김 (안 낸 서류는 칸이 없음)
+                int want = 1 + (CertDay ? 1 : 0) + (PermitDay ? 1 : 0);
+                for (int g = 0; g < _visitors.Count - 1 && _docKinds.Count < want && _overlay == null; g++)
+                {
+                    int vi = _vi;
+                    while (_talking && _vi == vi) yield return null; // 스토리 대사가 끝날 때까지 (C085)
+                    if (_vi != vi) continue; // 대사만 하는 인물은 스스로 나감
+                    if (!_decided) Decide(V.Correct);
+                    Next();
+                    yield return null;
+                }
+                yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.3f);
+                int open = CertDay ? _docKinds.IndexOf(Doc.Cert) : 0;
+                OpenDoc(open < 0 ? 0 : open);
+                log.AppendLine($"  화면: {_header.text} / {_rule.text} / {_counter.text} / 방문자 {Who(V)}");
+                log.AppendLine($"  서류 칸: {string.Join(", ", _docKinds.Select(DocName))} / 펼친 서류 {(open >= 0 && open < _docKinds.Count ? DocName(_docKinds[open]) : DocName(Doc.Pass))}");
+                log.AppendLine($"  주민등록 DB 탭 {(_termTabs[0].gameObject.activeSelf ? "보임" : "숨김")} / 신고 버튼 {(_reportBtn.gameObject.activeSelf ? "보임" : "숨김")} / 통행증 글줄 {string.Join(", ", Day.PassFields.Select(Fmt.FieldName))}");
+                log.AppendLine($"  누적 배급 {_runTotal} / 진00 처분 {_jinChoice ?? "없음"}");
+                yield return Shot($"{d}b_day{d}_work", ZoomTime + 0.3f);
+            }
+            File.WriteAllText(Path.Combine(dir, "daycheck_log.txt"), log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        // ───────────── 다음 방문자 단축키 확인 (-keycheck <폴더>) ─────────────
+        // 키보드에 Enter 입력을 넣어 실제 Update 경로로 확인 (C086): 판정 전 안 먹음 → 판정 뒤 다음 방문자 → 스토리 대사 중 안 먹음 → 정산 창 안 먹음
+        IEnumerator KeyCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            // 창이 앞에 없어도 키 입력이 들어가게 (확인 실행에서만)
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            var kb = Keyboard.current ?? InputSystem.AddDevice<Keyboard>();
+            IEnumerator Shot(string name, float wait)
+            {
+                yield return new WaitForSeconds(wait);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
+                log.AppendLine("shot " + name);
+                yield return null;
+            }
+            IEnumerator PressKey(Key k)
+            {
+                InputSystem.QueueStateEvent(kb, new UnityEngine.InputSystem.LowLevel.KeyboardState(k));
+                yield return null;
+                yield return null;
+                InputSystem.QueueStateEvent(kb, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+                yield return null;
+                yield return null;
+            }
+            void Press(string name) => _overlay.GetComponentsInChildren<Button>().First(b => b.name == name).onClick.Invoke();
+            string State() => _overlay != null ? $"창 \"{OverlayTexts()}\"" : $"{_counter.text} / {Who(V)} / 판정됨 {_decided} / 대사 중 {_talking} / 다음 버튼 {_nextBtn.gameObject.activeInHierarchy}";
+            // Enter를 누르고 방문자가 바뀌었는지 기록
+            IEnumerator Try(string what, Key k, bool expect)
+            {
+                int vi = _vi; bool ov = _overlay != null;
+                string before = State();
+                yield return PressKey(k);
+                bool moved = _vi != vi || (_overlay != null) != ov;
+                log.AppendLine($"  {what}: {k} → 넘어감 {moved} (기대 {expect}) {(moved == expect ? "OK" : "FAIL")} / 전 {before} / 뒤 {State()}");
+            }
+            yield return null;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] seed {_seed} / 키보드 {kb.name} / 버튼 글자 \"{_nextBtn.GetComponentInChildren<Text>().text}\"");
+            // 1일차
+            Press("Day1");
+            Press("Start");
+            yield return new WaitForSeconds(DropTime + DropStagger * 2);
+            yield return Try("1일차 판정 전", Key.Enter, false);
+            yield return Shot("01_day1_before_verdict_enter_ignored", 0.2f);
+            Decide(V.Correct);
+            yield return Shot("02_day1_after_verdict_before_enter", 0.3f);
+            yield return Try("1일차 판정 뒤", Key.Enter, true);
+            yield return Shot("03_day1_after_enter_next_visitor", DropTime + DropStagger * 2 + 0.2f);
+            Decide(V.Correct);
+            yield return Try("1일차 판정 뒤 (숫자패드)", Key.NumpadEnter, true);
+            yield return Try("1일차 판정 전 (숫자패드)", Key.NumpadEnter, false);
+            // 1일차 끝까지 Enter로 넘김 → 정산 창에서는 안 먹음
+            for (int g = 0; g < 40 && _overlay == null; g++)
+            {
+                Decide(V.Correct);
+                yield return PressKey(Key.Enter);
+            }
+            log.AppendLine("  1일차 끝: " + State());
+            yield return Try("정산 창", Key.Enter, false);
+            yield return Shot("04_day1_settlement_enter_ignored", 0.3f);
+            // 3일차 스토리 인물: 대사 중 · 대사 뒤 판정 전 안 먹음, 판정 뒤 넘어감
+            ShowStartScreen();
+            Press("Day3");
+            Press("Start");
+            int shot = 5;
+            for (int g = 0; g < 40 && _overlay == null; g++)
+            {
+                if (!IsStory(V)) { Decide(V.Correct); yield return PressKey(Key.Enter); continue; }
+                string tag = V.Story, who = $"3일차 스토리 {tag}";
+                while (_talking && string.IsNullOrEmpty(_speech.text)) yield return null;
+                yield return Try($"{who} 대사 중", Key.Enter, false);
+                yield return Shot($"{shot++:00}_day3_{V.Story}_talking_enter_ignored", 0f);
+                if (TalkOnly(V))
+                {
+                    int vi = _vi;
+                    while (_vi == vi && _overlay == null) yield return null; // 스스로 나감
+                    log.AppendLine($"  {who}: 대사 뒤 스스로 나감 → {State()}");
+                    continue;
+                }
+                while (_talking) yield return null;
+                yield return Try($"{who} 대사 뒤 판정 전", Key.Enter, false);
+                Decide(Verdict.Deny);
+                yield return Shot($"{shot++:00}_day3_{V.Story}_after_verdict_before_enter", 0.3f);
+                yield return Try($"{who} 판정 뒤", Key.Enter, true);
+                yield return Shot($"{shot++:00}_day3_{tag}_after_enter", DropTime + DropStagger * 2 + 0.2f);
+            }
+            log.AppendLine("  3일차 끝: " + State());
+            File.WriteAllText(Path.Combine(dir, "keycheck_log.txt"), log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        // ───────────── 받은 UI 그림 확인 (-uicheck <폴더>, C123) ─────────────
+        // 1일차 시작 화면부터 방문자 1명 처리까지, 받은 그림(초상 칸 틀 · 사진 칸 · 검사 안내 줄 · 제거 버튼 · 서류 집기)이 보이는 장면마다 사진.
+        // 이어서 2일차 DB 사진 칸, 3일차 소견서·사유서 집기, 5일차 신고 버튼
+        IEnumerator UiCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            var mouse = InputSystem.AddDevice<Mouse>("UiCheckMouse");
+            Vector2 mp = new(10, 10);
+            int n = 0;
+            IEnumerator Shot(string name, float wait = 0.3f)
+            {
+                yield return new WaitForSeconds(wait);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++n:00}_{name}.png"));
+                log.AppendLine($"shot {n:00}_{name}");
+                yield return null;
+            }
+            IEnumerator Move(Vector2 p, bool down)
+            {
+                var s = new UnityEngine.InputSystem.LowLevel.MouseState { position = p, delta = p - mp }.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, down);
+                InputSystem.QueueStateEvent(mouse, s);
+                mp = p;
+                yield return null;
+                yield return null;
+            }
+            void Press(string name) => _overlay.GetComponentsInChildren<Button>().First(b => b.name == name).onClick.Invoke();
+            Vector2 Scr(RectTransform r) => RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center));
+            string Frame(FieldCell c) => c?.Frame != null ? $"{c.Frame.sprite?.name} (보임 {c.Frame.rectTransform.rect.width:0}×{c.Frame.rectTransform.rect.height:0}, 칸 {c.Bg.rectTransform.rect.width:0}×{c.Bg.rectTransform.rect.height:0})" : "틀 없음";
+            string Line() => $"\"{_inspectLine.text}\" 그림 {(_lineArt != null && _lineArt.Band.enabled ? _lineArt.Band.sprite.name : "없음")}";
+            string Btn(Button b) => $"{b.name} 그림 {b.GetComponent<Image>().sprite?.name} 보임 {b.gameObject.activeInHierarchy} 누를 수 있음 {b.interactable} 크기 {b.image.rectTransform.rect.width:0}×{b.image.rectTransform.rect.height:0} 글자 \"{b.GetComponentInChildren<Text>().text}\"";
+            string Tint(Button b) { var g = b.transform.Find("StateTint"); return g != null ? (g.GetComponent<Image>().canvasRenderer.GetColor() * g.GetComponent<Image>().color).ToString("F2") : "덮개 없음"; }
+            // 서류를 누른 채 끌어 집기 그림이 보이는 동안 사진
+            IEnumerator Grab(int i, string name)
+            {
+                while (_dropCo != null) yield return null;
+                var btn = _smallDocs[i].GetComponentInChildren<Button>();
+                Vector2 a = Scr(btn.image.rectTransform), b = a + new Vector2(Screen.width * 0.05f, -Screen.height * 0.05f);
+                yield return Move(a, false);
+                yield return Move(a, true);
+                for (int s = 1; s <= 10; s++) yield return Move(Vector2.Lerp(a, b, s / 10f), true);
+                var g = btn.transform.Find("Grab");
+                var gi = g != null ? g.GetComponent<Image>() : null;
+                log.AppendLine($"  {_docKinds[i]} 집기 그림 {(gi != null && g.gameObject.activeSelf ? gi.sprite.name : "없음")} / 배율 {_smallDocs[i].localScale.x:0.00} / 서류 칸 {btn.image.rectTransform.rect.width:0}×{btn.image.rectTransform.rect.height:0}");
+                yield return Shot(name, 0.1f);
+                yield return Move(b, false);
+                yield return new WaitForSeconds(0.2f);
+            }
+            // 스토리 대사 · 서류 조건이 맞는 방문자가 올 때까지 넘김
+            IEnumerator SkipUntil(Func<bool> ok)
+            {
+                for (float until = Time.time + 60f; Time.time < until && _overlay == null;)
+                {
+                    yield return null;
+                    if (_talking) { _talkSkip = true; continue; }
+                    if (!IsStory(V) && ok()) { while (_dropCo != null) yield return null; yield break; }
+                    if (!_decided) Decide(IsStory(V) ? Verdict.Deny : V.Correct);
+                    Next();
+                }
+            }
+            FieldCell Cell(Source s, Field f) => _cells.FirstOrDefault(c => c.Src == s && c.Field == f);
+
+            yield return null;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] seed {_seed} / 화면 {Screen.width}x{Screen.height}");
+            // 1) 1일차 처음부터
+            yield return Shot("start_screen");
+            Press("Day1");
+            yield return Shot("day1_intro");
+            Press("Start");
+            yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            yield return SkipUntil(() => !V.PassMissing);
+            log.AppendLine($"1일차 {_counter.text} {Who(V)} 정답 {V.Correct} ({V.Reason})");
+            log.AppendLine($"  초상 칸 틀 {Frame(_boothCell)}");
+            log.AppendLine($"  {Btn(_killBtn)}");
+            log.AppendLine($"  제거 기본: 덮개 색 {Tint(_killBtn)}");
+            yield return Shot("day1_visitor_frame_kill");
+            // 제거 버튼: 마우스 올림 · 클릭 (그림 1종 → 색 변화)
+            var ped = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+            yield return Move(Scr(_killBtn.image.rectTransform), false); // 실제 마우스 입력으로 올림 (C123 재작업)
+            yield return Shot("day1_kill_hover");
+            log.AppendLine($"  제거 올림: 덮개 색 {Tint(_killBtn)}");
+            _killBtn.OnPointerDown(ped);
+            yield return Shot("day1_kill_pressed");
+            log.AppendLine($"  제거 클릭: 덮개 색 {Tint(_killBtn)}");
+            _killBtn.OnPointerUp(ped);
+            yield return Move(new Vector2(10, 10), false);
+            log.AppendLine($"  제거 마우스 뗌: 덮개 색 {Tint(_killBtn)}");
+            EventSystem.current.SetSelectedGameObject(null);
+            // 2) 검사 모드: 안내 줄 (안내) → 초상 칸 선택 (틀 선택됨)
+            SetInspect(true);
+            log.AppendLine($"  검사 모드 켬: 안내 줄 {Line()}");
+            yield return Shot("day1_inspect_on_line_info");
+            OnCellClicked(_boothCell);
+            log.AppendLine($"  초상 칸 선택: 틀 {Frame(_boothCell)} / 안내 줄 {Line()}");
+            yield return Shot("day1_booth_selected");
+            // 3) 통행증 펼침 → 사진 칸과 비교: 일치
+            OpenDoc(0);
+            yield return new WaitForSeconds(ZoomTime + 0.1f);
+            var photo = Cell(Source.TravelPass, Field.Photo);
+            log.AppendLine($"  통행증 사진 칸 {Frame(photo)}");
+            var face = V.Face;
+            bool same = Inspector.Compare(V, Record, Source.Booth, Field.Photo, Source.TravelPass, Field.Photo) == CompareResult.Match;
+            if (!same) { V.Face = V.Pass.Photo; log.AppendLine("  (이 방문자는 얼굴이 사진과 달라 일치 장면은 얼굴을 사진과 같게 바꿔 찍음)"); }
+            OnCellClicked(photo);
+            log.AppendLine($"  초상 ↔ 통행증 사진: 초상 틀 {Frame(_boothCell)} / 사진 틀 {Frame(photo)} / 안내 줄 {Line()}");
+            yield return Shot("day1_photo_match");
+            // 불일치: 다른 방문자 얼굴로 잠시 바꿔 비교 (확인용, 끝나면 되돌림)
+            var other = _visitors.First(v => v != V && !v.PassMissing).Pass.Photo;
+            V.Face = other;
+            FaceView.Draw(_boothFace, V.Face, _boothBg != null ? Color.clear : Ui.Booth * 1.2f, true);
+            OnCellClicked(_boothCell);
+            OnCellClicked(photo);
+            log.AppendLine($"  (얼굴을 다른 방문자로 바꿔) 초상 ↔ 사진: 초상 틀 {Frame(_boothCell)} / 사진 틀 {Frame(photo)} / 안내 줄 {Line()}");
+            yield return Shot("day1_photo_mismatch");
+            V.Face = face;
+            FaceView.Draw(_boothFace, V.Face, _boothBg != null ? Color.clear : Ui.Booth * 1.2f, true);
+            // 관련 없음: 초상 ↔ 통행증 이름 칸
+            OnCellClicked(_boothCell);
+            OnCellClicked(Cell(Source.TravelPass, Field.Name));
+            log.AppendLine($"  초상 ↔ 이름: 안내 줄 {Line()}");
+            yield return Shot("day1_line_unrelated");
+            SetInspect(false);
+            CloseDoc();
+            yield return new WaitForSeconds(0.2f);
+            // 4) 서류 집기 (통행증)
+            yield return Grab(0, "day1_grab_pass");
+            // 5) 처분 → 다음 방문자 (방문자 1명 처리)
+            Decide(V.Correct);
+            log.AppendLine($"  처분 {V.Correct} / 판정 띠 {_verdictBand.gameObject.activeSelf}");
+            yield return Shot("day1_decided");
+            Next();
+            yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            log.AppendLine($"  다음: {_counter.text} / 초상 칸 틀 {Frame(_boothCell)}");
+            yield return Shot("day1_next_visitor");
+            // 6) 2일차 DB 사진 칸
+            ShowStartScreen(); Press("Day2"); Press("Start");
+            yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            yield return SkipUntil(() => Record != null);
+            _termTab = 0; RebuildTerminal();
+            var dbPhoto = Cell(Source.Database, Field.Photo);
+            SetInspect(true);
+            OnCellClicked(_boothCell);
+            OnCellClicked(dbPhoto);
+            log.AppendLine($"2일차 {_counter.text} {Who(V)}: DB 사진 칸 {Frame(dbPhoto)} / 안내 줄 {Line()}");
+            yield return Shot("day2_db_photo");
+            SetInspect(false);
+            // 7) 3일차 검역 소견서 · 입성 사유서 집기
+            ShowStartScreen(); Press("Day3"); Press("Start");
+            yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            yield return SkipUntil(() => _docKinds.Contains(Doc.Cert) && _docKinds.Contains(Doc.Permit));
+            log.AppendLine($"3일차 {_counter.text} {Who(V)} 서류 {string.Join(",", _docKinds)}");
+            if (_docKinds.Contains(Doc.Cert)) yield return Grab(_docKinds.IndexOf(Doc.Cert), "day3_grab_cert");
+            if (_docKinds.Contains(Doc.Permit)) yield return Grab(_docKinds.IndexOf(Doc.Permit), "day3_grab_permit");
+            // 8) 5일차 신고 버튼
+            ShowStartScreen(); Press("Day5"); Press("Start");
+            yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            yield return SkipUntil(() => true);
+            log.AppendLine($"5일차 {_counter.text} {Who(V)}: {Btn(_reportBtn)} / {Btn(_killBtn)}");
+            yield return Move(Scr(_reportBtn.image.rectTransform), false);
+            yield return Shot("day5_report_hover");
+            log.AppendLine($"  신고 올림: 덮개 색 {Tint(_reportBtn)}");
+            yield return Move(new Vector2(10, 10), false);
+            log.AppendLine(OverflowLog());
+            File.WriteAllText(Path.Combine(dir, "uicheck_log.txt"), log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        // ───────────── 받은 그림 그대로 적용 확인 (-artcheck <폴더>, C128) ─────────────
+        // 1일차 처음(하루 시작 창)부터 방문자 1명 처리까지 + 로그 버튼 올림·클릭·로그 열림 + 매뉴얼 + 다음 방문자 버튼 3상태.
+        // 이어서 2일차 단말기 탭 2종 · 검역 소견서 (작은 서류 · 펼침 · 도장 없는 경우)
+        IEnumerator ArtCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            var mouse = InputSystem.AddDevice<Mouse>("ArtCheckMouse");
+            Vector2 mp = new(10, 10);
+            int n = 0;
+            IEnumerator Shot(string name, float wait = 0.3f)
+            {
+                yield return new WaitForSeconds(wait);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++n:00}_{name}.png"));
+                log.AppendLine($"shot {n:00}_{name}");
+                yield return null;
+            }
+            IEnumerator Move(Vector2 p)
+            {
+                InputSystem.QueueStateEvent(mouse, new UnityEngine.InputSystem.LowLevel.MouseState { position = p, delta = p - mp });
+                mp = p;
+                yield return null;
+                yield return null;
+            }
+            void Press(string name) => _overlay.GetComponentsInChildren<Button>().First(b => b.name == name).onClick.Invoke();
+            Vector2 Scr(RectTransform r) => RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center));
+            string Size(Graphic g) => g == null ? "없음" : $"{g.rectTransform.rect.width:0}×{g.rectTransform.rect.height:0}";
+            string Pic(Image i) => i == null || i.sprite == null ? "없음" : $"{(i.overrideSprite ?? i.sprite).name} {Size(i)}";
+            IEnumerator SkipUntil(Func<bool> ok)
+            {
+                for (float until = Time.time + 60f; Time.time < until && _overlay == null;)
+                {
+                    yield return null;
+                    if (_talking) { _talkSkip = true; continue; }
+                    if (!IsStory(V) && ok()) { while (_dropCo != null) yield return null; yield break; }
+                    if (!_decided) Decide(IsStory(V) ? Verdict.Deny : V.Correct);
+                    Next();
+                }
+            }
+            var ped = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+
+            yield return null;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] seed {_seed} / 화면 {Screen.width}x{Screen.height}");
+            log.AppendLine($"택일: 대화창 {ReceivedArt.Dialog} · 검역 소견서 {ReceivedArt.Cert} · 매뉴얼 {ReceivedArt.Manual} · 단말기 탭 {ReceivedArt.TermTab} · 다음 버튼 {ReceivedArt.NextBtn} · 하루 시작 창 {ReceivedArt.DayStart}");
+            // 1) 1일차 처음: 시작 화면 → 하루 시작 창
+            Press("Day1");
+            var panel = _overlay.GetComponentsInChildren<RectTransform>().FirstOrDefault(r => r.name == "Fit" && r.parent.name == "Panel");
+            log.AppendLine($"하루 시작 창: 그림 {(panel != null ? Size(panel.GetComponentInChildren<Image>()) : "없음(색 상자)")} / 글 \"{OverlayTexts()}\"");
+            yield return Shot("day1_day_start");
+            Press("Start");
+            yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            yield return SkipUntil(() => !V.PassMissing);
+            log.AppendLine($"1일차 {_counter.text} {Who(V)}");
+            log.AppendLine($"  위쪽 바: 날짜 \"{_header.text}\" 칸 {Size(_header)} · 번호 \"{_counter.text}\" 칸 {Size(_counter)} · 규칙 칸 {Size(_rule)} 글자 {_rule.cachedTextGenerator.fontSizeUsedForBestFit}px");
+            log.AppendLine($"  대화창: 그림 {Pic(_bubble.GetComponentsInChildren<Image>().FirstOrDefault(i => i.name == "Art"))} / 글 칸 {Size(_speech)} 글자 {_speech.cachedTextGenerator.fontSizeUsedForBestFit}px \"{_speech.text}\"");
+            var logBtn = GameObject.Find("LogOpen").GetComponent<Button>();
+            log.AppendLine($"  로그 버튼: {Pic(logBtn.image)}");
+            log.AppendLine($"  단말기 탭: {string.Join(" / ", _termTabs.Select(b => $"{b.GetComponentInChildren<Text>().text} {Pic(b.image)} 보임 {b.gameObject.activeInHierarchy}"))}");
+            log.AppendLine($"  매뉴얼: {string.Join(" | ", _termContent.GetComponentsInChildren<Text>().Select(x => x.text))}");
+            yield return Shot("day1_visitor");
+            // 2) 대화 로그 버튼: 올림 · 클릭 · 로그 열림
+            yield return Move(Scr(logBtn.image.rectTransform));
+            yield return Shot("day1_log_hover");
+            log.AppendLine($"  로그 버튼 올림: {Pic(logBtn.image)}");
+            logBtn.OnPointerDown(ped);
+            yield return Shot("day1_log_pressed");
+            log.AppendLine($"  로그 버튼 클릭: {Pic(logBtn.image)}");
+            logBtn.OnPointerUp(ped);
+            logBtn.onClick.Invoke();
+            yield return Move(new Vector2(10, 10));
+            EventSystem.current.SetSelectedGameObject(null);
+            log.AppendLine($"  로그 열림 {LogOpen}");
+            yield return Shot("day1_log_open");
+            SetLog(false);
+            // 3) 처분 → 다음 방문자 버튼 기본 · 올림 · 클릭 → 다음 방문자 (1명 처리)
+            Decide(V.Correct);
+            log.AppendLine($"  처분 {V.Correct} / 다음 버튼 {Pic(_nextBtn.image)} 글자 \"{_nextBtn.GetComponentInChildren<Text>().text}\"");
+            yield return Shot("day1_decided_next");
+            yield return Move(Scr(_nextBtn.image.rectTransform));
+            yield return Move(Scr(_nextBtn.image.rectTransform) + new Vector2(3, 1));
+            yield return new WaitForSeconds(0.2f);
+            yield return Shot("day1_next_hover");
+            log.AppendLine($"  다음 버튼 올림: {Pic(_nextBtn.image)}");
+            _nextBtn.OnPointerDown(ped);
+            yield return Shot("day1_next_pressed");
+            log.AppendLine($"  다음 버튼 클릭: {Pic(_nextBtn.image)}");
+            _nextBtn.OnPointerUp(ped);
+            yield return Move(new Vector2(10, 10));
+            EventSystem.current.SetSelectedGameObject(null);
+            Next();
+            yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            log.AppendLine($"  다음: {_counter.text}");
+            yield return Shot("day1_visitor2");
+            // 4) 2일차: 단말기 탭 2종 · 검역 소견서
+            ShowStartScreen(); Press("Day2");
+            yield return Shot("day2_day_start");
+            Press("Start");
+            yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            yield return SkipUntil(() => Record != null && _docKinds.Contains(Doc.Cert));
+            if (_overlay == null)
+            {
+                log.AppendLine($"2일차 {_counter.text} {Who(V)} 서류 {string.Join(",", _docKinds)}");
+                _termTab = 0; RebuildTerminal();
+                log.AppendLine($"  탭 DB 선택: {string.Join(" / ", _termTabs.Select(b => Pic(b.image)))}");
+                yield return Shot("day2_tab_db");
+                _termTab = 1; RebuildTerminal();
+                log.AppendLine($"  탭 매뉴얼 선택: {string.Join(" / ", _termTabs.Select(b => Pic(b.image)))}");
+                log.AppendLine($"  매뉴얼: {string.Join(" | ", _termContent.GetComponentsInChildren<Text>().Select(x => x.text))}");
+                yield return Shot("day2_tab_manual");
+                int ci = _docKinds.IndexOf(Doc.Cert);
+                var small = _smallDocs[ci].GetComponentInChildren<Button>();
+                log.AppendLine($"  작은 검역 소견서: {Pic(small.image)}");
+                OpenDoc(ci);
+                yield return new WaitForSeconds(ZoomTime + 0.1f);
+                log.AppendLine($"  펼친 검역 소견서: 칸 {string.Join(", ", _cells.Where(c => c.Src == Source.Quarantine).Select(c => $"{c.Field} {Size(c.Bg)}"))} / 도장 \"{V.Cert.Stamp}\"");
+                yield return Shot("day2_cert_open");
+                string stamp = V.Cert.Stamp;
+                V.Cert.Stamp = ""; RebuildDoc();
+                log.AppendLine($"  (확인용으로 도장을 지워) 도장 덮개 {_docContent.GetComponentsInChildren<Image>().Any(i => i.name == "StampCover")}");
+                yield return Shot("day2_cert_no_stamp");
+                V.Cert.Stamp = stamp; RebuildDoc();
+                CloseDoc();
+            }
+            else log.AppendLine("2일차: DB·검역 소견서가 있는 방문자 없음");
+            log.AppendLine(OverflowLog());
+            File.WriteAllText(Path.Combine(dir, "artcheck_log.txt"), log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        // ───────────── 제거·신고 잠김 확인 (-lockcheck <폴더>, C125) ─────────────
+        // 실제 마우스 입력으로 누름: 켜진 때 → 판정됨 · 자물쇠 없음 / 잠긴 때(스토리 인물) → 그대로 · 자물쇠 보임. 화면 배치(머리글 숨김·로그 버튼 왼쪽)도 같은 장면으로 찍음
+        IEnumerator LockCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            var mouse = InputSystem.AddDevice<Mouse>("LockCheckMouse");
+            Vector2 mp = new(10, 10);
+            int n = 0, fails = 0;
+            IEnumerator Shot(string name, float wait = 0.3f)
+            {
+                yield return new WaitForSeconds(wait);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++n:00}_{name}.png"));
+                log.AppendLine($"shot {n:00}_{name}");
+                yield return null;
+            }
+            IEnumerator Move(Vector2 p, bool down)
+            {
+                var s = new UnityEngine.InputSystem.LowLevel.MouseState { position = p, delta = p - mp }.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, down);
+                InputSystem.QueueStateEvent(mouse, s);
+                mp = p;
+                yield return null;
+                yield return null;
+            }
+            IEnumerator Click(Button b)
+            {
+                Vector2 p = RectTransformUtility.WorldToScreenPoint(null, b.image.rectTransform.TransformPoint(b.image.rectTransform.rect.center));
+                yield return Move(p, false);
+                yield return Move(p, true);
+                yield return Move(p, false);
+            }
+            void Press(string name) => _overlay.GetComponentsInChildren<Button>().First(b => b.name == name).onClick.Invoke();
+            string State(string tag, Button b, GameObject cover) =>
+                $"  {tag}: 보임 {b.gameObject.activeInHierarchy} / 누를 수 있음 {b.interactable} / 자물쇠 {(cover != null && cover.activeSelf ? "가림(안 보임)" : "보임")}";
+            void Expect(bool ok, string what) { if (!ok) fails++; log.AppendLine($"  {(ok ? "통과" : "실패")} — {what}"); }
+            IEnumerator SkipUntil(Func<bool> ok)
+            {
+                for (float until = Time.time + 90f; Time.time < until && _overlay == null;)
+                {
+                    yield return null;
+                    if (ok()) { while (_dropCo != null) yield return null; yield break; }
+                    if (_talking) { _talkSkip = true; continue; }
+                    if (!_decided) Decide(IsStory(V) ? Verdict.Deny : V.Correct);
+                    Next();
+                }
+            }
+            IEnumerator StartDay(string day)
+            {
+                ShowStartScreen(); Press(day); Press("Start");
+                yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            }
+
+            yield return null;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] seed {_seed} / 화면 {Screen.width}x{Screen.height}");
+            log.AppendLine($"영역 머리글 보임 {ZoneNames} / 대화 로그 버튼 자리 x {GameObject.Find("LogOpen")?.GetComponent<RectTransform>().anchorMin.x:0.00}~{GameObject.Find("LogOpen")?.GetComponent<RectTransform>().anchorMax.x:0.00}");
+            // 1) 1일차 일반 방문자: 제거 켜짐 → 자물쇠 없음, 누르면 판정됨 (C123 캡처 03과 같은 장면: 같은 seed · 첫 통행증 방문자)
+            yield return StartDay("Day1");
+            yield return SkipUntil(() => !IsStory(V) && !V.PassMissing);
+            log.AppendLine($"1일차 {_counter.text} {Who(V)} 정답 {V.Correct}");
+            log.AppendLine(State("제거", _killBtn, _killLock));
+            Expect(_killBtn.interactable && _killLock.activeSelf, "1일차 제거 켜짐 · 자물쇠 안 보임");
+            yield return Shot("day1_visitor_kill_on");
+            int before = _ledger.Entries.Count;
+            yield return Click(_killBtn);
+            yield return new WaitForSeconds(0.2f);
+            log.AppendLine($"  제거 클릭 → 판정됨 {_decided} / 판정 기록 {before}→{_ledger.Entries.Count}");
+            Expect(_decided && _ledger.Entries.Count == before + 1, "1일차 제거 클릭 → 판정 기록 1건 늘어남");
+            log.AppendLine(State("제거 (판정 뒤)", _killBtn, _killLock));
+            yield return Shot("day1_kill_clicked");
+            yield return Move(new Vector2(10, 10), false);
+            // 2) 3일차 진00 (스토리 인물): 대사 뒤 제거 잠김 → 자물쇠 보임, 실제 클릭해도 그대로
+            yield return StartDay("Day3");
+            yield return SkipUntil(() => V.Story == "jin");
+            while (_talking) { _talkSkip = true; yield return null; }
+            yield return new WaitForSeconds(0.2f);
+            log.AppendLine($"3일차 {_counter.text} 진00 (스토리 인물)");
+            log.AppendLine(State("제거", _killBtn, _killLock));
+            log.AppendLine($"  통과 누를 수 있음 {_passBtn.interactable} / 거부 누를 수 있음 {_denyBtn.interactable}");
+            Expect(!_killBtn.interactable && !_killLock.activeSelf, "3일차 진00 제거 잠김 · 자물쇠 보임");
+            yield return Shot("day3_jin_kill_locked");
+            before = _ledger.Entries.Count;
+            yield return Click(_killBtn);
+            yield return new WaitForSeconds(0.2f);
+            log.AppendLine($"  잠긴 제거 클릭 → 판정됨 {_decided} / 판정 기록 {before}→{_ledger.Entries.Count} / 판정 띠 {_verdictBand.gameObject.activeSelf}");
+            Expect(!_decided && _ledger.Entries.Count == before, "잠긴 제거 클릭 → 그대로 (판정 없음)");
+            yield return Shot("day3_jin_kill_locked_clicked");
+            yield return Move(new Vector2(10, 10), false);
+            // 3) 4일차: 신고 숨김, 제거 켜짐
+            yield return StartDay("Day4");
+            yield return SkipUntil(() => !IsStory(V));
+            log.AppendLine($"4일차 {_counter.text} {Who(V)}");
+            log.AppendLine(State("제거", _killBtn, _killLock));
+            log.AppendLine(State("신고", _reportBtn, _reportLock));
+            Expect(_killBtn.interactable && !_reportBtn.gameObject.activeInHierarchy, "4일차 제거 켜짐 · 신고 숨김");
+            // 4) 5일차 일반 방문자: 신고·제거 켜짐 → 둘 다 자물쇠 없음 (C123 캡처 17과 같은 장면)
+            yield return StartDay("Day5");
+            yield return SkipUntil(() => !IsStory(V));
+            log.AppendLine($"5일차 {_counter.text} {Who(V)}");
+            log.AppendLine(State("제거", _killBtn, _killLock));
+            log.AppendLine(State("신고", _reportBtn, _reportLock));
+            Expect(_killBtn.interactable && _killLock.activeSelf && _reportBtn.interactable && _reportLock.activeSelf, "5일차 신고·제거 켜짐 · 자물쇠 안 보임");
+            yield return Shot("day5_report_kill_on");
+            // C130: 5일차 신고 버튼 기본 · 마우스 올림 (C124부터 이어진 확인)
+            string Pic(Button b) => b.image == null ? "없음" : $"{(b.image.overrideSprite ?? b.image.sprite)?.name} 색 {b.image.canvasRenderer.GetColor()}";
+            log.AppendLine($"  신고 기본: {Pic(_reportBtn)}");
+            yield return Shot("day5_report_normal");
+            Vector2 rp = RectTransformUtility.WorldToScreenPoint(null, _reportBtn.image.rectTransform.TransformPoint(_reportBtn.image.rectTransform.rect.center));
+            yield return Move(rp, false);
+            yield return Move(rp + new Vector2(3, 1), false);
+            yield return new WaitForSeconds(0.2f);
+            log.AppendLine($"  신고 올림: {Pic(_reportBtn)}");
+            yield return Shot("day5_report_hover");
+            before = _ledger.Entries.Count;
+            yield return Click(_reportBtn);
+            yield return new WaitForSeconds(0.2f);
+            log.AppendLine($"  신고 클릭 → 판정됨 {_decided} / 판정 기록 {before}→{_ledger.Entries.Count}");
+            Expect(_decided && _ledger.Entries.Count == before + 1, "5일차 신고 클릭 → 판정 기록 1건 늘어남");
+            yield return Move(new Vector2(10, 10), false);
+            // C130: 판정 띠 — 맞으면 띠 없음, 틀리면 오답 띠 ("정답" 글자 없음)
+            string BandText() => _verdictText.text + (_verdictWhy != null ? " / " + _verdictWhy.text : "");
+            Next();
+            yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            yield return SkipUntil(() => !IsStory(V) && !_talking);
+            if (_overlay == null)
+            {
+                Decide(V.Correct);
+                yield return new WaitForSeconds(0.2f);
+                log.AppendLine($"5일차 {_counter.text} {Who(V)} 맞게 처분 {V.Correct} → 판정 띠 보임 {_verdictBand.gameObject.activeSelf}");
+                Expect(_decided && !_verdictBand.gameObject.activeSelf, "맞게 판정 → 판정 띠 안 보임");
+                yield return Shot("band_correct_none", 0.5f);
+                Next();
+                yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+                yield return SkipUntil(() => !IsStory(V) && !_talking);
+            }
+            if (_overlay == null)
+            {
+                Verdict wrong = V.Correct == Verdict.Pass ? Verdict.Deny : Verdict.Pass;
+                Decide(wrong);
+                yield return new WaitForSeconds(0.2f);
+                log.AppendLine($"5일차 {_counter.text} {Who(V)} 틀리게 처분 {wrong} (맞는 처분 {V.Correct}) → 판정 띠 보임 {_verdictBand.gameObject.activeSelf} / 글 \"{BandText()}\"");
+                Expect(_verdictBand.gameObject.activeSelf && !BandText().Contains("정답"), "틀리게 판정 → 오답 띠 보임 · \"정답\" 글자 없음");
+                yield return Shot("band_wrong", 0.5f);
+            }
+            else log.AppendLine("판정 띠 확인: 5일차가 먼저 끝남");
+            log.AppendLine($"실패 {fails}건");
+            log.AppendLine(OverflowLog());
+            File.WriteAllText(Path.Combine(dir, "lockcheck_log.txt"), log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        // ───────────── 서류 끌어 옮기기 확인 (-dragcheck <폴더>) ─────────────
+        // 마우스 입력을 넣어 실제 UI 입력 경로로 확인 (C114): 끌기 → 놓은 자리 유지 · 짧게 누르기 → 확대 · 집기 그림 · 내려오는 중/대사 중/정산 창 안 끌림 · 새 방문자 다시 내려옴
+        IEnumerator DragCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            var mouse = InputSystem.AddDevice<Mouse>("DragCheckMouse");
+            Vector2 mp = new(10, 10);
+            int fails = 0;
+            IEnumerator Shot(string name, float wait)
+            {
+                yield return new WaitForSeconds(wait);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
+                log.AppendLine("shot " + name);
+                yield return null;
+            }
+            IEnumerator Move(Vector2 p, bool down)
+            {
+                var s = new UnityEngine.InputSystem.LowLevel.MouseState { position = p, delta = p - mp }.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, down);
+                InputSystem.QueueStateEvent(mouse, s);
+                mp = p;
+                yield return null;
+                yield return null;
+            }
+            // 누른 채 from → to 로 끌기. atHold: 놓기 전 상태 기록, hold: 놓기 전 장면 사진
+            IEnumerator Drag(Vector2 from, Vector2 to, string hold = null, Action atHold = null)
+            {
+                yield return Move(from, false);
+                yield return Move(from, true);
+                for (int s = 1; s <= 12; s++) yield return Move(Vector2.Lerp(from, to, s / 12f), true);
+                atHold?.Invoke();
+                if (hold != null) yield return Shot(hold, 0.1f);
+                yield return Move(to, false);
+            }
+            IEnumerator Click(Vector2 at)
+            {
+                yield return Move(at, false);
+                yield return Move(at, true);
+                yield return Move(at, false);
+            }
+            void Check(string what, bool ok, string detail)
+            {
+                if (!ok) fails++;
+                log.AppendLine($"  {what}: {(ok ? "OK" : "FAIL")} / {detail}");
+            }
+            void Press(string name) => _overlay.GetComponentsInChildren<Button>().First(b => b.name == name).onClick.Invoke();
+            Button Btn(int i) => _smallDocs[i].GetComponentInChildren<Button>();
+            Vector2 Scr(int i) { var r = Btn(i).image.rectTransform; return RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center)); }
+            DragMove Dm(int i) => Btn(i).GetComponent<DragMove>();
+            string Pos(int i) => $"{_smallDocs[i].anchoredPosition.x:0},{_smallDocs[i].anchoredPosition.y:0}";
+            int Shown(int i) => Btn(i).transform.Cast<Transform>().Count(c => c.gameObject.activeSelf);
+            Vector2 step = new(Screen.width * 0.12f, -Screen.height * 0.12f);
+            Vector2 a;
+
+            yield return null;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] seed {_seed} / 화면 {Screen.width}x{Screen.height} / 마우스 {mouse.name} / 배율 {GrabScale}");
+            // 1) 1일차: 끌기 → 끄는 동안 확대, 놓은 자리 유지 (확대 창은 안 열림)
+            Press("Day1");
+            Press("Start");
+            yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            log.AppendLine($"1일차 {_counter.text} / 서류 {string.Join(",", _docKinds)}");
+            string p0 = Pos(0);
+            a = Scr(0);
+            float scaleHeld = 0f; bool dragging = false;
+            // 끌기 전 · 끄는 중 · 놓은 뒤 사진을 나란히 보면 옮긴 자리가 보이게 서류 중심 화면 좌표(왼쪽 위 기준)도 적음 (C116 QA 항목 7)
+            string At() { var c = Scr(0); return $"{c.x:0},{Screen.height - c.y:0}"; }
+            log.AppendLine($"  끌기 전 서류 중심 {At()}");
+            yield return Shot("00_drag_before", 0.1f);
+            string atHeld = "";
+            yield return Drag(a, a + step, "01_drag_holding", () => { scaleHeld = _smallDocs[0].localScale.x; dragging = Dm(0).Dragging; atHeld = At(); });
+            log.AppendLine($"  끄는 중 서류 중심 {atHeld} / 놓은 뒤 {At()}");
+            yield return new WaitForSeconds(ZoomTime + 0.1f);
+            Check("끄는 동안 확대", dragging && Mathf.Approximately(scaleHeld, GrabScale), $"끄는 중 {dragging}, 배율 {scaleHeld:0.00}");
+            Check("놓은 자리 유지", Pos(0) != p0 && !DocOpen && Mathf.Approximately(_smallDocs[0].localScale.x, 1f), $"자리 {p0} → {Pos(0)}, 놓은 뒤 배율 {_smallDocs[0].localScale.x:0.00}, 확대 열림 {DocOpen}");
+            yield return Shot("02_drag_dropped", 0.2f);
+            // 칸 밖으로 멀리 끌어도 서류 검토 칸 안에 남음
+            a = Scr(0);
+            yield return Drag(a, a + new Vector2(Screen.width, Screen.height));
+            var tr = _tray.rect; var dr = _smallDocs[0];
+            Vector3 lp = dr.localPosition;
+            bool inside = lp.x + dr.rect.xMax <= tr.xMax + 1f && lp.y + dr.rect.yMax <= tr.yMax + 1f;
+            Check("칸 밖으로 안 나감", inside && !DocOpen, $"자리 {Pos(0)}, 서류 오른쪽 위 {lp.x + dr.rect.xMax:0},{lp.y + dr.rect.yMax:0} / 칸 {tr.xMax:0},{tr.yMax:0}");
+            yield return Shot("03_drag_clamped", 0.2f);
+            // 2) 짧게 누르기 → 지금처럼 확대 (옮긴 자리에서 커짐)
+            string p1 = Pos(0);
+            yield return Click(Scr(0));
+            yield return new WaitForSeconds(ZoomTime + 0.1f);
+            Check("짧게 누르면 확대", DocOpen && Pos(0) == p1, $"확대 열림 {DocOpen}, 자리 {p1} → {Pos(0)}");
+            yield return Shot("04_click_open", 0.1f);
+            CloseDoc();
+            // 3) 집기 그림 파일이 있을 때 (파일을 넣은 것과 같게 그림을 끼움) → 집는 동안 그 그림, 놓으면 원래 그림
+            var tex = new Texture2D(300, 200);
+            var px = new Color[300 * 200];
+            for (int y = 0; y < 200; y++)
+                for (int x = 0; x < 300; x++)
+                    px[y * 300 + x] = x < 12 || x > 287 || y < 12 || y > 187 ? new Color(0.2f, 0.1f, 0.05f) : (x / 20 + y / 20) % 2 == 0 ? new Color(1f, 0.6f, 0.2f) : new Color(1f, 0.85f, 0.5f);
+            tex.SetPixels(px);
+            tex.Apply();
+            Ui.PutArt("doc_grab", Sprite.Create(tex, new Rect(0, 0, 300, 200), new Vector2(0.5f, 0.5f)));
+            int before = Shown(0);
+            bool grabOn = false; int shownHeld = -1;
+            a = Scr(0);
+            yield return Drag(a, a - step, "05_grab_art_holding", () =>
+            {
+                var g = Btn(0).transform.Find("Grab");
+                grabOn = g != null && g.gameObject.activeSelf;
+                shownHeld = Shown(0);
+            });
+            yield return new WaitForSeconds(0.1f);
+            var g2 = Btn(0).transform.Find("Grab");
+            Check("집기 그림 보임 → 놓으면 원래 그림", grabOn && shownHeld == 1 && g2 != null && !g2.gameObject.activeSelf && Shown(0) == before, $"집는 동안 집기 그림 {grabOn} (보이는 칸 {shownHeld}) / 놓은 뒤 집기 그림 {g2 != null && g2.gameObject.activeSelf} (보이는 칸 {before} → {Shown(0)})");
+            yield return Shot("06_grab_art_dropped", 0.1f);
+            Ui.PutArt("doc_grab", null);
+            // 4) 새 방문자: 내려오는 중에는 안 끌림 → 다 내려오면 처음 자리
+            Decide(V.Correct);
+            Next();
+            yield return null;
+            a = Scr(0);
+            yield return Drag(a, a + step);
+            yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
+            Check("새 방문자 다시 내려옴 (내려오는 중 안 끌림)", Pos(0) == "0,0", $"{_counter.text} 자리 {Pos(0)}");
+            yield return Shot("07_new_visitor_redrop", 0.1f);
+            // 5) 3일차 스토리 인물(서류를 내는 인물) 대사 중: 안 끌림
+            ShowStartScreen();
+            Press("Day3");
+            Press("Start");
+            bool talkChecked = false, multiChecked = false;
+            // 서류 여러 장 (3일차 통행증·소견서·사유서): 한 장씩 끌면 그 서류만 옮겨지고 맨 위로 옴, 다른 서류 자리는 그대로
+            bool MultiReady() => !multiChecked && _smallDocs.Count >= 2 && !_talking && !TalkBlocked() && !_decided && !DocOpen;
+            IEnumerator MultiDrag()
+            {
+                while (_dropCo != null) yield return null;
+                multiChecked = true;
+                bool ok = true;
+                var moves = new List<string>();
+                for (int i = 0; i < _smallDocs.Count; i++)
+                {
+                    var ps = Enumerable.Range(0, _smallDocs.Count).Select(Pos).ToList();
+                    a = Scr(i);
+                    // 통행증(왼쪽 큰 칸)은 아래로, 오른쪽 서류는 위로 (칸 안 남은 자리만큼)
+                    Vector2 d = i == 0 ? new Vector2(0, -Screen.height * 0.1f) : new Vector2(0, Screen.height * 0.05f);
+                    yield return Drag(a, a + d);
+                    yield return new WaitForSeconds(0.1f);
+                    var now = Enumerable.Range(0, _smallDocs.Count).Select(Pos).ToList();
+                    bool top = _smallDocs[i].GetSiblingIndex() == _tray.childCount - 1;
+                    bool others = Enumerable.Range(0, now.Count).All(j => j == i || now[j] == ps[j]);
+                    ok &= now[i] != ps[i] && others && top && !DocOpen;
+                    moves.Add($"{_docKinds[i]} {ps[i]} → {now[i]} (맨 위 {top}, 다른 서류 그대로 {others})");
+                }
+                Check("3일차 서류 여러 장 각각 끌기", ok, $"{Who(V)} 서류 {_smallDocs.Count}장 / " + string.Join(" / ", moves));
+                yield return Shot("10_day3_multi_docs_dragged", 0.2f);
+            }
+            for (float until = Time.time + 90f; Time.time < until && _overlay == null;)
+            {
+                yield return null;
+                if (MultiReady() && !IsStory(V)) yield return MultiDrag();
+                if (IsStory(V) && !TalkOnly(V) && _talking && _smallDocs.Count > 0)
+                {
+                    while (_dropCo != null) yield return null;
+                    if (!_talking) continue;
+                    string pt = Pos(0);
+                    a = Scr(0);
+                    yield return Drag(a, a + step);
+                    Check("스토리 대사 중 안 끌림", Pos(0) == pt && !DocOpen, $"{Who(V)} 대사 중 {_talking}, 자리 {pt} → {Pos(0)}, 안내 \"{_inspectLine.text}\"");
+                    yield return Shot("08_talking_drag_blocked", 0f);
+                    talkChecked = true;
+                    break;
+                }
+                if (_talking) continue;
+                if (!_decided) Decide(IsStory(V) ? Verdict.Deny : V.Correct);
+                Next();
+            }
+            if (!talkChecked) log.AppendLine("  스토리 대사 중 확인 못 함");
+            // 6) 정산 창: 안 끌림 (창이 화면을 덮음)
+            for (float until = Time.time + 90f; Time.time < until && _overlay == null;)
+            {
+                yield return null;
+                if (MultiReady() && !IsStory(V)) yield return MultiDrag();
+                if (_talking) continue;
+                if (!_decided) Decide(IsStory(V) ? Verdict.Deny : V.Correct);
+                Next();
+            }
+            if (_overlay != null && _smallDocs.Count > 0)
+            {
+                while (_dropCo != null) yield return null; // 마지막 방문자 서류가 다 내려온 뒤 (내려오는 움직임과 구분)
+                string ps = Pos(0);
+                a = Scr(0);
+                yield return Drag(a, a + step);
+                Check("정산 창 안 끌림", _overlay != null && Pos(0) == ps, $"창 \"{OverlayTexts()}\", 자리 {ps} → {Pos(0)}");
+                yield return Shot("09_settlement_drag_blocked", 0.1f);
+            }
+            else log.AppendLine($"  정산 창 확인 못 함: 창 {_overlay != null}, 서류 {_smallDocs.Count}");
+            if (!multiChecked) { fails++; log.AppendLine("  3일차 서류 여러 장 끌기: FAIL / 서류 2장 이상인 방문자 못 만남"); }
+            log.AppendLine($"FAIL {fails}");
+            File.WriteAllText(Path.Combine(dir, "dragcheck_log.txt"), log.ToString());
             yield return new WaitForSeconds(0.5f);
             Application.Quit();
         }
@@ -1705,6 +3308,160 @@ namespace ProtocolSeoul.Game
                     bad.Add($"{t.transform.parent.name}/{t.name} \"{t.text.Replace("\n", " ")}\" {h:0}>{r.height:0}");
             }
             return bad.Count == 0 ? "칸 넘친 글자 0" : $"칸 넘친 글자 {bad.Count}: " + string.Join(" | ", bad);
+        }
+
+        // ───────────── C120 입장·퇴장 실루엣 확인 (-walkcheck <폴더>) ─────────────
+        // 1일차 방문자 3명: 입장 프레임 → 통과 퇴장 · 거부 퇴장 · 제거 퇴장 프레임. 초상 마스크 자리와 검사 안내 줄 글자도 적음
+        IEnumerator WalkCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            int n = 0;
+            string State()
+            {
+                var img = FaceView.LastTopImage; var h = FaceView.LastTop;
+                if (img == null || h == null) return "초상 없음";
+                var c = img.color;
+                return $"색 ({c.r:0.00},{c.g:0.00},{c.b:0.00}) 자리 x {h.anchoredPosition.x:0} y {h.anchoredPosition.y:0}";
+            }
+            IEnumerator At(float t0, float sec, string name)
+            {
+                while (Time.time < t0 + sec) yield return null;
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++n:00}_{name}.png"));
+                log.AppendLine($"shot {n:00}_{name} ({Time.time - t0:0.00}초) {State()}");
+                yield return null;
+            }
+            IEnumerator EnterFrames(string tag)
+            {
+                float t0 = Time.time;
+                float T = VisitorWalk.EnterTime;
+                yield return At(t0, 0.05f, $"{tag}_enter_0_start");
+                yield return At(t0, T * 0.25f, $"{tag}_enter_1_step1");
+                yield return At(t0, T * 0.5f, $"{tag}_enter_2_step1_end_black");
+                yield return At(t0, T * 0.75f, $"{tag}_enter_3_step2_fading");
+                yield return At(t0, T + 0.15f, $"{tag}_enter_4_stood");
+            }
+            void Skip() { while (IsStory(V)) { StopTalk(); _vi++; ShowVisitor(); } }
+
+            yield return null;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] seed {_seed} / 화면 {Screen.width}x{Screen.height}");
+            log.AppendLine($"조정값 (VisitorWalk.cs): 입장 {VisitorWalk.EnterTime}초 걸음 {VisitorWalk.Steps}번 / 퇴장 검정 {VisitorWalk.FadeOutTime}초 · 왼쪽 {VisitorWalk.ExitTime}초 / 제거 멈춤 {VisitorWalk.ShotPause}초 · 아래 {VisitorWalk.DropTime}초");
+            ChooseDay(0);
+            yield return new WaitForSeconds(0.3f);
+            StartDay();
+            Skip();
+            // 마스크 (6번): 초상이 그려지는 칸에 RectMask2D가 있고, 칸 아래 끝이 대화창 위 끝과 맞는지
+            var fc = new Vector3[4]; _boothFace.GetWorldCorners(fc);
+            var bc = new Vector3[4]; ((RectTransform)_bubble.transform).GetWorldCorners(bc);
+            log.AppendLine($"마스크: 초상 칸 RectMask2D {(_boothFace.GetComponent<RectMask2D>() != null ? "있음" : "없음")} / 초상 칸 아래 y {fc[0].y:0} · 대화창 위 y {bc[1].y:0} (화면 px)");
+
+            // 1) 통과
+            log.AppendLine($"방문자 1 {Who(V)} p{V.Face.Portrait:00}");
+            yield return EnterFrames("v1");
+            // 검사 안내 줄 (9번): 초상 ↔ 통행증 사진 비교 글자
+            SetInspect(true);
+            if (_docKinds.Count > 0) OpenDoc(0);
+            yield return new WaitForSeconds(ZoomTime + 0.2f);
+            var photo = _cells.FirstOrDefault(c => c.Src == Source.TravelPass && c.Field == Field.Photo);
+            if (photo != null)
+            {
+                OnCellClicked(_boothCell); OnCellClicked(photo);
+                log.AppendLine($"검사 안내 줄 (초상 ↔ 사진): \"{_inspectLine.text}\"");
+                yield return At(Time.time, 0.2f, "v1_inspect_line");
+            }
+            SetInspect(false);
+            CloseDoc();
+            yield return new WaitForSeconds(0.3f);
+            float t1 = Time.time;
+            Decide(Verdict.Pass);
+            yield return At(t1, VisitorWalk.FadeOutTime * 0.5f, "v1_pass_1_fading_black");
+            yield return At(t1, VisitorWalk.FadeOutTime + VisitorWalk.ExitTime * 0.4f, "v1_pass_2_walk_left");
+            yield return At(t1, VisitorWalk.FadeOutTime + VisitorWalk.ExitTime + 0.15f, "v1_pass_3_gone");
+
+            // 2) 거부
+            Next(); Skip();
+            log.AppendLine($"방문자 2 {Who(V)} p{V.Face.Portrait:00}");
+            yield return EnterFrames("v2");
+            float t2 = Time.time;
+            Decide(Verdict.Deny);
+            yield return At(t2, VisitorWalk.FadeOutTime * 0.5f, "v2_deny_1_fading_black");
+            yield return At(t2, VisitorWalk.FadeOutTime + VisitorWalk.ExitTime * 0.4f, "v2_deny_2_walk_left");
+            yield return At(t2, VisitorWalk.FadeOutTime + VisitorWalk.ExitTime + 0.15f, "v2_deny_3_gone");
+
+            // 3) 제거
+            Next(); Skip();
+            log.AppendLine($"방문자 3 {Who(V)} p{V.Face.Portrait:00}");
+            yield return EnterFrames("v3");
+            float t3 = Time.time;
+            var gun = _gunshot;
+            Decide(Verdict.Kill);
+            yield return At(t3, VisitorWalk.FadeOutTime * 0.5f, "v3_kill_1_fading_black");
+            yield return At(t3, VisitorWalk.FadeOutTime + VisitorWalk.ShotPause * 0.5f, "v3_kill_2_black_after_shot");
+            yield return At(t3, VisitorWalk.FadeOutTime + VisitorWalk.ShotPause + VisitorWalk.DropTime * 0.5f, "v3_kill_3_dropping");
+            yield return At(t3, VisitorWalk.FadeOutTime + VisitorWalk.ShotPause + VisitorWalk.DropTime + 0.15f, "v3_kill_4_gone");
+            log.AppendLine($"총소리: {(gun == null ? "소리 파일 없음 → 호출 자리만 (Play(_gunshot))" : gun.name)}");
+            log.AppendLine($"  C059 {OverflowLog()}");
+            File.WriteAllText(Path.Combine(dir, "walkcheck_log.txt"), log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        // ───────────── C135 초상 30장 게임 화면 확인 (-portraitcheck <폴더>) ─────────────
+        // 1일차 첫 방문자 자리의 초상 칸에 p01~p30을 차례로 그려 원래 색 1장 · 검정 실루엣 1장씩 찍음.
+        // 초상 칸 부분만 잘라 저장 (pNN_color.png · pNN_black.png). p01은 전체 화면도 같이. 저장 파일은 쓰지 않음 (확인 실행)
+        IEnumerator PortraitCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            void Crop(string name)
+            {
+                var c = new Vector3[4]; _boothFace.GetWorldCorners(c); // 화면 위 오버레이 캔버스 → 화면 px
+                var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                int x0 = Mathf.Clamp(Mathf.FloorToInt(c[0].x), 0, tex.width - 1), y0 = Mathf.Clamp(Mathf.FloorToInt(c[0].y), 0, tex.height - 1);
+                int x1 = Mathf.Clamp(Mathf.CeilToInt(c[2].x), x0 + 1, tex.width), y1 = Mathf.Clamp(Mathf.CeilToInt(c[2].y), y0 + 1, tex.height);
+                var part = new Texture2D(x1 - x0, y1 - y0, TextureFormat.RGB24, false);
+                part.SetPixels(tex.GetPixels(x0, y0, x1 - x0, y1 - y0));
+                part.Apply();
+                File.WriteAllBytes(Path.Combine(dir, name + ".png"), part.EncodeToPNG());
+                Destroy(part); Destroy(tex);
+                log.AppendLine($"shot {name} 초상 칸 x {x0}~{x1} y {y0}~{y1}");
+            }
+
+            yield return null;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] seed {_seed} / 화면 {Screen.width}x{Screen.height}");
+            ChooseDay(0);
+            yield return new WaitForSeconds(0.3f);
+            StartDay();
+            while (IsStory(V)) { StopTalk(); _vi++; ShowVisitor(); }
+            yield return new WaitForSeconds(0.5f);
+            StopWalk();
+            var keep = V.Face;
+            int shots = 0, missing = 0;
+            for (int id = 1; id <= 30; id++)
+            {
+                if (FaceView.Portrait(id) == null) { log.AppendLine($"p{id:00} 그림 없음"); missing++; continue; }
+                V.Face = new Face(0, 0, 0, 0, id); // 좌우 반전·목 늘림 없이 받은 그림 그대로
+                FaceView.Draw(_boothFace, V.Face, _boothBg != null ? Color.clear : Ui.Booth * 1.2f, true);
+                foreach (bool black in new[] { false, true })
+                {
+                    FaceView.LastTopImage.color = black ? VisitorWalk.EnterColor(0f) : Color.white; // 실루엣 = 입장 첫 검정
+                    FaceView.LastTop.anchoredPosition = Vector2.zero;
+                    yield return null; // 칸 크기 맞춤이 끝난 뒤 찍음
+                    yield return new WaitForEndOfFrame();
+                    if (id == 1) ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"00_full_p01_{(black ? "black" : "color")}.png"));
+                    Crop($"p{id:00}_{(black ? "black" : "color")}");
+                    shots++;
+                    yield return null;
+                }
+            }
+            V.Face = keep;
+            FaceView.Draw(_boothFace, V.Face, _boothBg != null ? Color.clear : Ui.Booth * 1.2f, true);
+            log.AppendLine($"찍은 초상 {shots}장 (원래 색 {shots / 2} + 실루엣 {shots / 2}) / 그림 없음 {missing}");
+            log.AppendLine($"저장 파일: {(_savePath == null ? "쓰지 않음" : _savePath)}");
+            File.WriteAllText(Path.Combine(dir, "portraitcheck_log.txt"), log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
         }
 
         static string ArgStr(string key)

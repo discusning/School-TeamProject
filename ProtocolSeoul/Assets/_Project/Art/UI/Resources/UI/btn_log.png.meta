@@ -1,0 +1,2730 @@
+fileFormatVersion: 2
+guid: 71fe95a7eb90c0f44b4b2efcfc1da7f9
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 52021987780527690
+    second: btn_log_0
+  - first:
+      213: 2861448807324321166
+    second: btn_log_1
+  - first:
+      213: -2071944335814442950
+    second: btn_log_2
+  - first:
+      213: 8131116749789757390
+    second: btn_log_3
+  - first:
+      213: -1593094233785888872
+    second: btn_log_4
+  - first:
+      213: -4342361460531709214
+    second: btn_log_5
+  - first:
+      213: -2821203805262087455
+    second: btn_log_6
+  - first:
+      213: -1657753735921944185
+    second: btn_log_7
+  - first:
+      213: -9205453816186751634
+    second: btn_log_8
+  - first:
+      213: -7179098272465635561
+    second: btn_log_9
+  - first:
+      213: -5807002196641075761
+    second: btn_log_10
+  - first:
+      213: 3583036445472713145
+    second: btn_log_11
+  - first:
+      213: 1499217591454038521
+    second: btn_log_12
+  - first:
+      213: 2157872389023300097
+    second: btn_log_13
+  - first:
+      213: -1981097698101053632
+    second: btn_log_14
+  - first:
+      213: -5935395975822906957
+    second: btn_log_15
+  - first:
+      213: 5505045075447053165
+    second: btn_log_16
+  - first:
+      213: 6076683138631242610
+    second: btn_log_17
+  - first:
+      213: 6714658896905409966
+    second: btn_log_18
+  - first:
+      213: -459492023927168903
+    second: btn_log_19
+  - first:
+      213: -3568315503542517387
+    second: btn_log_20
+  - first:
+      213: -5148858716851578885
+    second: btn_log_21
+  - first:
+      213: -4978292110664910192
+    second: btn_log_22
+  - first:
+      213: 5763718219117041492
+    second: btn_log_23
+  - first:
+      213: -5139041966663217594
+    second: btn_log_24
+  - first:
+      213: 5562532071679309961
+    second: btn_log_25
+  - first:
+      213: -2755718945848401412
+    second: btn_log_26
+  - first:
+      213: -5712616652252934867
+    second: btn_log_27
+  - first:
+      213: -9108630697697535856
+    second: btn_log_28
+  - first:
+      213: -7965266938057379131
+    second: btn_log_29
+  - first:
+      213: 1161453469742187189
+    second: btn_log_30
+  - first:
+      213: 8281924876306550900
+    second: btn_log_31
+  - first:
+      213: 5011815689587598768
+    second: btn_log_32
+  - first:
+      213: -2032930073864089106
+    second: btn_log_33
+  - first:
+      213: -5204751213917361280
+    second: btn_log_34
+  - first:
+      213: 4918831704689847610
+    second: btn_log_35
+  - first:
+      213: -7462063148889130281
+    second: btn_log_36
+  - first:
+      213: 3708267173766164576
+    second: btn_log_37
+  - first:
+      213: -7784036299269458765
+    second: btn_log_38
+  - first:
+      213: -2435835673060806900
+    second: btn_log_39
+  - first:
+      213: 2166171238646628164
+    second: btn_log_40
+  - first:
+      213: 8565436727624052286
+    second: btn_log_41
+  - first:
+      213: 9002919800865707771
+    second: btn_log_42
+  - first:
+      213: 5531262740460208177
+    second: btn_log_43
+  - first:
+      213: 7090750031677125890
+    second: btn_log_44
+  - first:
+      213: 1482763594615616433
+    second: btn_log_45
+  - first:
+      213: 648357623681047850
+    second: btn_log_46
+  - first:
+      213: 8793819442589556699
+    second: btn_log_47
+  - first:
+      213: 9021939602408077912
+    second: btn_log_48
+  - first:
+      213: -3194907727751258627
+    second: btn_log_49
+  - first:
+      213: -9117881685963708361
+    second: btn_log_50
+  - first:
+      213: 1046383608487493982
+    second: btn_log_51
+  - first:
+      213: -5553718726788777437
+    second: btn_log_52
+  - first:
+      213: -5242309986564103925
+    second: btn_log_53
+  - first:
+      213: 421152097919804887
+    second: btn_log_54
+  - first:
+      213: -2418495306412293990
+    second: btn_log_55
+  - first:
+      213: -2364350195143922706
+    second: btn_log_56
+  - first:
+      213: 1293563708907266418
+    second: btn_log_57
+  - first:
+      213: 7609847342281403156
+    second: btn_log_58
+  - first:
+      213: 2942772077088871167
+    second: btn_log_59
+  - first:
+      213: -5689337602656544217
+    second: btn_log_60
+  - first:
+      213: -1759901339298321610
+    second: btn_log_61
+  - first:
+      213: 7383642412601872746
+    second: btn_log_62
+  - first:
+      213: -3157032549959212523
+    second: btn_log_63
+  - first:
+      213: 8449213151439747830
+    second: btn_log_64
+  - first:
+      213: 2347217640187244779
+    second: btn_log_65
+  - first:
+      213: 713937951896546106
+    second: btn_log_66
+  - first:
+      213: -5864633029357298527
+    second: btn_log_67
+  - first:
+      213: 8486720933942755461
+    second: btn_log_68
+  - first:
+      213: -5549394554781633015
+    second: btn_log_69
+  - first:
+      213: 7967119258209825024
+    second: btn_log_70
+  - first:
+      213: 596484337825707762
+    second: btn_log_71
+  - first:
+      213: 6566568837125458481
+    second: btn_log_72
+  - first:
+      213: -2888857422068155770
+    second: btn_log_73
+  - first:
+      213: 7405601636348088604
+    second: btn_log_74
+  - first:
+      213: -4881453805254941960
+    second: btn_log_75
+  - first:
+      213: 840263475741910722
+    second: btn_log_76
+  - first:
+      213: -8267070811032460955
+    second: btn_log_77
+  - first:
+      213: -7285677006527322338
+    second: btn_log_78
+  - first:
+      213: 4385616092197444232
+    second: btn_log_79
+  - first:
+      213: 9019031095185577151
+    second: btn_log_80
+  - first:
+      213: 5279950708639711975
+    second: btn_log_81
+  - first:
+      213: -3076656501312914498
+    second: btn_log_82
+  - first:
+      213: -8239850588104838591
+    second: btn_log_83
+  - first:
+      213: -1261867448389245089
+    second: btn_log_84
+  - first:
+      213: -8477016014273042257
+    second: btn_log_85
+  - first:
+      213: -8447032146238130729
+    second: btn_log_86
+  - first:
+      213: 2200685646886507445
+    second: btn_log_87
+  - first:
+      213: 8118113399384989231
+    second: btn_log_88
+  - first:
+      213: -8097769415547739957
+    second: btn_log_89
+  - first:
+      213: 3676709433783285509
+    second: btn_log_90
+  - first:
+      213: -1996432730081218154
+    second: btn_log_91
+  - first:
+      213: 6200562753976285364
+    second: btn_log_92
+  - first:
+      213: -253903037080474946
+    second: btn_log_93
+  - first:
+      213: -1789702015006231760
+    second: btn_log_94
+  - first:
+      213: 7426847831018918278
+    second: btn_log_95
+  - first:
+      213: 1959706189216109655
+    second: btn_log_96
+  - first:
+      213: 6425960374545915126
+    second: btn_log_97
+  - first:
+      213: -1871655823923274473
+    second: btn_log_98
+  - first:
+      213: -8981699424985945892
+    second: btn_log_99
+  - first:
+      213: -7759242798976892669
+    second: btn_log_100
+  - first:
+      213: 1464339965710989230
+    second: btn_log_101
+  - first:
+      213: 4731426419902616658
+    second: btn_log_102
+  - first:
+      213: 489077496044531674
+    second: btn_log_103
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 1
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 2
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 4096
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: btn_log_0
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 618
+        width: 32
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a460b26e8b1d8b000800000000000000
+      internalID: 52021987780527690
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_1
+      rect:
+        serializedVersion: 2
+        x: 121
+        y: 614
+        width: 20
+        height: 46
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e8508879788e5b720800000000000000
+      internalID: 2861448807324321166
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_2
+      rect:
+        serializedVersion: 2
+        x: 159
+        y: 570
+        width: 100
+        height: 88
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a30c56daa99fe33e0800000000000000
+      internalID: -2071944335814442950
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_3
+      rect:
+        serializedVersion: 2
+        x: 298
+        y: 626
+        width: 11
+        height: 34
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ecf727a7a9787d070800000000000000
+      internalID: 8131116749789757390
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_4
+      rect:
+        serializedVersion: 2
+        x: 312
+        y: 612
+        width: 15
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 89f08752c3134e9e0800000000000000
+      internalID: -1593094233785888872
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_5
+      rect:
+        serializedVersion: 2
+        x: 314
+        y: 570
+        width: 75
+        height: 88
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2ea39aa2245dcb3c0800000000000000
+      internalID: -4342361460531709214
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_6
+      rect:
+        serializedVersion: 2
+        x: 376
+        y: 624
+        width: 33
+        height: 17
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1ea7f54261219d8d0800000000000000
+      internalID: -2821203805262087455
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_7
+      rect:
+        serializedVersion: 2
+        x: 400
+        y: 610
+        width: 15
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 789bb45a2c97ef8e0800000000000000
+      internalID: -1657753735921944185
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_8
+      rect:
+        serializedVersion: 2
+        x: 408
+        y: 625
+        width: 9
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e65bce9d688af3080800000000000000
+      internalID: -9205453816186751634
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_9
+      rect:
+        serializedVersion: 2
+        x: 416
+        y: 628
+        width: 46
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 717b01e5828be5c90800000000000000
+      internalID: -7179098272465635561
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_10
+      rect:
+        serializedVersion: 2
+        x: 418
+        y: 566
+        width: 17
+        height: 23
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fcdab4bd442696fa0800000000000000
+      internalID: -5807002196641075761
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_11
+      rect:
+        serializedVersion: 2
+        x: 434
+        y: 578
+        width: 6
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9b9eda5d9a089b130800000000000000
+      internalID: 3583036445472713145
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_12
+      rect:
+        serializedVersion: 2
+        x: 440
+        y: 578
+        width: 12
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9f972abc47a4ec410800000000000000
+      internalID: 1499217591454038521
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_13
+      rect:
+        serializedVersion: 2
+        x: 452
+        y: 520
+        width: 16
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 10a7b52418d42fd10800000000000000
+      internalID: 2157872389023300097
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_14
+      rect:
+        serializedVersion: 2
+        x: 457
+        y: 572
+        width: 27
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 047b75fc32ab184e0800000000000000
+      internalID: -1981097698101053632
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_15
+      rect:
+        serializedVersion: 2
+        x: 458
+        y: 605
+        width: 12
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3b9eacb9ecc31ada0800000000000000
+      internalID: -5935395975822906957
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_16
+      rect:
+        serializedVersion: 2
+        x: 474
+        y: 600
+        width: 36
+        height: 58
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d6bf8824459d56c40800000000000000
+      internalID: 5505045075447053165
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_17
+      rect:
+        serializedVersion: 2
+        x: 495
+        y: 562
+        width: 57
+        height: 75
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 27398b27e17b45450800000000000000
+      internalID: 6076683138631242610
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_18
+      rect:
+        serializedVersion: 2
+        x: 565
+        y: 516
+        width: 108
+        height: 137
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ea596f1e0b24f2d50800000000000000
+      internalID: 6714658896905409966
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_19
+      rect:
+        serializedVersion: 2
+        x: 603
+        y: 628
+        width: 7
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 97022b0507e8f99f0800000000000000
+      internalID: -459492023927168903
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_20
+      rect:
+        serializedVersion: 2
+        x: 684
+        y: 594
+        width: 9
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 57144dc84fbca7ec0800000000000000
+      internalID: -3568315503542517387
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_21
+      rect:
+        serializedVersion: 2
+        x: 899
+        y: 520
+        width: 144
+        height: 153
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bf7536fd6449b88b0800000000000000
+      internalID: -5148858716851578885
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_22
+      rect:
+        serializedVersion: 2
+        x: 1003
+        y: 534
+        width: 24
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 09a30b393bd89eab0800000000000000
+      internalID: -4978292110664910192
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_23
+      rect:
+        serializedVersion: 2
+        x: 1110
+        y: 514
+        width: 241
+        height: 142
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4571bebce27dcff40800000000000000
+      internalID: 5763718219117041492
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_24
+      rect:
+        serializedVersion: 2
+        x: 1349
+        y: 649
+        width: 8
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 64ec6332f847ea8b0800000000000000
+      internalID: -5139041966663217594
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_25
+      rect:
+        serializedVersion: 2
+        x: 1416
+        y: 93
+        width: 737
+        height: 509
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 988b9289275123d40800000000000000
+      internalID: 5562532071679309961
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_26
+      rect:
+        serializedVersion: 2
+        x: 1506
+        y: 610
+        width: 132
+        height: 47
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cf164eb1838b1c9d0800000000000000
+      internalID: -2755718945848401412
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_27
+      rect:
+        serializedVersion: 2
+        x: 1665
+        y: 610
+        width: 88
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d2d8b78eb65b8b0b0800000000000000
+      internalID: -5712616652252934867
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_28
+      rect:
+        serializedVersion: 2
+        x: 1768
+        y: 600
+        width: 41
+        height: 54
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0981589d3a4a79180800000000000000
+      internalID: -9108630697697535856
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_29
+      rect:
+        serializedVersion: 2
+        x: 1808
+        y: 626
+        width: 21
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5c23defebefa57190800000000000000
+      internalID: -7965266938057379131
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_30
+      rect:
+        serializedVersion: 2
+        x: 1832
+        y: 610
+        width: 9
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5b2c02fe6cf4e1010800000000000000
+      internalID: 1161453469742187189
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_31
+      rect:
+        serializedVersion: 2
+        x: 1840
+        y: 609
+        width: 31
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 47019b4abce4fe270800000000000000
+      internalID: 8281924876306550900
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_32
+      rect:
+        serializedVersion: 2
+        x: 1890
+        y: 600
+        width: 30
+        height: 36
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0b52991e0db8d8540800000000000000
+      internalID: 5011815689587598768
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_33
+      rect:
+        serializedVersion: 2
+        x: 1952
+        y: 570
+        width: 18
+        height: 23
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ee15f166ed499c3e0800000000000000
+      internalID: -2032930073864089106
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_34
+      rect:
+        serializedVersion: 2
+        x: 1955
+        y: 599
+        width: 59
+        height: 32
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 08b2c2ec85205c7b0800000000000000
+      internalID: -5204751213917361280
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_35
+      rect:
+        serializedVersion: 2
+        x: 12
+        y: 71
+        width: 661
+        height: 413
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a3da7f3df53334440800000000000000
+      internalID: 4918831704689847610
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_36
+      rect:
+        serializedVersion: 2
+        x: 56
+        y: 114
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7da3eee0a1d617890800000000000000
+      internalID: -7462063148889130281
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_37
+      rect:
+        serializedVersion: 2
+        x: 96
+        y: 95
+        width: 40
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 060f298e859667330800000000000000
+      internalID: 3708267173766164576
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_38
+      rect:
+        serializedVersion: 2
+        x: 175
+        y: 114
+        width: 21
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3b43c473a3c89f390800000000000000
+      internalID: -7784036299269458765
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_39
+      rect:
+        serializedVersion: 2
+        x: 219
+        y: 91
+        width: 7
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c0f6cf76c5c223ed0800000000000000
+      internalID: -2435835673060806900
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_40
+      rect:
+        serializedVersion: 2
+        x: 247
+        y: 111
+        width: 9
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 44f3332c349cf0e10800000000000000
+      internalID: 2166171238646628164
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_41
+      rect:
+        serializedVersion: 2
+        x: 249
+        y: 95
+        width: 16
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e3ead18725b8ed670800000000000000
+      internalID: 8565436727624052286
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_42
+      rect:
+        serializedVersion: 2
+        x: 255
+        y: 110
+        width: 8
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bf65eeffbdbc0fc70800000000000000
+      internalID: 9002919800865707771
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_43
+      rect:
+        serializedVersion: 2
+        x: 263
+        y: 126
+        width: 8
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1300c74182ef2cc40800000000000000
+      internalID: 5531262740460208177
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_44
+      rect:
+        serializedVersion: 2
+        x: 263
+        y: 110
+        width: 36
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 205743dd597676260800000000000000
+      internalID: 7090750031677125890
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_45
+      rect:
+        serializedVersion: 2
+        x: 281
+        y: 98
+        width: 6
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1b3f1fe12a5d39410800000000000000
+      internalID: 1482763594615616433
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_46
+      rect:
+        serializedVersion: 2
+        x: 298
+        y: 114
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a2ddce6d2dd6ff800800000000000000
+      internalID: 648357623681047850
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_47
+      rect:
+        serializedVersion: 2
+        x: 320
+        y: 95
+        width: 9
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bdf597ef03ce90a70800000000000000
+      internalID: 8793819442589556699
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_48
+      rect:
+        serializedVersion: 2
+        x: 360
+        y: 96
+        width: 9
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 85aff82a44e543d70800000000000000
+      internalID: 9021939602408077912
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_49
+      rect:
+        serializedVersion: 2
+        x: 416
+        y: 124
+        width: 19
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dfd5c35595869a3d0800000000000000
+      internalID: -3194907727751258627
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_50
+      rect:
+        serializedVersion: 2
+        x: 418
+        y: 115
+        width: 9
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 738e71c4ae6c67180800000000000000
+      internalID: -9117881685963708361
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_51
+      rect:
+        serializedVersion: 2
+        x: 424
+        y: 160
+        width: 9
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e5140b21950858e00800000000000000
+      internalID: 1046383608487493982
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_52
+      rect:
+        serializedVersion: 2
+        x: 430
+        y: 114
+        width: 14
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 32af15b2e3a3de2b0800000000000000
+      internalID: -5553718726788777437
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_53
+      rect:
+        serializedVersion: 2
+        x: 513
+        y: 114
+        width: 9
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b012d5897d29f37b0800000000000000
+      internalID: -5242309986564103925
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_54
+      rect:
+        serializedVersion: 2
+        x: 515
+        y: 130
+        width: 8
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7d5abe80a9b38d500800000000000000
+      internalID: 421152097919804887
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_55
+      rect:
+        serializedVersion: 2
+        x: 521
+        y: 176
+        width: 17
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a9088522557cf6ed0800000000000000
+      internalID: -2418495306412293990
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_56
+      rect:
+        serializedVersion: 2
+        x: 521
+        y: 110
+        width: 9
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: eeb22dd3604203fd0800000000000000
+      internalID: -2364350195143922706
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_57
+      rect:
+        serializedVersion: 2
+        x: 527
+        y: 98
+        width: 25
+        height: 26
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 27121c3f659a3f110800000000000000
+      internalID: 1293563708907266418
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_58
+      rect:
+        serializedVersion: 2
+        x: 553
+        y: 108
+        width: 17
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 41b22afc6db9b9960800000000000000
+      internalID: 7609847342281403156
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_59
+      rect:
+        serializedVersion: 2
+        x: 569
+        y: 116
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ff212d5dc93d6d820800000000000000
+      internalID: 2942772077088871167
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_60
+      rect:
+        serializedVersion: 2
+        x: 706
+        y: 136
+        width: 11
+        height: 34
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 72a526208996b01b0800000000000000
+      internalID: -5689337602656544217
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_61
+      rect:
+        serializedVersion: 2
+        x: 785
+        y: 80
+        width: 602
+        height: 403
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 63ba3676e039397e0800000000000000
+      internalID: -1759901339298321610
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_62
+      rect:
+        serializedVersion: 2
+        x: 796
+        y: 97
+        width: 7
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a6194af67a7f77660800000000000000
+      internalID: 7383642412601872746
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_63
+      rect:
+        serializedVersion: 2
+        x: 802
+        y: 95
+        width: 10
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 512e55b5f97ff24d0800000000000000
+      internalID: -3157032549959212523
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_64
+      rect:
+        serializedVersion: 2
+        x: 835
+        y: 92
+        width: 17
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6faff1b6892a14570800000000000000
+      internalID: 8449213151439747830
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_65
+      rect:
+        serializedVersion: 2
+        x: 975
+        y: 97
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: be034e5f10ef29020800000000000000
+      internalID: 2347217640187244779
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_66
+      rect:
+        serializedVersion: 2
+        x: 989
+        y: 152
+        width: 6
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a3ba67ed8ca68e900800000000000000
+      internalID: 713937951896546106
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_67
+      rect:
+        serializedVersion: 2
+        x: 995
+        y: 151
+        width: 8
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1ac922bf453ac9ea0800000000000000
+      internalID: -5864633029357298527
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_68
+      rect:
+        serializedVersion: 2
+        x: 1000
+        y: 132
+        width: 15
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 580878f89b3e6c570800000000000000
+      internalID: 8486720933942755461
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_69
+      rect:
+        serializedVersion: 2
+        x: 1134
+        y: 118
+        width: 7
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 906f0cbed079cf2b0800000000000000
+      internalID: -5549394554781633015
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_70
+      rect:
+        serializedVersion: 2
+        x: 1156
+        y: 126
+        width: 20
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 00135c4f0c4e09e60800000000000000
+      internalID: 7967119258209825024
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_71
+      rect:
+        serializedVersion: 2
+        x: 1186
+        y: 101
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2f67f2e4853274800800000000000000
+      internalID: 596484337825707762
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_72
+      rect:
+        serializedVersion: 2
+        x: 1357
+        y: 112
+        width: 8
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 13a4302f093212b50800000000000000
+      internalID: 6566568837125458481
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_73
+      rect:
+        serializedVersion: 2
+        x: 1467
+        y: 131
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 68a70eefa77b8e7d0800000000000000
+      internalID: -2888857422068155770
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_74
+      rect:
+        serializedVersion: 2
+        x: 1524
+        y: 110
+        width: 26
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c115492a37bf5c660800000000000000
+      internalID: 7405601636348088604
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_75
+      rect:
+        serializedVersion: 2
+        x: 1577
+        y: 114
+        width: 15
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8f2ec4e80a7914cb0800000000000000
+      internalID: -4881453805254941960
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_76
+      rect:
+        serializedVersion: 2
+        x: 1579
+        y: 126
+        width: 7
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2c6e455ed2739ab00800000000000000
+      internalID: 840263475741910722
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_77
+      rect:
+        serializedVersion: 2
+        x: 1641
+        y: 99
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 561e86fe5e6754d80800000000000000
+      internalID: -8267070811032460955
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_78
+      rect:
+        serializedVersion: 2
+        x: 1645
+        y: 93
+        width: 12
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e1725bd1d5314ea90800000000000000
+      internalID: -7285677006527322338
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_79
+      rect:
+        serializedVersion: 2
+        x: 1649
+        y: 160
+        width: 23
+        height: 17
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 88a5aa09996dcdc30800000000000000
+      internalID: 4385616092197444232
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_80
+      rect:
+        serializedVersion: 2
+        x: 1703
+        y: 128
+        width: 11
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fb41db60ff80a2d70800000000000000
+      internalID: 9019031095185577151
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_81
+      rect:
+        serializedVersion: 2
+        x: 1711
+        y: 120
+        width: 18
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7e2ca04f137264940800000000000000
+      internalID: 5279950708639711975
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_82
+      rect:
+        serializedVersion: 2
+        x: 1713
+        y: 114
+        width: 8
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ebbf85f76358d45d0800000000000000
+      internalID: -3076656501312914498
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_83
+      rect:
+        serializedVersion: 2
+        x: 1713
+        y: 95
+        width: 6
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 142b7b5fb8b26ad80800000000000000
+      internalID: -8239850588104838591
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_84
+      rect:
+        serializedVersion: 2
+        x: 1786
+        y: 116
+        width: 47
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f576129cd32fc7ee0800000000000000
+      internalID: -1261867448389245089
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_85
+      rect:
+        serializedVersion: 2
+        x: 1826
+        y: 95
+        width: 7
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fa825f129d69b5a80800000000000000
+      internalID: -8477016014273042257
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_86
+      rect:
+        serializedVersion: 2
+        x: 1832
+        y: 95
+        width: 13
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7d5bb2d640d16ca80800000000000000
+      internalID: -8447032146238130729
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_87
+      rect:
+        serializedVersion: 2
+        x: 1840
+        y: 95
+        width: 31
+        height: 44
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5b398f4afe76a8e10800000000000000
+      internalID: 2200685646886507445
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_88
+      rect:
+        serializedVersion: 2
+        x: 1843
+        y: 95
+        width: 6
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f2e5ea8002559a070800000000000000
+      internalID: 8118113399384989231
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_89
+      rect:
+        serializedVersion: 2
+        x: 1856
+        y: 146
+        width: 11
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bc02141de91fe9f80800000000000000
+      internalID: -8097769415547739957
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_90
+      rect:
+        serializedVersion: 2
+        x: 1864
+        y: 150
+        width: 9
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 507fafeffbb460330800000000000000
+      internalID: 3676709433783285509
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_91
+      rect:
+        serializedVersion: 2
+        x: 1870
+        y: 129
+        width: 24
+        height: 26
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 691bb81720f3b44e0800000000000000
+      internalID: -1996432730081218154
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_92
+      rect:
+        serializedVersion: 2
+        x: 1880
+        y: 95
+        width: 17
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4b8364609f2dc0650800000000000000
+      internalID: 6200562753976285364
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_93
+      rect:
+        serializedVersion: 2
+        x: 1890
+        y: 132
+        width: 12
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ebaec637884f97cf0800000000000000
+      internalID: -253903037080474946
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_94
+      rect:
+        serializedVersion: 2
+        x: 1904
+        y: 146
+        width: 14
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 033b0c5ef73b927e0800000000000000
+      internalID: -1789702015006231760
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_95
+      rect:
+        serializedVersion: 2
+        x: 1904
+        y: 130
+        width: 10
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 68153c0d0c6711760800000000000000
+      internalID: 7426847831018918278
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_96
+      rect:
+        serializedVersion: 2
+        x: 1904
+        y: 105
+        width: 10
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7545c586566423b10800000000000000
+      internalID: 1959706189216109655
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_97
+      rect:
+        serializedVersion: 2
+        x: 1931
+        y: 95
+        width: 15
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6fc9b891ae89d2950800000000000000
+      internalID: 6425960374545915126
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_98
+      rect:
+        serializedVersion: 2
+        x: 1953
+        y: 114
+        width: 15
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 71d1341d1fa8606e0800000000000000
+      internalID: -1871655823923274473
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_99
+      rect:
+        serializedVersion: 2
+        x: 1963
+        y: 93
+        width: 25
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cd8e166c5f79a5380800000000000000
+      internalID: -8981699424985945892
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_100
+      rect:
+        serializedVersion: 2
+        x: 1985
+        y: 95
+        width: 37
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 30189f8d8c1a15490800000000000000
+      internalID: -7759242798976892669
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_101
+      rect:
+        serializedVersion: 2
+        x: 1999
+        y: 138
+        width: 29
+        height: 33
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ea77c9eb071625410800000000000000
+      internalID: 1464339965710989230
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_102
+      rect:
+        serializedVersion: 2
+        x: 2017
+        y: 112
+        width: 9
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 254913fb24769a140800000000000000
+      internalID: 4731426419902616658
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: btn_log_103
+      rect:
+        serializedVersion: 2
+        x: 2035
+        y: 110
+        width: 23
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: adf2f53346d89c600800000000000000
+      internalID: 489077496044531674
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable: {}
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

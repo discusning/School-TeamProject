@@ -5,10 +5,10 @@ using System.Linq;
 namespace ProtocolSeoul
 {
     // 방문자 초상 30장 목록 (디자인 노션 「방문자 npc」 캡션 기준). 그림 파일: Art/Portraits/Resources/Portraits/pNN.png
-    // 주민은 나이(2050-03-01 기준)·성별(주민번호 뒷자리 첫 숫자: 홀수 남, 짝수 여)이 맞는 초상을 받는다.
+    // 주민은 나이(2050 − 출생 연도)·성별(주민번호 뒷자리 첫 숫자: 홀수 남, 짝수 여)이 맞는 초상을 받는다.
     public static class Portraits
     {
-        public static readonly DateTime BaseDate = new(2050, 3, 1);
+        public const int GameYear = 2050;
 
         public struct Entry
         {
@@ -53,22 +53,33 @@ namespace ProtocolSeoul
             E(30, 53, 57, true, "50대 중반 남성, 보통 키"),
         };
 
-        public static int Age(DateTime birth)
-        {
-            int a = BaseDate.Year - birth.Year;
-            if (birth.AddYears(a) > BaseDate) a--;
-            return a;
-        }
+        // 나이 = 2050 − 출생 연도 (생일 무관). 서류·판정·DB·초상 모두 이 함수만 씀 (C082, 4차 회의 D5)
+        public static int Age(DateTime birth) => GameYear - birth.Year;
 
         // 주민번호 "yyMMdd-g......" 의 g: 1·3 남, 2·4 여
         public static bool IsMale(string residentId) => residentId != null && residentId.Length > 7 && (residentId[7] - '0') % 2 == 1;
 
         public static Entry Get(int id) => All.FirstOrDefault(e => e.Id == id);
 
+        // 이벤트 캐릭터 전용 초상 번호 (4차 회의 안건 1, C113 F2). 여기 든 번호는 일반 입성자에게 안 나옴.
+        // 스토리 방문자(강00·진00 등)는 써도 됨. 지금은 빈 목록 — 노단비 대응표가 오면 번호만 채움.
+        // 주민 DB를 만들기 전에 정해져 있어야 함 (DB 생성 때 초상을 고름)
+        public static readonly HashSet<int> Reserved = new()
+        {
+        };
+
+        public static bool IsReserved(int id) => Reserved.Contains(id);
+
         // 나이·성별이 맞는 초상 후보 (없으면 같은 성별에서 나이가 가장 가까운 것)
-        public static List<Entry> Candidates(int age, bool male)
+        // allowReserved = false: 일반 입성자용. 예약 초상을 뺀 뒤 고름 (다 빠지면 예약 포함 원래 후보)
+        public static List<Entry> Candidates(int age, bool male, bool allowReserved = false)
         {
             var sex = All.Where(e => e.Male == null || e.Male == male).ToList();
+            if (!allowReserved && Reserved.Count > 0)
+            {
+                var open = sex.Where(e => !Reserved.Contains(e.Id)).ToList();
+                if (open.Count > 0) sex = open;
+            }
             var fit = sex.Where(e => age >= e.MinAge && age <= e.MaxAge).ToList();
             if (fit.Count > 0) return fit;
             int Dist(Entry e) => age < e.MinAge ? e.MinAge - age : age - e.MaxAge;
@@ -77,9 +88,10 @@ namespace ProtocolSeoul
         }
 
         // pick: 같은 DB면 같은 초상이 나오게 정해진 수 (생성기의 난수에서 받음)
-        public static int Pick(DateTime birth, string residentId, int pick)
+        // allowReserved = true: 스토리 방문자용 (예약 초상도 후보)
+        public static int Pick(DateTime birth, string residentId, int pick, bool allowReserved = false)
         {
-            var c = Candidates(Age(birth), IsMale(residentId));
+            var c = Candidates(Age(birth), IsMale(residentId), allowReserved);
             return c[Math.Abs(pick) % c.Count].Id;
         }
     }

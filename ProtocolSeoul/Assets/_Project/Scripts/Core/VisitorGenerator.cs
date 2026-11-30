@@ -82,6 +82,12 @@ namespace ProtocolSeoul
                 if (city.Count > 0) pool = city;
             }
             if (pool.Count == 0) pool = _db.All.ToList();
+            // 이벤트 캐릭터 예약 초상(Portraits.Reserved)을 가진 주민은 일반 입성자로 안 뽑음 (목록이 비면 그대로)
+            if (Portraits.Reserved.Count > 0)
+            {
+                var open = pool.Where(x => !Portraits.IsReserved(x.Face.Portrait)).ToList();
+                if (open.Count > 0) pool = open;
+            }
             // 같은 날 같은 초상 그림이 두 번 나오지 않게 (남은 사람이 있을 때만)
             var fresh = pool.Where(x => !used.Contains("#P" + x.Face.Portrait)).ToList();
             if (fresh.Count > 0) pool = fresh;
@@ -192,7 +198,7 @@ namespace ProtocolSeoul
                     if (v.SaidAge == Portraits.Age(p.BirthDate)) v.SaidAge += 3;
                     break;
                 case ErrorKind.PhotoMismatch: // 다른 사람 얼굴 (초상이 다른 주민)
-                    var o = Other(v, x => x.Face.Portrait != p.Photo.Portrait);
+                    var o = Other(v, x => x.Face.Portrait != p.Photo.Portrait && !Portraits.IsReserved(x.Face.Portrait));
                     if (o != null) v.Face = o.Face;
                     break;
                 case ErrorKind.SpokenNameMismatch:
@@ -225,7 +231,7 @@ namespace ProtocolSeoul
         {
             var birth = ResidentDatabase.KangBirth;
             const string id = ResidentDatabase.KangId;
-            var face = new Face(2, 2) { Portrait = Portraits.Pick(birth, id, 0) };
+            var face = new Face(2, 2) { Portrait = Portraits.Pick(birth, id, 0, allowReserved: true) };
             var v = new Visitor
             {
                 Story = "kang", Line = KangLine, Face = face, PassMissing = true,

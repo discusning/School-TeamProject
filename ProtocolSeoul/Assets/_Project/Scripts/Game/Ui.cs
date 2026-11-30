@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ProtocolSeoul.Game
@@ -98,6 +100,29 @@ namespace ProtocolSeoul.Game
             return s;
         }
 
+        // 여러 칸이 한 장에 그려진 그림에서 한 칸만 잘라 씀 (C123). x·y는 원본 왼쪽 위 기준 px. 원본 파일은 그대로. 파일이 없으면 null
+        public static Sprite ArtPart(string name, int x, int y, int w, int h)
+        {
+            string key = $"{name}|{x},{y},{w},{h}";
+            if (_art.TryGetValue(key, out var s)) return s;
+            var tex = Resources.Load<Texture2D>("UI/" + name);
+            if (tex != null)
+            {
+                s = Sprite.Create(tex, new Rect(x, tex.height - y - h, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+                s.name = $"{name}_{x}_{y}";
+            }
+            _art[key] = s;
+            return s;
+        }
+
+        // 한 장 안의 상태 칸들 (rects: x, y, w, h). 하나라도 없으면 null
+        public static Sprite[] ArtParts(string name, params RectInt[] rects)
+        {
+            var a = new Sprite[rects.Length];
+            for (int i = 0; i < rects.Length; i++) { a[i] = ArtPart(name, rects[i].x, rects[i].y, rects[i].width, rects[i].height); if (a[i] == null) return null; }
+            return a;
+        }
+
         // 그림 한 장 (색 곱하기 없음)
         public static Image Picture(Transform parent, string name, float x0, float y0, float x1, float y1, Sprite sprite)
         {
@@ -161,6 +186,9 @@ namespace ProtocolSeoul.Game
             return t;
         }
 
+        // 확인 실행용: 그림 파일을 UI 폴더에 넣은 것과 같게 그림을 끼움 (파일 없이 그림 바뀜 경로 확인, C114)
+        public static void PutArt(string name, Sprite s) => _art[name + "|0"] = s;
+
         public static Sprite[] ArtSet(params string[] names)
         {
             var a = new Sprite[names.Length];
@@ -209,6 +237,124 @@ namespace ProtocolSeoul.Game
             if (h <= 1f) return;
             float m = _img.sprite.rect.height / h;
             if (!Mathf.Approximately(_img.pixelsPerUnitMultiplier, m)) _img.pixelsPerUnitMultiplier = m;
+        }
+    }
+
+    // 끌어 옮기기 (4차 회의 261124 안건 2, C114): 누른 채 끌면 Target이 부모 칸 안에서 따라 움직이고 놓은 자리에 남음.
+    //   짧게 누르기만 하면 끌기가 시작되지 않음 → 같은 물체의 버튼 클릭이 그대로 됨. 끌기가 시작되면 그 누름의 클릭은 취소.
+    //   집는 동안 GrabScale 배율로 커지고, 놓으면 원래 크기로 돌아옴.
+    //   집기 그림(GrabArt 이름 순서대로 처음 있는 파일)이 UI 폴더에 있으면 집는 동안 그 그림으로 바꿔 보여 줌. 없으면 지금 그림 그대로 확대
+    public class DragMove : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    {
+        public RectTransform Target;
+        public Func<bool> CanDrag;      // false면 끌리지 않음 (누름은 클릭으로 처리)
+        public Action Dropped;
+        public float GrabScale = 1.15f;
+        public string[] GrabArt;
+        public bool Dragging { get; private set; }
+
+        Vector2 _last;
+        Image _face;
+        Color _faceColor;
+        Image _grab;
+        readonly List<GameObject> _hidden = new();
+
+        RectTransform Area => Target != null ? Target.parent as RectTransform : null;
+
+        public void OnBeginDrag(PointerEventData e)
+        {
+            if (Target == null || Area == null || (CanDrag != null && !CanDrag())) { e.pointerDrag = null; return; }
+            e.eligibleForClick = false; // 끈 누름은 클릭(확대)으로 치지 않음
+            Dragging = true;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(Area, e.position, e.pressEventCamera, out _last);
+            Target.SetAsLastSibling(); // 다른 서류 위로
+            Target.localScale = new Vector3(GrabScale, GrabScale, 1f);
+            ShowGrabArt(true);
+        }
+
+        public void OnDrag(PointerEventData e)
+        {
+            if (!Dragging) return;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(Area, e.position, e.pressEventCamera, out var p)) return;
+            Vector3 pos = Target.localPosition + (Vector3)(p - _last);
+            _last = p;
+            // 부모 칸(서류 검토 칸) 밖으로 나가지 않게 (원래 크기 기준)
+            Rect a = Area.rect, r = Target.rect;
+            pos.x = Mathf.Clamp(pos.x, a.xMin - r.xMin, Mathf.Max(a.xMin - r.xMin, a.xMax - r.xMax));
+            pos.y = Mathf.Clamp(pos.y, a.yMin - r.yMin, Mathf.Max(a.yMin - r.yMin, a.yMax - r.yMax));
+            Target.localPosition = pos;
+        }
+
+        public void OnEndDrag(PointerEventData e) => Release(true);
+
+        void OnDisable() => Release(false);
+
+        void Release(bool notify)
+        {
+            if (!Dragging) return;
+            Dragging = false;
+            if (Target != null) Target.localScale = Vector3.one;
+            ShowGrabArt(false);
+            if (notify) Dropped?.Invoke();
+        }
+
+        Sprite FindGrabArt()
+        {
+            if (GrabArt == null) return null;
+            foreach (var n in GrabArt) { var s = Ui.Art(n); if (s != null) return s; }
+            return null;
+        }
+
+        // 집기 그림: 이 물체의 다른 그림·글자를 숨기고 집기 그림 한 장만 보임 (누름 판정용 바탕은 투명으로 남김)
+        void ShowGrabArt(bool on)
+        {
+            if (on)
+            {
+                var art = FindGrabArt();
+                if (art == null) return;
+                _face = GetComponent<Image>();
+                if (_face != null) { _faceColor = _face.color; _face.color = Color.clear; }
+                _hidden.Clear();
+                foreach (Transform c in transform)
+                    if (c.gameObject.activeSelf) { _hidden.Add(c.gameObject); c.gameObject.SetActive(false); }
+                if (_grab == null)
+                {
+                    _grab = Ui.Picture(transform, "Grab", 0, 0, 1, 1, art);
+                    _grab.preserveAspect = true;
+                }
+                _grab.sprite = art;
+                _grab.gameObject.SetActive(true);
+                _grab.transform.SetAsLastSibling();
+                return;
+            }
+            if (_grab == null || !_grab.gameObject.activeSelf) return;
+            _grab.gameObject.SetActive(false);
+            foreach (var g in _hidden) if (g != null) g.SetActive(true);
+            _hidden.Clear();
+            if (_face != null) _face.color = _faceColor;
+        }
+    }
+
+    // 검사 안내 줄 그림 (C123, 09번 4종: 0 안내 · 1 일치 · 2 불일치 · 3 관련 없음). 글자가 비면 그림도 숨김.
+    //   종류는 Set으로 정하고, 그 뒤 글자가 바뀌면(다른 안내) 0 안내로 돌아감. 글자색은 그림 위에서 읽히게 밝은 색으로 맞춤
+    public class InspectLineArt : MonoBehaviour
+    {
+        public Text Label;
+        public Image Band;
+        public Sprite[] Kinds;
+        int _kind;
+        string _kindText;
+
+        public void Set(int kind) { _kind = kind; _kindText = Label != null ? Label.text : null; }
+
+        void LateUpdate()
+        {
+            if (Label == null || Band == null || Kinds == null) return;
+            bool on = !string.IsNullOrEmpty(Label.text);
+            if (Band.enabled != on) Band.enabled = on;
+            int k = Label.text == _kindText ? _kind : 0;
+            if (Band.sprite != Kinds[k]) Band.sprite = Kinds[k];
+            if (Label.color != Ui.Light) Label.color = Ui.Light;
         }
     }
 
