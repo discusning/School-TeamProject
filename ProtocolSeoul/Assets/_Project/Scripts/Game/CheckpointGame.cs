@@ -951,9 +951,11 @@ namespace ProtocolSeoul.Game
             }
             Ui.Label(npc, "Zone", 0.03f, 0.955f, 0.64f, 0.995f, "NPC 영역 — 방문자 얼굴 · 대화", 20, Soon).gameObject.SetActive(ZoneNames);
             // 초상 (C050, 대화로그 PDF 2쪽 수정안 · 3차 회의 "캐릭터는 화면을 꽉 채우게"): NPC 영역 폭을 꽉 채우고
-            // 머리 위를 칸 위에 맞춤. 3:4 그림이 칸보다 길어 가슴 아래는 잘림. 칸 아래 끝은 대화창 바로 위
-            _boothCell = MakeCell(npc, 0.02f, 0.215f, 0.98f, 0.95f, Source.Booth, Field.Photo, null, _boothBg != null ? Color.clear : Ui.Booth * 1.2f, Ui.Light, out _);
+            // 머리 위를 칸 위에 맞춤. 3:4 그림이 칸보다 길어 가슴 아래는 잘림. 칸 아래 끝 = 대화창 위 끝 (노단비 6번 "아래 잘리는 부분은 말풍선과 맞춤", C142: 9px 틈 없앰)
+            const float BubbleTop = 0.212f; // 대화창 위 끝 (NPC 영역 높이 비율)
+            _boothCell = MakeCell(npc, 0.02f, BubbleTop, 0.98f, 0.95f, Source.Booth, Field.Photo, null, _boothBg != null ? Color.clear : Ui.Booth * 1.2f, Ui.Light, out _);
             var faceArea = Ui.Rect(_boothCell.Bg.transform, "FaceArea", 0, 0, 1, 1, 4);
+            faceArea.offsetMin = new Vector2(4f, -2f); // 아래만 칸 버튼 여백(2)을 되돌려 초상 마스크 아래 끝이 대화창 위 끝과 같은 줄 (C142)
             _boothFace = Ui.Rect(faceArea, "Face", 0, 0, 1, 1);
             // 초상 칸 틀 (05번, C123): 얼굴 위에 얹음. 선택됨·불일치는 칸 전체 색 대신 틀 그림으로 (그림 비율 유지, 칸 가운데)
             AddFrame(_boothCell, PortraitFrameArt);
@@ -986,7 +988,7 @@ namespace ProtocolSeoul.Game
             var dialogArt = Ui.ArtPart(ReceivedArt.Name("dialog", ReceivedArt.Dialog), ReceivedArt.DialogRect.x, ReceivedArt.DialogRect.y, ReceivedArt.DialogRect.width, ReceivedArt.DialogRect.height);
             if (dialogArt != null)
             {
-                var bubbleImg = Ui.Box(npc, "Bubble", 0.02f, 0.012f, 0.98f, 0.212f, Color.clear);
+                var bubbleImg = Ui.Box(npc, "Bubble", 0.02f, 0.012f, 0.98f, BubbleTop, Color.clear);
                 _bubble = bubbleImg.gameObject;
                 var r = ReceivedArt.DialogRect;
                 var fit = Ui.Fit(bubbleImg.transform, "Dialog", 0, 0, 1, 1, r.width / (float)r.height);
