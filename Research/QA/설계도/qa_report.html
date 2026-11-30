@@ -7,9 +7,10 @@
 </script>
 <link rel="stylesheet" href="qa_style.css">
 <style>
-.sum td{height:44px}
+.sum td{height:40px}
+.sec+.sec{margin-top:16px}
 .bug th,.bug td{font-size:11.5px;padding:6px 7px}
-.bug .blank td{height:58px}
+.bug .blank td{height:52px}
 .box td{height:80px;vertical-align:top}
 </style></head><body>
 
@@ -38,7 +39,7 @@
   <div class="sec">
     <h2>해 볼 것</h2>
     <table>
-      <colgroup><col style="width:13%"><col style="width:7%"><col><col style="width:11%"><col style="width:15%"></colgroup>
+      <colgroup><col style="width:12%"><col style="width:6%"><col><col style="width:9%"><col style="width:12%"></colgroup>
       <thead><tr><th class="c">부분</th><th class="c">번호</th><th>해 볼 것</th><th class="c">○ / ×</th><th class="c">이상했던 것 번호</th></tr></thead>
       <tbody id="checks"></tbody>
     </table>
@@ -51,8 +52,8 @@
   <div class="sec">
     <h2>이상했던 것</h2>
     <table class="bug">
-      <colgroup><col style="width:6%"><col style="width:10%"><col style="width:14%"><col style="width:20%"><col style="width:20%"><col style="width:16%"><col style="width:7%"><col style="width:7%"></colgroup>
-      <thead><tr><th class="c">번호</th><th class="c">정도</th><th>언제</th><th>내가 한 것</th><th>생긴 일</th><th>원래 나와야 할 것</th><th class="c">또<br>되나</th><th class="c">사진</th></tr></thead>
+      <colgroup><col style="width:5%"><col style="width:8%"><col style="width:13%"><col style="width:17%"><col style="width:18%"><col style="width:15%"><col style="width:10%"><col style="width:7%"><col style="width:7%"></colgroup>
+      <thead><tr><th class="c">번호</th><th class="c">정도</th><th>언제</th><th>내가 한 것</th><th>생긴 일</th><th>원래 나와야 할 것</th><th class="c">고칠 때</th><th class="c">또<br>되나</th><th class="c">사진</th></tr></thead>
       <tbody id="bugs"></tbody>
     </table>
   </div>
@@ -63,6 +64,7 @@
       <colgroup><col style="width:30%"><col></colgroup>
       <tr><td class="k">헷갈렸던 버튼이나 화면</td><td></td></tr>
       <tr><td class="k">너무 쉽거나 어려웠던 곳</td><td></td></tr>
+      <tr><td class="k">기획이 이상하다고 느낀 것</td><td></td></tr>
       <tr><td class="k">제일 먼저 고쳤으면 하는 것 1개</td><td></td></tr>
     </table>
   </div>
@@ -87,11 +89,11 @@
   $("checks").innerHTML = rows;
   $("total").textContent = "/ " + n;
   // 항목 수에 맞춰 줄 높이 조절 (10개 기준 46px) → 1쪽 여백 고르게
-  var h = Math.max(34, Math.min(58, Math.round(460 / n)));
+  var h = Math.max(30, Math.min(58, Math.round(430 / n)));
   document.querySelectorAll("#checks td").forEach(function (td) { td.style.height = h + "px"; });
 
   var b = "";
-  for (var i = 1; i <= (q.bugRows || 9); i++) b += '<tr class="blank"><td class="c">' + i + "</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>";
+  for (var i = 1; i <= (q.bugRows || 9); i++) b += '<tr class="blank"><td class="c">' + i + "</td><td></td><td></td><td></td><td></td><td></td><td class=\"c\" style=\"font-size:10.5px;line-height:1.35\">즉시<br>나중</td><td></td><td></td></tr>";
   $("bugs").innerHTML = b;
 })();
 </script>
