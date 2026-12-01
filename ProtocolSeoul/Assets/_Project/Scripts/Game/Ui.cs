@@ -115,6 +115,21 @@ namespace ProtocolSeoul.Game
             return s;
         }
 
+        // ArtPart와 같되 테두리(왼·아래·오른·위 px)를 지키고 가운데만 늘어나는 그림 (C149). Sliced와 함께 씀
+        public static Sprite ArtPartSliced(string name, int x, int y, int w, int h, Vector4 border)
+        {
+            string key = $"{name}|{x},{y},{w},{h}|{border}";
+            if (_art.TryGetValue(key, out var s)) return s;
+            var tex = Resources.Load<Texture2D>("UI/" + name);
+            if (tex != null)
+            {
+                s = Sprite.Create(tex, new Rect(x, tex.height - y - h, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
+                s.name = $"{name}_{x}_{y}_sliced";
+            }
+            _art[key] = s;
+            return s;
+        }
+
         // 한 장 안의 상태 칸들 (rects: x, y, w, h). 하나라도 없으면 null
         public static Sprite[] ArtParts(string name, params RectInt[] rects)
         {

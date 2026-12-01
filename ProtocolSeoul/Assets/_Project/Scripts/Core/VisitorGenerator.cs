@@ -36,8 +36,9 @@ namespace ProtocolSeoul
                 if (day.Rules.Count > 0 && _rng.NextDouble() < day.ErrorRate) kind = day.Rules[_rng.Next(day.Rules.Count)];
                 list.Add(Generate(day, kind, used));
             }
-            // 하루에 오류가 하나도 없으면 연습이 안 되므로 마지막 1명에게 심음
-            if (day.Rules.Count > 0 && list.All(v => v.Planted == ErrorKind.None))
+            // 하루에 오류가 하나도 없으면 연습이 안 되므로 마지막 1명에게 심음.
+            // 7일차~ 체온 · 10일차~ 폐잡음은 다시 재면 정상(통과)일 수 있어 "모두 통과"인 동안 다시 심음 (1~5일차는 전과 같이 한 번)
+            for (int tries = 0; tries < 10 && day.Rules.Count > 0 && list.All(v => v.Correct == Verdict.Pass); tries++)
                 list[list.Count - 1] = Generate(day, day.Rules[_rng.Next(day.Rules.Count)], used);
             // 대본 인물 (에셋 ScriptedVisitors): 강00은 앞쪽, 진00은 그 뒤 끝 무렵에 옴 (순서 자리는 가정)
             if (day.ScriptedVisitors.Contains("kang")) list.Insert(Math.Min(1, list.Count), Kang(day));
@@ -46,6 +47,9 @@ namespace ProtocolSeoul
             if (day.ScriptedVisitors.Contains(KangForged) && JinPassed) list.Insert(list.Count / 2, ForgedKang(day));
             // 4일차 강00의 사례 (분기 A): 3일차에 진00을 거부·반려했을 때 심사대 앞에 와서 고마움을 표한 후 사라짐 (순서 자리는 가정)
             else if (day.ScriptedVisitors.Contains(KangForged) && JinDenied) list.Insert(list.Count / 2, ThanksKang(day));
+            // 2주차 스토리 인물 (C147): 난수를 쓰지 않음 → 일반 방문자는 C146과 같음. 9일차 한00은 6일차에 교환했을 때만
+            foreach (var id in day.ScriptedVisitors)
+                if (Week2Story.Is(id) && Week2Story.Comes(id, Story)) list.Insert(Week2Temp.StorySlot(id, list.Count), Week2Visitor(id, day));
             return list;
         }
 
@@ -56,6 +60,21 @@ namespace ProtocolSeoul
         // 3일차 진00을 거부·반려(통과 아님)했는지. 4일차 강00의 사례 등장 조건 (분기 A)
         public bool JinDenied;
         public const string KangThanks = "kang_thanks";
+        // 2주차 스토리 상태 (게임이 넘겨줌). 9일차 한00 등장 조건 (C147)
+        public Week2State Story;
+
+        // 2주차 스토리 인물 (C147): 서류 없이 대사 · 선택만. 판정하지 않음 (장부에 안 넣음)
+        Visitor Week2Visitor(string id, DayConfig day)
+        {
+            var face = new Face(1, 1) { Portrait = Week2Story.Portrait(id) };
+            var ev = Week2Story.Get(id, Story ?? new Week2State());
+            string first = ev.Lines.Count > 0 ? ev.Lines[ev.Lines.Count - 1].text : "";
+            return new Visitor
+            {
+                Story = id, Line = first, Face = face, PassMissing = true, Planted = ErrorKind.None, Correct = Verdict.Pass,
+                Pass = new TravelPass { Name = Week2Story.Speaker(id), ResidentId = "", BirthDate = day.Today, Address = "", Photo = face, IssueDate = day.Today, Stamp = "" },
+            };
+        }
 
         // 위조 도장 글자: 모양이 다른 도장 3/4, 도장 없음("") 1/4 (비율은 가정)
         string ForgedStampText() => _rng.Next(4) == 0 ? "" : Rules.ForgedStamps[_rng.Next(Rules.ForgedStamps.Length)];
@@ -74,7 +93,13 @@ namespace ProtocolSeoul
         public Visitor Generate(DayConfig day, ErrorKind kind, HashSet<string> used = null)
         {
             used ??= new HashSet<string>();
-            var pool = (kind == ErrorKind.CriminalRecord ? _db.Criminals : _db.Clean).Where(r => !used.Contains(r.Name)).ToList();
+            var pool = (kind is ErrorKind.CriminalRecord or ErrorKind.CriminalViolent ? _db.Criminals : _db.Clean).Where(r => !used.Contains(r.Name)).ToList();
+            // 10일차 정밀 검역소견서 오류는 서울지역 외 사람에게만 (C146)
+            if (day.HasDetail && kind is ErrorKind.DetailMissing or ErrorKind.DetailNameMismatch or ErrorKind.DetailNotToday or ErrorKind.LungNoise)
+            {
+                var outer = pool.Where(r => !ResidentDatabase.IsSeoul(r.Address)).ToList();
+                if (outer.Count > 0) pool = outer;
+            }
             // 1일차 (서울 사람만): 서울 아님을 심을 때만 서울 밖 사람, 아니면 서울 사람
             if (day.Has(ErrorKind.NotSeoul))
             {
@@ -109,8 +134,23 @@ namespace ProtocolSeoul
                 v.Cert = new QuarantineCert
                 {
                     Name = r.Name, Result = Rules.NegativeResult, Stamp = Rules.GenuineStamp,
-                    TestDate = day.Today.AddDays(-_rng.Next(0, Rules.QuarantineValidDays + 1)),
+                    // 6일차~ 검사날짜는 오늘 (2주차 원문). 1~5일차는 3일 이내 (난수 순서 그대로)
+                    TestDate = day.CertToday ? day.Today : day.Today.AddDays(-_rng.Next(0, Rules.QuarantineValidDays + 1)),
                 };
+            // 6일차~ 간이 검사 칸: 체온 · 맥박 · 혈압 (모두 정상 범위, Week2Temp). 온도계로 다시 재도 같은 값
+            if (day.HasVitals)
+            {
+                v.BodyTempX10 = Week2Temp.NormalMin + _rng.Next(Week2Temp.NormalMax - Week2Temp.NormalMin + 1);
+                if (v.Cert != null)
+                {
+                    v.Cert.TempX10 = v.BodyTempX10;
+                    v.Cert.Pulse = _rng.Next(Week2Temp.PulseMin, Week2Temp.PulseMax + 1);
+                    v.Cert.BloodPressure = $"{_rng.Next(Week2Temp.SysMin, Week2Temp.SysMax + 1)}/{_rng.Next(Week2Temp.DiaMin, Week2Temp.DiaMax + 1)}";
+                }
+            }
+            // 10일차~ 서울지역 외 사람은 정밀 검역소견서도 냄
+            if (day.HasDetail && !ResidentDatabase.IsSeoul(r.Address))
+                v.Detail = new DetailCert { Name = r.Name, TestDate = day.Today, Blood = Week2Temp.BloodNormal, Lung = Week2Temp.LungNormal, Stamp = Rules.GenuineStamp };
             if (Speaks(day)) { v.SaidName = r.Name; v.SaidAge = Portraits.Age(r.BirthDate); }
             if (PermitDay(day))
             {
@@ -221,6 +261,45 @@ namespace ProtocolSeoul
                     {
                         var ds = Destinations.Where(d => d != v.SaidDest).ToArray();
                         v.Permit.Destination = ds[_rng.Next(ds.Length)];
+                    }
+                    break;
+                // ───── 2주차 (C146) ─────
+                case ErrorKind.CertNameMismatch:
+                    if (v.Cert != null) { var cn = Other(v, x => true); v.Cert.Name = cn != null ? cn.Name : "무명"; }
+                    break;
+                case ErrorKind.CertNotToday: // 1~3일 전 (범위는 가정)
+                    if (v.Cert != null) v.Cert.TestDate = day.Today.AddDays(-(1 + _rng.Next(3)));
+                    break;
+                case ErrorKind.TempFever: // 37.1~39.9. 온도계로 다시 재면 절반은 정상 (Week2Temp)
+                    if (v.Cert != null)
+                    {
+                        v.Cert.TempX10 = Week2Temp.NormalMax + 1 + _rng.Next(Week2Temp.FeverMax - Week2Temp.NormalMax);
+                        v.BodyTempX10 = _rng.NextDouble() < Week2Temp.FeverRecheckNormalRate
+                            ? Week2Temp.NormalMin + 2 + _rng.Next(Week2Temp.NormalMax - Week2Temp.NormalMin - 3)
+                            : v.Cert.TempX10;
+                    }
+                    break;
+                case ErrorKind.TempKill: // 40.0~41.5. 다시 재도 그대로
+                    if (v.Cert != null) { v.Cert.TempX10 = Week2Temp.KillFrom + _rng.Next(Week2Temp.KillMax - Week2Temp.KillFrom + 1); v.BodyTempX10 = v.Cert.TempX10; }
+                    break;
+                case ErrorKind.CriminalViolent: // 범죄이력이 있는 사람이 첫마디로 위협함 (Week2Temp)
+                    v.Violent = true;
+                    v.Line = string.Format(Week2Temp.ViolentLines[_rng.Next(Week2Temp.ViolentLines.Length)], v.SaidDest ?? Destinations[0]);
+                    break;
+                case ErrorKind.DetailMissing:
+                    v.Detail = null;
+                    break;
+                case ErrorKind.DetailNameMismatch:
+                    if (v.Detail != null) { var dn = Other(v, x => true); v.Detail.Name = dn != null ? dn.Name : "무명"; }
+                    break;
+                case ErrorKind.DetailNotToday:
+                    if (v.Detail != null) v.Detail.TestDate = day.Today.AddDays(-(1 + _rng.Next(3)));
+                    break;
+                case ErrorKind.LungNoise: // 폐활량 "잡음 애매". 청진기로 다시 들으면 절반은 정상 (Week2Temp)
+                    if (v.Detail != null)
+                    {
+                        v.Detail.Lung = Week2Temp.LungAmbiguous;
+                        v.LungRecheckNormal = _rng.NextDouble() < Week2Temp.LungRecheckNormalRate;
                     }
                     break;
             }

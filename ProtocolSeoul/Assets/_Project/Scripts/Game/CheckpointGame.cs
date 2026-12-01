@@ -178,9 +178,9 @@ namespace ProtocolSeoul.Game
         const int ReportFromDay = 5; // 신고 버튼이 보이기 시작하는 날
         readonly List<Button> _termTabs = new();
         // 서류 종류 (작은 서류 칸 순서). 그날 규칙에 있는 서류만 칸이 생김
-        enum Doc { Pass, Cert, Permit }
+        enum Doc { Pass, Cert, Permit, Detail }
         readonly List<Doc> _docKinds = new();
-        static string DocName(Doc d) => d switch { Doc.Pass => "임시 통행증", Doc.Cert => "검역 소견서", _ => "입성 사유서" };
+        static string DocName(Doc d) => d switch { Doc.Pass => "임시 통행증", Doc.Cert => "검역 소견서", Doc.Detail => "정밀 검역 소견서", _ => "입성 사유서" };
         string _jinChoice; // 강00 이벤트: 진00 처분 (3일차 선택 결과 저장)
         Verdict? _kangChoice; // 강00 이벤트: 4일차 위조 서류 강00 처분 (분기 B·C)
         FieldCell _logCell; // 대화 로그의 방문자 말풍선 (검사 모드 비교 칸, C061)
@@ -188,6 +188,15 @@ namespace ProtocolSeoul.Game
         bool _kangThanked;     // 4일차 강00의 사례가 나옴 (분기 A)
         bool _suicidePending;  // 4일차 강00 반려 직후 강00의 자살 장면을 띄울 차례 (분기 C)
         bool _kangSuicide;     // 강00의 자살을 봄 (조직/범죄 엔딩 루트 진행 가능, 분기 C)
+
+        // 2주차 스토리 (C147): 선택 · 식량 · 엔딩 조건. 세이브에 저장되어 다음 일차로 이어짐
+        Week2State _w2 = new();
+        // 선택지 창 (NPC 영역, 대사가 끝나면 뜸). 그림이 오면 이 창만 바꿈 (지금은 단색 칸 · 글자 버튼)
+        Transform _npc;
+        GameObject _choicePanel;
+        int _choicePick = -1;
+        bool _autoChoice; // 다른 확인 실행(-week2check 등)은 선택지를 첫 번째로 자동 선택 (멈추지 않게)
+        bool ChoiceOpen => _choicePanel != null && _choicePanel.activeSelf;
 
         // 제거·신고 잠김 (C125): 잠긴 때는 누를 수 없고 자물쇠 그림이 보임. 켜진 때는 자물쇠를 덮음.
         //   규칙 — 제거: 1일차부터 켜짐 (1주차 스토리 261122 "1일차 통과, 거부, 사살 버튼 활성화"). 신고: 5일차부터 보임 (같은 문서 "신고 버튼 활성화", 1~4일차 숨김 C057).
@@ -213,7 +222,8 @@ namespace ProtocolSeoul.Game
         Coroutine _talkCo;
         const float TalkPerChar = 0.07f, TalkMin = 1.6f, TalkMax = 7f, LeaveDelay = 1.2f;
         static bool IsStory(Visitor v) => v.Story != null;
-        static bool TalkOnly(Visitor v) => v.Story == "kang" || v.Story == VisitorGenerator.KangThanks;
+        static bool TalkOnly(Visitor v) => v.Story == "kang" || v.Story == VisitorGenerator.KangThanks || Week2Story.TalkOnly(v.Story);
+        static bool IsWeek2(Visitor v) => Week2Story.Is(v.Story);
         const string TalkLockHint = "대사가 끝나면 조작할 수 있습니다";
 
         // 대사가 나오는 동안 잠금: 판정 버튼 · 단말기 탭 누를 수 없음 (서류 · 칸 · 검사 모드는 각 함수에서 막음)
@@ -229,7 +239,35 @@ namespace ProtocolSeoul.Game
             if (_talkCo != null) StopCoroutine(_talkCo);
             _talkCo = null;
             _leaving = _talkSkip = false;
+            HideChoices();
             SetTalking(false);
+        }
+
+        // ───── 2주차 스토리 선택지 (C147) ─────
+        void ShowChoices(string[] choices)
+        {
+            HideChoices();
+            _choicePick = -1;
+            int n = choices.Length;
+            float h = 0.075f, gap = 0.015f, y0 = 0.31f, y1 = y0 + 0.07f + n * (h + gap);
+            var panel = Ui.Box(_npc, "Choices", 0.04f, y0, 0.96f, y1, new Color(0f, 0f, 0f, 0.8f));
+            _choicePanel = panel.gameObject;
+            float th = 0.06f / (y1 - y0);
+            Ui.Label(panel.transform, "Title", 0.03f, 1f - th, 0.97f, 1f, "선택", 22, Ui.Pick, TextAnchor.MiddleCenter);
+            for (int i = 0; i < n; i++)
+            {
+                int k = i;
+                float top = 1f - (0.07f + i * (h + gap)) / (y1 - y0), bottom = top - h / (y1 - y0);
+                var b = Ui.Button(panel.transform, $"Choice{i + 1}", 0.04f, bottom, 0.96f, top, $"{i + 1}) {choices[i]}", new Color(0.25f, 0.35f, 0.55f), Color.white, 26, () => { if (_choicePick < 0) { _choicePick = k; Play(_tick); } });
+                Ui.Shrink(b.GetComponentInChildren<Text>(), 14);
+            }
+            _choicePanel.transform.SetAsLastSibling();
+        }
+
+        void HideChoices()
+        {
+            if (_choicePanel != null) Destroy(_choicePanel);
+            _choicePanel = null;
         }
 
         // 잠긴 동안 누르면 안내 줄에 이유를 띄움
@@ -244,18 +282,54 @@ namespace ProtocolSeoul.Game
         IEnumerator StoryTalk(List<(bool player, string text)> lines)
         {
             SetTalking(true);
-            string who = V.PassMissing ? "방문자" : V.Pass.Name;
+            string who = V.PassMissing && !IsWeek2(V) ? "방문자" : V.Pass.Name;
             _speech.text = "";
-            foreach (var (player, text) in lines)
+            IEnumerator Say(List<(bool player, string text)> say)
             {
-                AddBubble(player, player ? "플레이어" : who, text);
-                if (!player) _speech.text = text; // 대화창은 방문자 말만 (플레이어 말은 대화 로그에)
-                float wait = Mathf.Clamp(text.Length * TalkPerChar, TalkMin, TalkMax);
-                _talkSkip = false;
-                for (float t = 0f; t < wait && !_talkSkip; t += Time.deltaTime) yield return null;
+                foreach (var (player, text) in say)
+                {
+                    // "(" 로 시작하는 줄은 장면 설명 (2주차 스토리, C147)
+                    AddBubble(player, player ? "플레이어" : text.StartsWith("(") ? "(장면)" : who, text);
+                    if (!player) _speech.text = text; // 대화창은 방문자 말만 (플레이어 말은 대화 로그에)
+                    float wait = Mathf.Clamp(text.Length * TalkPerChar, TalkMin, TalkMax);
+                    _talkSkip = false;
+                    for (float t = 0f; t < wait && !_talkSkip; t += Time.deltaTime) yield return null;
+                }
+            }
+            yield return Say(lines);
+            // 2주차 스토리 (C147): 대사 뒤 선택지 → 고른 대사 → 결과 기록 (식량 · 엔딩 조건). 판정 버튼은 계속 잠금
+            if (IsWeek2(V) && !TalkOnly(V))
+            {
+                var ev = Week2Story.Get(V.Story, _w2);
+                int pick = -1;
+                if (ev.Choices.Length > 0)
+                {
+                    ShowChoices(ev.Choices);
+                    while (_choicePick < 0)
+                    {
+                        if (_autoChoice) _choicePick = 0;
+                        yield return null;
+                    }
+                    pick = _choicePick;
+                    HideChoices();
+                    var said = new List<(bool, string)> { (true, ev.Says[pick]) };
+                    said.AddRange(ev.Replies[pick]);
+                    yield return Say(said);
+                }
+                var (head, why) = Week2Story.Apply(V.Story, pick, _w2);
+                _talkCo = null;
+                SetTalking(false);
+                _inspectLine.text = "";
+                StartExit(false);
+                Play(_stamp);
+                ShowBand(true, head, why);
+                SetVerdictButtons(false);
+                _nextBtn.gameObject.SetActive(true);
+                yield break;
             }
             if (TalkOnly(V))
             {
+                if (IsWeek2(V)) Week2Story.Apply(V.Story, -1, _w2); // 10일차 정부여자: 들은 것만 기록
                 // 대사가 끝나면 스스로 나감 (잠금은 나갈 때까지 유지)
                 _leaving = true;
                 yield return new WaitForSeconds(LeaveDelay);
@@ -318,6 +392,9 @@ namespace ProtocolSeoul.Game
 
         Visitor V => _visitors[_vi];
         Resident Record => V.PassMissing ? null : _db.FindByName(V.Pass.Name);
+        // 서류 없이 말만 하는 스토리 인물 (3일차 강00 · 4일차 강00의 사례 · 2주차 한00 · 김00 · 박00 · 정부여자): 검색할 이름이 없음 →
+        // DB 칸은 빈 검색 화면 ("검색 결과 없음" 글자 없음, C151. 기획에 없어 임시 결정)
+        bool NoSearch => V.PassMissing && IsStory(V);
         DayConfig Day => _days[_dayIndex];
         // 주민등록 DB가 있는 날 (1일차 DB 없음 → 2일차 복구, 1주차 스토리 261122)
         bool DbDay => Day.HasDatabase;
@@ -353,14 +430,19 @@ namespace ProtocolSeoul.Game
             string artCheck = ArgStr("-artcheck"); // C128 받은 그림 그대로 적용 확인
             string walkCheck = ArgStr("-walkcheck"); // C120 입장·퇴장 실루엣 확인
             string portraitCheck = ArgStr("-portraitcheck"); // C135 초상 30장 게임 화면 확인
-            bool checkRun = shots != null || keyCheck != null || check != null || dayCheck != null || dragCheck != null || uiCheck != null || lockCheck != null || artCheck != null || portraitCheck != null;
+            string week2Check = ArgStr("-week2check"); // C146 2주차(6~10일차) 검사 시스템 확인. -day N -visitor K (-kind 오류) 로 한 장면만
+            string storyCheck = ArgStr("-storycheck"); // C147 2주차 스토리 이벤트 확인. -day N (-han6 trade|refuse -kim7 1~3 -park8 hide|nohide -pick K -stay) 로 한 장면만
+            string storyDbCheck = ArgStr("-storydbcheck"); // C151 스토리 인물 DB 칸 · 예약 초상 확인. -day N (-story 이름) 으로 한 장면만, -seeds K 로 뽑기 seed 수
+            bool checkRun = shots != null || keyCheck != null || check != null || dayCheck != null || dragCheck != null || uiCheck != null || lockCheck != null || artCheck != null || portraitCheck != null || week2Check != null || storyCheck != null || storyDbCheck != null;
             _walkOn = !checkRun; // 예전 확인 실행은 움직임 없이 (초상이 늘 제자리에 보이는 기준)
             checkRun |= walkCheck != null;
+            _autoChoice = checkRun && storyCheck == null; // 다른 확인 실행은 2주차 선택지를 첫 번째로 자동 선택
             _savePath = ArgStr("-savefile")
                 ?? (!checkRun ? SaveData.DefaultPath
                     : check != null ? Path.Combine(check, "save.json")
+                    : storyCheck != null ? Path.Combine(storyCheck, "save.json")
                     : null);
-            if (check != null || dayCheck != null || keyCheck != null || dragCheck != null || uiCheck != null || lockCheck != null || artCheck != null || walkCheck != null || portraitCheck != null) Application.runInBackground = true;
+            if (check != null || dayCheck != null || keyCheck != null || dragCheck != null || uiCheck != null || lockCheck != null || artCheck != null || walkCheck != null || portraitCheck != null || week2Check != null || storyCheck != null || storyDbCheck != null) Application.runInBackground = true;
             // 시작 화면 (4차 회의 261124 A2·안건 4): 일차를 골라 그 일차부터 시작. 저장 파일이 있으면 이어 하기도 같이
             // 자동 촬영(-shots)은 지금처럼 1일차 안내 화면부터
             if (shots != null) ShowDayIntro();
@@ -375,6 +457,9 @@ namespace ProtocolSeoul.Game
             else if (artCheck != null) StartCoroutine(ArtCheckRun(artCheck));
             else if (walkCheck != null) StartCoroutine(WalkCheckRun(walkCheck));
             else if (portraitCheck != null) StartCoroutine(PortraitCheckRun(portraitCheck));
+            else if (week2Check != null) StartCoroutine(Week2CheckRun(week2Check));
+            else if (storyCheck != null) StartCoroutine(StoryCheckRun(storyCheck));
+            else if (storyDbCheck != null) StartCoroutine(StoryDbCheckRun(storyDbCheck));
         }
 
         // ───────────── 시작 화면 (일차 선택 · 이어 하기) ─────────────
@@ -388,24 +473,27 @@ namespace ProtocolSeoul.Game
             var t = panel.transform;
             Ui.Label(t, "Title", 0.06f, 0.84f, 0.94f, 0.96f, "시작할 일차 선택", 46, Ui.Light, TextAnchor.MiddleCenter);
             // 일차 버튼: 고른 일차의 안내 화면부터 (앞 일차를 하지 않음). 누적 배급 0, 강00 이벤트 선택 없음으로 시작
-            int n = _days.Count;
-            float gap = 0.02f, x0 = 0.06f, w = (0.88f - gap * (n - 1)) / n;
+            // C149: 한 줄 5개씩 (1~5 · 6~10일차). 10개를 한 줄에 두면 버튼 폭이 좁아 "10일차" 글자가 작아짐
+            int n = _days.Count, cols = Mathf.Min(n, 5), lines = (n + cols - 1) / cols;
+            float gap = 0.025f, x0 = 0.06f, w = (0.88f - gap * (cols - 1)) / cols;
+            float rowH = 0.15f, rowGap = 0.03f, top = 0.8f;
             for (int i = 0; i < n; i++)
             {
                 int k = i;
-                float x = x0 + i * (w + gap);
-                Ui.Shrink(Ui.Button(t, $"Day{_days[i].Day}", x, 0.5f, x + w, 0.78f, $"{_days[i].Day}일차", Ui.PassGreen, Color.white, 32, () => ChooseDay(k)).GetComponentInChildren<Text>(), 18);
+                float x = x0 + (i % cols) * (w + gap), y1 = top - (i / cols) * (rowH + rowGap);
+                Ui.Shrink(Ui.Button(t, $"Day{_days[i].Day}", x, y1 - rowH, x + w, y1, $"{_days[i].Day}일차", Ui.PassGreen, Color.white, 36, () => ChooseDay(k)).GetComponentInChildren<Text>(), 20);
             }
+            float below = top - lines * (rowH + rowGap); // 버튼 줄 아래 (10일차면 0.44)
             if (save == null)
             {
-                Ui.Label(t, "NoSave", 0.06f, 0.1f, 0.94f, 0.42f, "저장된 게임 없음", 26, new Color(0.7f, 0.7f, 0.7f), TextAnchor.MiddleCenter);
+                Ui.Label(t, "NoSave", 0.06f, 0.1f, 0.94f, below, "저장된 게임 없음", 26, new Color(0.7f, 0.7f, 0.7f), TextAnchor.MiddleCenter);
                 return;
             }
             string where = save.InDay
                 ? (save.VisitorIndex >= save.VisitorCount ? $"{save.DayIndex + 1}일차 정산" : $"{save.DayIndex + 1}일차 · 방문자 {save.VisitorIndex + 1} / {save.VisitorCount}")
                 : $"{save.DayIndex + 1}일차 시작";
-            Ui.Shrink(Ui.Label(t, "Where", 0.06f, 0.3f, 0.94f, 0.46f, $"저장된 게임: {where}\n저장 {save.SavedAt}", 26, Ui.Pick, TextAnchor.MiddleCenter), 16);
-            Ui.Button(t, "Continue", 0.3f, 0.06f, 0.7f, 0.26f, "이어 하기", new Color(0.25f, 0.35f, 0.55f), Color.white, 32, () => LoadGame(save));
+            Ui.Shrink(Ui.Label(t, "Where", 0.06f, 0.26f, 0.94f, Mathf.Min(0.46f, below), $"저장된 게임: {where}\n저장 {save.SavedAt}", 26, Ui.Pick, TextAnchor.MiddleCenter), 16);
+            Ui.Button(t, "Continue", 0.3f, 0.05f, 0.7f, 0.23f, "이어 하기", new Color(0.25f, 0.35f, 0.55f), Color.white, 32, () => LoadGame(save));
         }
 
         // 고른 일차부터 새로 시작. 안내 화면이 뜨면 그 일차 시작으로 자동 저장 (저장 파일을 덮어씀)
@@ -415,6 +503,7 @@ namespace ProtocolSeoul.Game
             _dayIndex = Mathf.Clamp(index, 0, _days.Count - 1);
             _runTotal = 0;
             _jinChoice = null; _kangChoice = null; _kangSuicide = false;
+            _w2 = new Week2State();
             ShowDayIntro();
         }
 
@@ -439,6 +528,7 @@ namespace ProtocolSeoul.Game
                 DayJinChoice = inDay ? _dayJinChoice ?? "" : "",
                 KangChoice = _kangChoice.HasValue ? (int)_kangChoice.Value : -1,
                 KangSuicide = _kangSuicide,
+                Week2 = _w2.Clone(),
             };
             if (inDay)
             {
@@ -462,6 +552,7 @@ namespace ProtocolSeoul.Game
             _dayIndex = s.DayIndex;
             _runTotal = s.RunTotal;
             _kangSuicide = s.KangSuicide;
+            _w2 = s.Week2 != null ? s.Week2.Clone() : new Week2State();
             if (!s.InDay)
             {
                 _jinChoice = s.JinChoice == "" ? null : s.JinChoice;
@@ -478,6 +569,7 @@ namespace ProtocolSeoul.Game
             {
                 var v = _visitors[i];
                 if (v.Story == VisitorGenerator.KangThanks) { _kangThanked = true; _ledger.Bonus += DayLedger.KangThanksBonus; continue; }
+                if (IsWeek2(v)) continue; // 2주차 스토리 선택은 저장된 _w2에 이미 있음 (C147)
                 if (i < s.Chosen.Length && s.Chosen[i] >= 0) _ledger.Record(v, (Verdict)s.Chosen[i]);
             }
             _vi = upto;
@@ -547,15 +639,29 @@ namespace ProtocolSeoul.Game
                 // 하루 시작 창 그림 (25번, C128, 1672×941 검은 바탕 불투명 그대로): 같은 자리(960×648) 안에 그림 비율대로.
                 //   제목 칸 x 262~1410 · y 143~243 / 안내 글 x 275~1397 · y 270~470 / 글머리 상자 x 250~1422 · y 480~690 (글머리 x 318~347)
                 //   근무 시작 버튼 x 405~1265 · y 717~850 (▶ x 990~1040). 버튼은 그림 위에 같은 크기의 투명 버튼 (그림 상태 1종)
+                // C149: 창을 키움 (화면 가로 50% → 72%). 안내 글이 5~7줄인 날(5·10일차)도 글자가 작아지지 않게.
+                //   글머리 상자 그림의 글머리 3개 중 규칙 줄(가운데) 것만 남기고 위·아래 글머리는 같은 그림의 빈 상자 조각으로 덮음 (빈 글머리 없음)
+                // C153: 창을 더 키움 (72% → 80%), 안내 글 줄 간격 0.85 → 7줄인 5일차도 20px 이상
+                // C156: 7줄인 5일차 안내 글이 22px (다른 날 31~32px) → 그림 양옆 어두운 바탕(x 0~130 · 1542~1672)을 잘라 틀만 쓰고
+                //   창 높이를 화면 88% → 95%로 키움 (위쪽 날짜·규칙 칸 아래까지, 안내 글 칸 높이 약 1.09배). 7줄 이상인 날만 줄 간격 0.85 → 0.75
                 const float W = 1672f, H = 941f;
-                var fit = Ui.Fit(o, "Panel", 0.25f, 0.2f, 0.75f, 0.8f, W / H);
-                Ui.Picture(fit, "Art", 0, 0, 1, 1, dayArt);
+                string artName = ReceivedArt.Name("day_start", ReceivedArt.DayStart);
+                var crop = Ui.ArtPart(artName, 130, 0, 1412, 941);
+                float cx = crop != null ? 130f : 0f, cw = crop != null ? 1412f : W;
+                var fit = Ui.Fit(o, "Panel", 0.04f, 0.005f, 0.96f, 0.954f, cw / H);
+                Ui.Picture(fit, "Art", 0, 0, 1, 1, crop != null ? crop : dayArt);
                 Text Put(string name, float x0, float y0, float x1, float y1, string text, int size, Color c, TextAnchor a, int min) =>
-                    Ui.Shrink(Ui.Label(fit, name, x0 / W, 1f - y1 / H, x1 / W, 1f - y0 / H, text, size, c, a, 4), min);
-                Put("Title", 262, 143, 1410, 243, Day.DayLabel, 40, Ui.Light, TextAnchor.MiddleCenter, 16);
-                Put("Brief", 275, 270, 1397, 470, Day.Briefing, 26, Ui.Ink, TextAnchor.MiddleCenter, 14);
-                Put("Rule", 365, 495, 1400, 675, "오늘의 규칙: " + Day.RuleShort, 24, Ui.Ink, TextAnchor.MiddleLeft, 12);
-                var start = Ui.Button(fit, "Start", 405f / W, 1f - 850f / H, 1265f / W, 1f - 717f / H, "근무 시작", new Color(1f, 1f, 1f, 0f), Ui.Light, 30, StartDay);
+                    Ui.Shrink(Ui.Label(fit, name, (x0 - cx) / cw, 1f - y1 / H, (x1 - cx) / cw, 1f - y0 / H, text, size, c, a, 4), min);
+                foreach (float by in new[] { 508f, 621f }) // 위 · 아래 글머리 (x 318~348, y 514~542 · 627~655)
+                {
+                    var patch = Ui.ArtPart(artName, 420, (int)by, 42, 40);
+                    if (patch != null) Ui.Picture(fit, "BulletCover", (312f - cx) / cw, 1f - (by + 40f) / H, (354f - cx) / cw, 1f - by / H, patch);
+                }
+                Put("Title", 262, 143, 1410, 243, Day.DayLabel, 44, Ui.Light, TextAnchor.MiddleCenter, 16);
+                bool longBrief = (Day.Briefing ?? "").Split('\n').Length >= 7;
+                Put("Brief", 230, 248, 1442, 478, Day.Briefing, 32, Ui.Ink, TextAnchor.MiddleCenter, 16).lineSpacing = longBrief ? 0.75f : 0.85f;
+                Put("Rule", 365, 540, 1400, 630, "오늘의 규칙: " + Day.RuleShort, 30, Ui.Ink, TextAnchor.MiddleLeft, 16);
+                var start = Ui.Button(fit, "Start", (405f - cx) / cw, 1f - 850f / H, (1265f - cx) / cw, 1f - 717f / H, "근무 시작", new Color(1f, 1f, 1f, 0f), Ui.Light, 36, StartDay);
                 var st = start.GetComponentInChildren<Text>().rectTransform;
                 st.anchorMin = new Vector2(35f / 860f, 0.1f); st.anchorMax = new Vector2(575f / 860f, 0.9f); st.offsetMin = st.offsetMax = Vector2.zero;
                 AutoSave(false);
@@ -572,7 +678,7 @@ namespace ProtocolSeoul.Game
         void StartDay()
         {
             CloseOverlay();
-            if (_dayIndex == 0) { _jinChoice = null; _kangSuicide = false; }
+            if (_dayIndex == 0) { _jinChoice = null; _kangSuicide = false; _w2 = new Week2State(); }
             SetupDay();
             ShowVisitor();
         }
@@ -584,12 +690,13 @@ namespace ProtocolSeoul.Game
             _kangThanked = _suicidePending = false;
             _dayJinChoice = _jinChoice;
             // 4일차 강00: 3일차에 진00을 들여보냈으면 위조 서류로 옴 (분기 B·C), 거부·반려했으면 사례하러 옴 (분기 A)
-            _visitors = new VisitorGenerator(_db, _seed * 31 + Day.Day) { JinPassed = _jinChoice == "통과", JinDenied = _jinChoice != null && _jinChoice != "통과" }.GenerateDay(Day);
+            _visitors = new VisitorGenerator(_db, _seed * 31 + Day.Day) { JinPassed = _jinChoice == "통과", JinDenied = _jinChoice != null && _jinChoice != "통과", Story = _w2 }.GenerateDay(Day);
             _ledger = new DayLedger();
             _vi = 0;
             _header.text = Day.DayLabel;
             _rule.text = "오늘의 규칙: " + Day.RuleShort;
             _termTabs[0].gameObject.SetActive(DbDay); // 1일차: 주민등록 DB 없음 → DB 탭 숨김
+            _termTabs[2].gameObject.SetActive(Day.HasCrimeDb); // 범죄 DB 탭: 9일차~ (C146)
             _reportBtn.gameObject.SetActive(Day.Day >= ReportFromDay); // 신고: 1~4일차엔 아예 안 보임
             // 대화 로그에 날짜 줄 없음 (대화로그 PDF 4·6쪽, C051)
         }
@@ -616,9 +723,10 @@ namespace ProtocolSeoul.Game
             if (IsStory(V))
             {
                 // 스토리 인물: 대사를 한 줄씩 띄우는 동안 잠금 (C085)
-                var lines = new List<(bool, string)> { (true, PlayerAsk), (false, V.Line) };
+                // 2주차 스토리 인물 (C147): 통행증을 내지 않음 → 플레이어 첫 질문 없이 인물 대사부터
+                var lines = IsWeek2(V) ? Week2Story.Get(V.Story, _w2).Lines : new List<(bool, string)> { (true, PlayerAsk), (false, V.Line) };
                 if (V.Story == VisitorGenerator.KangThanks) ShowKangThanks(lines);
-                if (TalkOnly(V)) _decided = true; // 판정 없음
+                if (TalkOnly(V) || IsWeek2(V)) _decided = true; // 판정 없음 (2주차 인물은 선택지로 기록)
                 _talkCo = StartCoroutine(StoryTalk(lines));
                 return;
             }
@@ -670,7 +778,7 @@ namespace ProtocolSeoul.Game
             Play(_stamp);
             Play(ok ? _ding : _buzz, 0.12f);
             string why = V.Correct == Verdict.Pass
-                ? (ok ? "문제 없는 방문자" : "이 방문자는 문제가 없었습니다")
+                ? (ok ? "문제 없는 방문자" : RecheckHint(V) ?? "이 방문자는 문제가 없었습니다")
                 : (ok ? "이유: " : "놓친 것: ") + Fmt.ErrorText(V.Reason);
             // 판정 결과: 초상 아래쪽 띠. 대화 로그에는 판정 줄 없음 (대화로그 PDF 4·6쪽, C051)
             // 맞으면 띠 없음, 틀리면 오답 띠만. 띠에 "정답 ○○" 글자 없음 (노단비 1126 답 13번, C130)
@@ -678,6 +786,14 @@ namespace ProtocolSeoul.Game
             else ShowBand(false, $"오답 — 처리 {Name(chosen)}", why);
             SetVerdictButtons(false);
             _nextBtn.gameObject.SetActive(true);
+        }
+
+        // 다시 재면 정상인 방문자 (7일차~ 온도계 · 10일차~ 청진기, C146): 통과가 맞음 → 오답 띠에 이유
+        string RecheckHint(Visitor v)
+        {
+            if (Day.Thermometer && v.Cert != null && Rules.Fever(v.Cert.TempX10) && Rules.TempNormal(v.BodyTempX10)) return "온도계로 다시 재면 정상 체온이었습니다";
+            if (Day.Stethoscope && v.Detail != null && v.Detail.Lung == Week2Temp.LungAmbiguous && v.LungRecheckNormal) return "청진기로 다시 들으면 정상이었습니다";
+            return null;
         }
 
         void ShowBand(bool ok, string head, string why)
@@ -745,8 +861,14 @@ namespace ProtocolSeoul.Game
             Ui.Label(t, "Title", 0.05f, 0.9f, 0.95f, 0.98f, fired ? $"{Day.Day}일차 정산 — 퇴출" : $"{Day.Day}일차 정산", 46, fired ? new Color(1f, 0.5f, 0.45f) : Ui.Light, TextAnchor.MiddleCenter);
             bool hasJin = _ledger.Entries.Any(e => e.Visitor.Story == "jin");
             bool hasKang = _ledger.Entries.Any(e => e.Visitor.Story == VisitorGenerator.KangForged);
-            float top = hasJin || hasKang || _kangThanked ? 0.8f : 0.86f;
-            float y = top, step = Mathf.Min(0.07f, (top - 0.36f) / Mathf.Max(1, _ledger.Entries.Count));
+            // 2주차 스토리 (C147): 그날 이벤트 결과 한 줄 (위) + 식량 · 엔딩 조건 한 줄 (합계 위)
+            bool w2Day = Day.Day >= 6;
+            string w2 = w2Day ? Week2Story.Summary(Day.Day, _w2) : null;
+            float top = hasJin || hasKang || _kangThanked || w2 != null ? 0.8f : 0.86f;
+            float bottom = w2Day ? 0.41f : 0.36f;
+            float y = top, step = Mathf.Min(0.07f, (top - bottom) / Mathf.Max(1, _ledger.Entries.Count));
+            if (w2 != null) Ui.Shrink(Ui.Label(t, "Story", 0.06f, 0.82f, 0.94f, 0.88f, w2, 24, Ui.Pick, TextAnchor.MiddleCenter), 14);
+            if (w2Day) Ui.Shrink(Ui.Label(t, "Week2", 0.06f, 0.345f, 0.94f, 0.4f, $"식량 {_w2.Food}  ·  엔딩 조건: {_w2.ConditionText}", 26, Ui.Light, TextAnchor.MiddleCenter), 14);
             foreach (var e in _ledger.Entries)
             {
                 bool story = DayLedger.IsChoice(e.Visitor);
@@ -922,9 +1044,33 @@ namespace ProtocolSeoul.Game
                     float sy0 = 1f - (ReceivedArt.TopSlotY1 - r.y) / r.height, sy1 = 1f - (ReceivedArt.TopSlotY0 - r.y) / r.height;
                     return Ui.Shrink(Ui.Label(fit, name, sx0, sy0, sx1, sy1, "", size, c, a, 2), 8);
                 }
-                _header = TopCell("Day", 0.003f, 0.1f, ReceivedArt.TopDay, ReceivedArt.TopDaySlot, 24, Ui.Light, TextAnchor.MiddleCenter);
+                // 날짜 칸 (C153): 그림 비율대로면 글자 칸이 좁아 "10일차-2050.03.10"이 12px 안팎 → 규칙 칸처럼 달력 아이콘(왼쪽)·끝(오른쪽)은 그대로 두고
+                //   가운데만 늘려 방문자 번호 칸 왼쪽 빈 곳(x 0.2)까지 넓힘
+                var dr = ReceivedArt.TopDay;
+                float dL = ReceivedArt.TopDaySlot.x - dr.x, dR = dr.x + dr.width - ReceivedArt.TopDaySlot.y;
+                var dayArea = Ui.Box(bar, "DayArea", 0.003f, 0, 0.2f, 1, Color.white);
+                dayArea.raycastTarget = false;
+                Ui.Sliced(dayArea, Ui.ArtPartSliced("top_bar", dr.x, dr.y, dr.width, dr.height, new Vector4(dL, 0, dR, 0)));
+                float dayK = 1080f * 0.045f / dr.height; // 그림 px → 화면 기준 단위
+                float dy0 = 1f - (ReceivedArt.TopSlotY1 - dr.y) / dr.height, dy1 = 1f - (ReceivedArt.TopSlotY0 - dr.y) / dr.height;
+                //   글자 상자는 초록 칸보다 위아래 5씩 크게 (줄 높이 여유. 글자 모양은 초록 칸 안에 들어감) → 최대 22px
+                _header = Ui.Shrink(Ui.Label(dayArea.transform, "Day", 0, dy0, 1, dy1, "", 22, Ui.Light, TextAnchor.MiddleCenter), 12);
+                _header.rectTransform.offsetMin = new Vector2(dL * dayK + 4, -5);
+                _header.rectTransform.offsetMax = new Vector2(-(dR * dayK + 4), 5);
                 _counter = TopCell("Count", 0.25f, 0.45f, ReceivedArt.TopCount, ReceivedArt.TopCountSlot, 24, Ui.Light, TextAnchor.MiddleCenter);
-                _rule = TopCell("Rule", 0.772f, 0.997f, ReceivedArt.TopRule, ReceivedArt.TopRuleSlot, 22, Ui.Pick, TextAnchor.MiddleLeft);
+                // 오늘의 규칙 칸 (C149): 그림 비율대로면 폭이 좁아 긴 규칙 글자가 작아짐 → 아이콘(왼쪽)·끝(오른쪽)은 그대로 두고 가운데만 늘려
+                //   방문자 번호 칸 오른쪽 빈 곳(x 0.46~)까지 넓힘. 글자는 늘어난 초록 글자 칸 안
+                var rr = ReceivedArt.TopRule;
+                float bL = ReceivedArt.TopRuleSlot.x - rr.x, bR = rr.x + rr.width - ReceivedArt.TopRuleSlot.y;
+                var ruleSprite = Ui.ArtPartSliced("top_bar", rr.x, rr.y, rr.width, rr.height, new Vector4(bL, 0, bR, 0));
+                var ruleArea = Ui.Box(bar, "RuleArea", 0.46f, 0, 0.997f, 1, Color.white);
+                ruleArea.raycastTarget = false;
+                Ui.Sliced(ruleArea, ruleSprite);
+                float ruleK = 1080f * 0.045f / rr.height; // 그림 px → 화면 기준 단위
+                float ry0 = 1f - (ReceivedArt.TopSlotY1 - rr.y) / rr.height, ry1 = 1f - (ReceivedArt.TopSlotY0 - rr.y) / rr.height;
+                _rule = Ui.Shrink(Ui.Label(ruleArea.transform, "Rule", 0, ry0, 1, ry1, "", 24, Ui.Pick, TextAnchor.MiddleLeft), 12);
+                _rule.rectTransform.offsetMin = new Vector2(bL * ruleK + 10, 1);
+                _rule.rectTransform.offsetMax = new Vector2(-(bR * ruleK + 8), -1);
             }
             else
             {
@@ -936,6 +1082,7 @@ namespace ProtocolSeoul.Game
             // ① NPC 영역 (좌측): 초상(판정 결과 띠) · 첫마디 · 대화 로그 버튼
             var npcImg = Ui.Box(root, "NpcArea", 0, 0, 0.4f, 0.95f, Ui.Booth);
             var npc = npcImg.transform;
+            _npc = npc;
             // 배경 그림 (검문소·비): NPC 영역을 꽉 채우고 넘치는 부분은 잘라 냄. 아래쪽 글자 칸은 어둡게 깔아 읽히게 함
             _boothBg = Ui.Art("bg_checkpoint_rain");
             if (_boothBg != null)
@@ -1073,7 +1220,7 @@ namespace ProtocolSeoul.Game
 
             // ③ 단말기 / DB 영역 (우측 하단): 주민등록 DB · 규칙 및 매뉴얼 (탭)
             var term = Ui.Box(root, "Terminal", 0.405f, 0, 0.8f, 0.45f, Ui.Terminal).transform;
-            string[] termNames = { "주민등록 DB", "규칙 및 매뉴얼" };
+            string[] termNames = { "주민등록 DB", "규칙 및 매뉴얼", "범죄 DB" }; // 범죄 DB 탭: 9일차~ (2주차 원문 "범죄DB 추가", C146)
             for (int i = 0; i < termNames.Length; i++)
             {
                 int k = i;
@@ -1164,8 +1311,8 @@ namespace ProtocolSeoul.Game
         bool CertDay => Day.HasCert;
         // 입성 사유서를 보는 날인지 (3일차~, 1주차 스토리 261122)
         bool PermitDay => Day.HasPermit;
-        static bool IsDocSrc(Source s) => s == Source.TravelPass || s == Source.Quarantine || s == Source.EntryPermit;
-        bool Missing(Doc d) => d switch { Doc.Pass => V.PassMissing, Doc.Cert => V.Cert == null, _ => V.Permit == null };
+        static bool IsDocSrc(Source s) => s == Source.TravelPass || s == Source.Quarantine || s == Source.EntryPermit || s == Source.QuarantineDetail;
+        bool Missing(Doc d) => d switch { Doc.Pass => V.PassMissing, Doc.Cert => V.Cert == null, Doc.Detail => V.Detail == null, _ => V.Permit == null };
 
         // 작은 서류 칸을 만들고 위에서 아래로 내려보냄. 방문자가 낸 서류만 칸이 생김 (안 낸 서류는 없는 것으로 처리).
         void BuildSmallDocs()
@@ -1177,8 +1324,76 @@ namespace ProtocolSeoul.Game
             if (!Missing(Doc.Pass)) _docKinds.Add(Doc.Pass);
             if (CertDay && !Missing(Doc.Cert)) _docKinds.Add(Doc.Cert);
             if (PermitDay && !Missing(Doc.Permit)) _docKinds.Add(Doc.Permit);
+            if (Day.HasDetail && !Missing(Doc.Detail)) _docKinds.Add(Doc.Detail); // 10일차~ 서울지역 외 사람 (C146)
             for (int i = 0; i < _docKinds.Count; i++) _smallDocs.Add(MakeSmallDoc(i, _docKinds[i]));
             _dropCo = StartCoroutine(DropDocs(new List<RectTransform>(_smallDocs)));
+            BuildTools();
+        }
+
+        // ───────────── 도구: 온도계 (7일차~) · 청진기 (10일차~) — 2주차 원문 261130, C146 ─────────────
+        // 서류 검토 칸 왼쪽 아래 (통행증 카드 밑 빈 자리). 누르면 그 방문자를 다시 재고 결과를 도구 위 · 안내 줄 · 대화 로그에 띄움.
+        // 결과는 방문자마다 정해짐 (Week2Temp). 그림이 없어 단색 사각형 + 글자 (그림 파일 자리: UI/tool_thermometer · UI/tool_stethoscope)
+        Text _thermoText, _stethoText;
+        Button _thermoBtn, _stethoBtn;
+
+        void BuildTools()
+        {
+            _thermoBtn = _stethoBtn = null;
+            _thermoText = _stethoText = null;
+            // C153: 버튼을 넓히고(폭 0.2 → 0.23, 높이 0.25 → 0.28) 제목을 두 줄(도구 이름 / 클릭 안내)로 → 제목 16px → 20px 이상.
+            //   오른쪽 끝 0.49 (작은 서류 칸 x 0.52~ 와 안 겹침), 위 끝 0.29 (통행증 카드 칸 y 0.3~ 와 안 겹침)
+            if (Day.Thermometer) _thermoBtn = MakeTool("ToolThermo", 0.02f, "tool_thermometer", "온도계", new Color(0.55f, 0.18f, 0.16f), UseThermometer, out _thermoText);
+            if (Day.Stethoscope) _stethoBtn = MakeTool("ToolStetho", 0.26f, "tool_stethoscope", "청진기", new Color(0.18f, 0.32f, 0.5f), UseStethoscope, out _stethoText);
+            ShowTools();
+        }
+
+        // C156: 확대한 서류 그림의 테두리 바깥(투명한 곳)으로 아래 온도계 · 청진기 버튼 · 작은 서류가 비침 → 서류를 연 동안 숨기고 닫으면 다시 보임
+        void ShowTools()
+        {
+            bool on = !DocOpen;
+            if (_tray != null) _tray.gameObject.SetActive(on);
+            if (_thermoBtn != null) _thermoBtn.gameObject.SetActive(on);
+            if (_stethoBtn != null) _stethoBtn.gameObject.SetActive(on);
+        }
+
+        Button MakeTool(string name, float x0, string art, string title, Color bg, Action use, out Text result)
+        {
+            var b = Ui.Button(_tray, name, x0, 0.01f, x0 + 0.23f, 0.29f, "", bg, Color.white, 18, () => use());
+            var pic = Ui.Art(art);
+            if (pic != null) { b.image.sprite = pic; b.image.color = Color.white; b.image.preserveAspect = true; }
+            Destroy(b.GetComponentInChildren<Text>().gameObject);
+            Ui.Shrink(Ui.Label(b.transform, "Title", 0.03f, 0.48f, 0.97f, 0.98f, title + "\n(클릭: 다시 검사)", 24, Color.white, TextAnchor.MiddleCenter), 9).lineSpacing = 0.85f;
+            result = Ui.Shrink(Ui.Label(b.transform, "Result", 0.03f, 0.03f, 0.97f, 0.48f, "", 24, Ui.Pick, TextAnchor.MiddleCenter), 9);
+            foreach (var t in b.GetComponentsInChildren<Text>()) t.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            return b;
+        }
+
+        bool ToolBlocked() => _overlay != null || TalkBlocked() || _decided || IsStory(V);
+
+        // 온도계: 다시 잰 체온. 정상(36~37)이면 "정상", 소견서 체온과 같으면 "그대로"
+        public string ThermometerResult()
+        {
+            int t = V.BodyTempX10;
+            string tag = Rules.TempNormal(t) ? "정상" : V.Cert != null && V.Cert.TempX10 == t ? "그대로" : "비정상";
+            return $"{Fmt.Temp(t)} ({tag})";
+        }
+
+        // 청진기: 폐잡음이 애매한 사람은 정해진 결과 (정상 / 그대로), 나머지는 정상
+        public string StethoscopeResult() =>
+            V.Detail != null && V.Detail.Lung == Week2Temp.LungAmbiguous && !V.LungRecheckNormal ? "폐잡음 그대로" : "정상";
+
+        void UseThermometer() => UseTool("온도계로 다시 잰 체온", ThermometerResult(), _thermoText);
+        void UseStethoscope() => UseTool("청진기로 다시 들은 폐 소리", StethoscopeResult(), _stethoText);
+
+        void UseTool(string what, string result, Text label)
+        {
+            if (ToolBlocked()) return;
+            if (label != null) label.text = result;
+            _inspectLine.text = $"{what}: {result}";
+            _inspectLine.color = Ui.Pick;
+            LineKind(0);
+            AddBubble(true, "플레이어", $"({what}) {result}");
+            Play(_tick);
         }
 
         RectTransform MakeSmallDoc(int i, Doc kind)
@@ -1201,8 +1416,8 @@ namespace ProtocolSeoul.Game
                 return area;
             }
             // 통행증 칸은 왼쪽 큰 자리, 나머지 서류는 오른쪽에 나란히 (3장이면 폭을 줄임)
-            float w = passArt != null && i > 0 ? (_docKinds.Count > 2 ? 0.2f : 0.22f) : 0.22f;
-            float gap = _docKinds.Count > 2 ? 0.235f : 0.27f;
+            float w = passArt != null && i > 0 ? (_docKinds.Count > 3 ? 0.145f : _docKinds.Count > 2 ? 0.2f : 0.22f) : 0.22f;
+            float gap = _docKinds.Count > 3 ? 0.16f : _docKinds.Count > 2 ? 0.235f : 0.27f; // 4장 (10일차 정밀 검역 소견서, C146)
             float x0 = i == 0 ? (passArt != null ? 0.14f : 0.05f) : passArt != null ? 0.52f + (i - 1) * gap : 0.05f + i * 0.27f;
             var certArt = CertArt;
             if (kind == Doc.Cert && certArt != null)
@@ -1222,7 +1437,7 @@ namespace ProtocolSeoul.Game
             }
             var b = Ui.Button(_tray, "SmallDoc" + i, x0, 0.08f, x0 + w, 0.86f, "", Ui.Paper, Ui.Ink, 18, () => OpenDoc(k));
             var t = b.transform;
-            Ui.Label(t, "Title", 0.06f, 0.8f, 0.94f, 0.97f, DocName(kind), 20, Ui.Ink, TextAnchor.MiddleCenter);
+            Ui.Shrink(Ui.Label(t, "Title", 0.06f, 0.8f, 0.94f, 0.97f, DocName(kind), 20, Ui.Ink, TextAnchor.MiddleCenter), 9);
             var line = Ui.Solid(Ui.Paper * 0.75f);
             if (kind == Doc.Pass) // 통행증: 사진 자리 + 글줄 + 도장
             {
@@ -1240,7 +1455,7 @@ namespace ProtocolSeoul.Game
                 for (int r = 0; r < 3; r++) Ui.Box(t, "Line" + r, 0.1f, 0.68f - r * 0.12f, 0.9f, 0.72f - r * 0.12f, line);
             }
             // 도장 그림: 도장이 없는 위조 서류(5일차~)면 안 그림
-            string stampText = kind == Doc.Pass ? V.Pass.Stamp : kind == Doc.Cert ? V.Cert?.Stamp : null;
+            string stampText = kind == Doc.Pass ? V.Pass.Stamp : kind == Doc.Cert ? V.Cert?.Stamp : kind == Doc.Detail ? V.Detail?.Stamp : null;
             if (kind != Doc.Permit && !string.IsNullOrEmpty(stampText)) Ui.Circle(t, "Stamp", 0.56f, 0.05f, 0.9f, 0.2f, new Color(0.7f, 0.12f, 0.1f, 0.75f));
             Ui.Label(t, "Hint", 0.04f, 0.02f, 0.55f, 0.2f, "클릭", 16, Ui.Ink * 2.2f, TextAnchor.MiddleLeft);
             AddDocDrag(b.gameObject, b.image.rectTransform, kind);
@@ -1252,7 +1467,7 @@ namespace ProtocolSeoul.Game
         // 집은 모습: 끄는 동안 GrabScale배 확대 (지금 서류 그림 그대로). 집기 그림 파일이 UI 폴더에 있으면 그 그림으로 바뀜
         //   이름 (Art/UI/Resources/UI): doc_grab_pass · doc_grab_cert · doc_grab_permit (서류별), 없으면 doc_grab (모든 서류 공통). 확대 배율은 가정
         const float GrabScale = 1.15f;
-        static string GrabKey(Doc d) => d switch { Doc.Pass => "pass", Doc.Cert => "cert", _ => "permit" };
+        static string GrabKey(Doc d) => d switch { Doc.Pass => "pass", Doc.Cert => "cert", Doc.Detail => "detail", _ => "permit" };
 
         void AddDocDrag(GameObject handle, RectTransform target, Doc kind)
         {
@@ -1290,6 +1505,7 @@ namespace ProtocolSeoul.Game
             if (_overlay != null || TalkBlocked() || i < 0 || i >= _smallDocs.Count) return;
             _tab = i;
             _docView.gameObject.SetActive(true);
+            ShowTools();
             RebuildDoc();
             if (_zoomCo != null) StopCoroutine(_zoomCo);
             RestoreDocHome();
@@ -1346,6 +1562,7 @@ namespace ProtocolSeoul.Game
                 _docView.localScale = Vector3.one;
                 _docView.gameObject.SetActive(false);
             }
+            ShowTools();
             RebuildDoc();
         }
 
@@ -1447,6 +1664,22 @@ namespace ProtocolSeoul.Game
                 DocRowW(t, 0.03f, 0.64f, 0.97f, Source.EntryPermit, Field.Reason, e.Reason);
                 DocRowW(t, 0.03f, 0.48f, 0.97f, Source.EntryPermit, Field.Destination, e.Destination);
             }
+            else if (kind == Doc.Detail)
+            {
+                // 정밀 검역 소견서 (10일차~ 서울지역 외 사람, 2주차 원문 261130): 이름 · 검사날짜 · 채혈 · 폐활량 · 도장.
+                // 그림이 없어 종이 색 + 글줄 칸 (그림 파일 자리: UI/doc_detail_cert). 채혈 · 폐활량 값은 Week2Temp 임시값
+                var d = V.Detail;
+                var detailArt = Ui.Art("doc_detail_cert");
+                if (detailArt != null) Ui.Picture(t, "Art", 0, 0, 1, 1, detailArt).raycastTarget = false;
+                Ui.Label(t, "Title", 0.03f, 0.88f, 0.75f, 0.99f, "정밀 검역 소견서", 24, Ui.Ink);
+                DocRowW(t, 0.03f, 0.86f, 0.97f, Source.QuarantineDetail, Field.Name, d.Name);
+                DocRowW(t, 0.03f, 0.73f, 0.97f, Source.QuarantineDetail, Field.TestDate, Fmt.Date(d.TestDate));
+                DocRowW(t, 0.03f, 0.60f, 0.97f, Source.QuarantineDetail, Field.Blood, d.Blood);
+                DocRowW(t, 0.03f, 0.47f, 0.97f, Source.QuarantineDetail, Field.Lung, d.Lung);
+                MakeCell(t, 0.03f, 0.16f, 0.54f, 0.34f, Source.QuarantineDetail, Field.Stamp, d.Stamp ?? "", Ui.Solid(Ui.Paper * 0.95f), new Color(0.7f, 0.12f, 0.1f), out var dst);
+                dst.fontSize = 26;
+                Ui.Shrink(Ui.Label(t, "Hint", 0.56f, 0.01f, 0.97f, 0.34f, $"오늘 {Fmt.Date(Day.Today)}\n검사날짜가 오늘이어야 유효\n폐잡음이 애매하면 청진기로 다시 검사", 18, Ui.Ink * 1.6f), 10);
+            }
             else if (CertArt != null)
             {
                 // 검역 소견서 그림 (12번, C128) 위에 칸을 그림 자리대로 얹음 (원본 1536×1024 px 기준):
@@ -1462,12 +1695,26 @@ namespace ProtocolSeoul.Game
                 float[,] lockY = { { 197, 392 }, { 422, 620 }, { 648, 848 } };
                 for (int i = 0; i < levels.Length; i++)
                 {
-                    var lb = CertBox(1190, lockY[i, 0] + 20, 1405, lockY[i, 1] - 20);
+                    bool vit = i == 0 && Day.HasVitals;
+                    // C153: 6일차~ 간이 칸은 값이 열린 칸 → 자물쇠 그림과 회색 글줄 표시를 같은 칸의 어두운 바탕 조각으로 덮고,
+                    //   칸 안쪽 전체(x 1052~1414)에 라벨 한 줄 + 값 두 줄 (라벨 10px · 값 15px → 키움. 라벨은 칸 폭 한계)
+                    var lb = vit ? CertBox(1052, lockY[i, 0] + 8, 1414, lockY[i, 1] - 6) : CertBox(1190, lockY[i, 0] + 20, 1405, lockY[i, 1] - 20);
                     var box = Ui.Rect(card, "Level" + i, lb.x, lb.y, lb.z, lb.w);
-                    Ui.Shrink(Ui.Label(box, "Name", 0, 0.45f, 1, 0.98f, levels[i], 16, Ui.Light, TextAnchor.MiddleLeft), 8);
-                    Ui.Shrink(Ui.Label(box, "Soon", 0, 0.02f, 1, 0.45f, "(준비 중)", 16, Ui.Light * 0.8f, TextAnchor.MiddleLeft), 8);
+                    float split = vit ? 0.64f : 0.45f;
+                    if (vit)
+                    {
+                        var plain = Ui.ArtPart(ReceivedArt.Name("cert", ReceivedArt.Cert), 1208, 226, 164, 28);
+                        var pb = CertBox(1050, lockY[i, 0] + 18, 1400, lockY[i, 1] - 18);
+                        if (plain != null) Ui.Picture(card, "LockCover", pb.x, pb.y, pb.z, pb.w, plain);
+                        box.SetAsLastSibling(); // 글자는 덮개 위
+                    }
+                    var nameText = Ui.Shrink(Ui.Label(box, "Name", 0, split, 1, 0.98f, vit ? "간이: 혈압·맥박·체온" : levels[i], vit ? 24 : 16, Ui.Light, TextAnchor.MiddleLeft), 8);
+                    string soon = vit ? $"맥박 {c.Pulse}\n혈압 {c.BloodPressure}" : CertLevelText(i, c);
+                    var soonText = Ui.Shrink(Ui.Label(box, "Soon", 0, 0.02f, 1, split, soon, vit ? 26 : 16, vit ? Ui.Light : Ui.Light * 0.8f, TextAnchor.MiddleLeft), vit ? 12 : 8);
+                    if (vit) { nameText.color = Color.white; soonText.lineSpacing = 0.85f; }
                 }
-                (Field f, string v)[] rows = { (Field.Name, c.Name), (Field.TestDate, Fmt.Date(c.TestDate)), (Field.TestResult, c.Result) };
+                // 6일차~ 세 번째 줄 = 체온 (2주차 원문 "체온확인"). 1~5일차는 검사 결과 그대로
+                (Field f, string v)[] rows = { (Field.Name, c.Name), (Field.TestDate, Fmt.Date(c.TestDate)), Day.HasVitals ? (Field.Temp, Fmt.Temp(c.TempX10)) : (Field.TestResult, c.Result) };
                 float[] rowY0 = { 320, 426, 533 };
                 for (int i = 0; i < rows.Length; i++)
                 {
@@ -1483,20 +1730,26 @@ namespace ProtocolSeoul.Game
                     vr.offsetMin = vr.offsetMax = Vector2.zero;
                 }
                 // 도장: 그림의 도장 원 자리에 도장 글자 (위조 판정에 글자가 필요). 도장이 없는 위조면 그림의 도장을 같은 그림의 빈 종이 조각으로 덮음
+                // C149: 그림 도장(빨간 원 + 가운데 십자) 위에 빨간 글자를 쓰면 겹쳐 안 읽힘 → 그림 도장은 늘 빈 종이 조각으로 덮고,
+                //   그 자리에 빨간 테두리 원만 그린 뒤 원 안에 도장 글자 (임시 통행증 도장과 같은 방식). 도장 없음(위조)이면 원도 없음
                 var sb = CertBox(737, 620, 965, 845);
-                if (string.IsNullOrEmpty(c.Stamp))
+                var blank = Ui.ArtPart(ReceivedArt.Name("cert", ReceivedArt.Cert), 440, 735, 228, 110);
+                { var cv = CertBox(729, 612, 973, 853); if (blank != null) Ui.Picture(card, "StampCover", cv.x, cv.y, cv.z, cv.w, blank); }
+                if (!string.IsNullOrEmpty(c.Stamp))
                 {
-                    var blank = Ui.ArtPart(ReceivedArt.Name("cert", ReceivedArt.Cert), 440, 735, 228, 110);
-                    { var cv = CertBox(729, 612, 973, 853); if (blank != null) Ui.Picture(card, "StampCover", cv.x, cv.y, cv.z, cv.w, blank); }
+                    Ui.Circle(card, "StampRing", sb.x, sb.y, sb.z, sb.w, new Color(0.66f, 0.16f, 0.12f, 0.9f)).raycastTarget = false;
+                    float ix = (sb.z - sb.x) * 0.05f, iy = (sb.w - sb.y) * 0.05f;
+                    Ui.Circle(card, "StampInner", sb.x + ix, sb.y + iy, sb.z - ix, sb.w - iy, new Color(0.69f, 0.65f, 0.55f)).raycastTarget = false;
                 }
                 var stampCell = MakeCell(card, sb.x, sb.y, sb.z, sb.w, Source.Quarantine, Field.Stamp, c.Stamp ?? "", new Color(1f, 1f, 1f, 0f), new Color(0.7f, 0.12f, 0.1f), out var cst);
                 Destroy(stampCell.Bg.transform.Find("Name").gameObject);
                 var csr = cst.rectTransform;
-                csr.anchorMin = new Vector2(0.1f, 0.1f); csr.anchorMax = new Vector2(0.9f, 0.9f);
+                csr.anchorMin = new Vector2(0.1f, 0.14f); csr.anchorMax = new Vector2(0.9f, 0.86f);
                 cst.alignment = TextAnchor.MiddleCenter;
-                cst.fontSize = 22; cst.resizeTextMaxSize = 22;
+                cst.fontSize = 26; cst.resizeTextMaxSize = 26; cst.resizeTextMinSize = 12;
+                cst.color = new Color(0.6f, 0.08f, 0.06f);
                 var hb = CertBox(140, 725, 720, 855);
-                Ui.Shrink(Ui.Label(card, "Hint", hb.x, hb.y, hb.z, hb.w, $"오늘 {Fmt.Date(Day.Today)}\n검사일 {Rules.QuarantineValidDays}일 이내만 유효", 18, Ui.Ink * 1.6f, TextAnchor.LowerLeft), 10);
+                Ui.Shrink(Ui.Label(card, "Hint", hb.x, hb.y, hb.z, hb.w, CertHint, 18, Ui.Ink * 1.6f, TextAnchor.LowerLeft), 10);
             }
             else
             {
@@ -1509,15 +1762,30 @@ namespace ProtocolSeoul.Game
                     float y1 = 0.86f - i * 0.28f;
                     var box = Ui.Box(t, "Level" + i, 0.56f, y1 - 0.26f, 0.97f, y1, Ui.Solid(Ui.Paper * 0.88f)).transform;
                     Ui.Label(box, "Name", 0.04f, 0.45f, 0.96f, 0.98f, levels[i], 18, Ui.Ink, TextAnchor.MiddleLeft);
-                    Ui.Label(box, "Soon", 0.04f, 0.02f, 0.96f, 0.45f, "(준비 중)", 18, Ui.Ink * 2.5f, TextAnchor.MiddleLeft);
+                    Ui.Shrink(Ui.Label(box, "Soon", 0.04f, 0.02f, 0.96f, 0.45f, CertLevelText(i, c), 18, Ui.Ink * 2.5f, TextAnchor.MiddleLeft), 9);
                 }
                 DocRowW(t, 0.03f, 0.86f, 0.54f, Source.Quarantine, Field.Name, c.Name);
                 DocRowW(t, 0.03f, 0.73f, 0.54f, Source.Quarantine, Field.TestDate, Fmt.Date(c.TestDate));
-                DocRowW(t, 0.03f, 0.60f, 0.54f, Source.Quarantine, Field.TestResult, c.Result);
+                if (Day.HasVitals) DocRowW(t, 0.03f, 0.60f, 0.54f, Source.Quarantine, Field.Temp, Fmt.Temp(c.TempX10));
+                else DocRowW(t, 0.03f, 0.60f, 0.54f, Source.Quarantine, Field.TestResult, c.Result);
                 MakeCell(t, 0.03f, 0.2f, 0.54f, 0.38f, Source.Quarantine, Field.Stamp, c.Stamp, Ui.Solid(Ui.Paper * 0.95f), new Color(0.7f, 0.12f, 0.1f), out var st);
                 st.fontSize = 26;
-                Ui.Label(t, "Hint", 0.03f, 0.01f, 0.54f, 0.17f, $"오늘 {Fmt.Date(Day.Today)}\n검사일 {Rules.QuarantineValidDays}일 이내만 유효", 18, Ui.Ink * 1.6f);
+                Ui.Label(t, "Hint", 0.03f, 0.01f, 0.54f, 0.17f, CertHint, 18, Ui.Ink * 1.6f);
             }
+        }
+
+        // 검역 소견서 아래 안내: 1~5일차 "검사일 3일 이내", 6일차~ "검사날짜가 오늘" (2주차 원문 261130)
+        string CertHint => Day.CertToday
+            ? $"오늘 {Fmt.Date(Day.Today)}\n검사날짜가 오늘이어야 유효"
+            : $"오늘 {Fmt.Date(Day.Today)}\n검사일 {Rules.QuarantineValidDays}일 이내만 유효";
+
+        // 검역 소견서 오른쪽 칸 (간이 · 정밀 · 심층). 6일차~ 간이 칸 = 맥박 · 혈압 값 (기준 빈칸이라 판정 없음, Week2Temp).
+        // 10일차~ 정밀 칸 = 별지 안내. 그 밖은 전처럼 "(준비 중)"
+        string CertLevelText(int level, QuarantineCert c)
+        {
+            if (level == 0 && Day.HasVitals) return $"맥박 {c.Pulse} · 혈압 {c.BloodPressure}";
+            if (level == 1 && Day.HasDetail) return "별지 (서울지역 외 사람)";
+            return "(준비 중)";
         }
 
         void DocRow(Transform t, float x0, float yTop, Source src, Field f, string value) => DocRowW(t, x0, yTop, 0.97f, src, f, value);
@@ -1537,7 +1805,9 @@ namespace ProtocolSeoul.Game
             Ui.Clear(_termContent);
             var t = _termContent.transform;
             if (!DbDay) _termTab = 1; // 1일차: 주민등록 DB 없음
+            if (_termTab == 2 && !Day.HasCrimeDb) _termTab = 0;
             if (_termTab == 1) { BuildManual(t); return; }
+            if (_termTab == 2) { BuildCrimeDb(t); return; }
             var r = Record;
             var dbArt = Ui.Art(r == null ? "db_none" : "db_screen");
             if (dbArt != null)
@@ -1548,7 +1818,7 @@ namespace ProtocolSeoul.Game
             Ui.Label(t, "Search", 0.02f, 0.88f, 0.98f, 0.99f, $"이름 검색 > {(V.PassMissing ? "" : V.Pass.Name)}_", 22, Ui.TermText * 0.85f);
             if (r == null)
             {
-                Ui.Label(t, "None", 0.05f, 0.35f, 0.95f, 0.75f, "검색 결과 없음\n등록되지 않은 이름입니다.", 28, new Color(1f, 0.5f, 0.45f), TextAnchor.MiddleCenter);
+                if (!NoSearch) Ui.Label(t, "None", 0.05f, 0.35f, 0.95f, 0.75f, "검색 결과 없음\n등록되지 않은 이름입니다.", 28, new Color(1f, 0.5f, 0.45f), TextAnchor.MiddleCenter);
             }
             else
             {
@@ -1575,7 +1845,7 @@ namespace ProtocolSeoul.Game
             Ui.Label(scr, "Search", 0.12f, 0.814f, 0.95f, 0.922f, $"이름 검색 > {(V.PassMissing ? "" : V.Pass.Name)}_", 22, Ui.TermText);
             if (r == null)
             {
-                Ui.Label(scr, "None", 0.05f, 0.3f, 0.95f, 0.7f, "검색 결과 없음\n등록되지 않은 이름입니다.", 28, new Color(1f, 0.5f, 0.45f), TextAnchor.MiddleCenter);
+                if (!NoSearch) Ui.Label(scr, "None", 0.05f, 0.3f, 0.95f, 0.7f, "검색 결과 없음\n등록되지 않은 이름입니다.", 28, new Color(1f, 0.5f, 0.45f), TextAnchor.MiddleCenter);
                 return;
             }
             // 사진 칸: 그림의 모서리 꺾쇠 안쪽
@@ -1608,12 +1878,34 @@ namespace ProtocolSeoul.Game
             Ui.Label(scr, "Foot", 0.04f, 0.05f, 0.96f, 0.14f, "※ 멸망 전 서버 일부만 복구됨 — 사진은 등록 당시 모습", 16, Ui.TermText * 0.6f);
         }
 
+        // 범죄 DB (9일차~, 2주차 원문 261130 "범죄DB 추가 — 죄명과 처분 결과 표시"): 이름으로 검색한 사람의 죄명 · 처분 결과.
+        // 범죄 DB 화면 그림이 없어 단말기 색 + 글줄 칸 (그림 파일 자리: UI/term_crime_db). 처분 결과 값은 Week2Temp 임시값
+        void BuildCrimeDb(Transform t)
+        {
+            var art = Ui.Art("term_crime_db");
+            if (art != null) Ui.Picture(t, "Art", 0, 0, 1, 1, art).raycastTarget = false;
+            Ui.Label(t, "Search", 0.02f, 0.88f, 0.98f, 0.99f, $"범죄 DB 이름 검색 > {(V.PassMissing ? "" : V.Pass.Name)}_", 22, Ui.TermText * 0.85f);
+            var r = Record;
+            if (r == null)
+            {
+                if (!NoSearch) Ui.Label(t, "None", 0.05f, 0.35f, 0.95f, 0.75f, "검색 결과 없음\n등록되지 않은 이름입니다.", 28, new Color(1f, 0.5f, 0.45f), TextAnchor.MiddleCenter);
+                return;
+            }
+            bool crime = r.CriminalRecord != null;
+            var red = new Color(1f, 0.5f, 0.45f);
+            TermRow(t, 0.02f, 0.84f, Field.Name, r.Name);
+            MakeCell(t, 0.02f, 0.61f, 0.98f, 0.72f, Source.Database, Field.CriminalRecord, crime ? r.CriminalRecord : "범죄 기록 없음", Ui.Terminal * 2.2f, crime ? red : Ui.TermText, out _);
+            MakeCell(t, 0.02f, 0.48f, 0.98f, 0.59f, Source.Database, Field.Disposition, crime ? r.Disposition ?? "-" : "-", Ui.Terminal * 2.2f, crime ? red : Ui.TermText, out _);
+            Ui.Shrink(Ui.Label(t, "Rule", 0.02f, 0.2f, 0.98f, 0.44f, "■ 범죄이력이 있는 모든 시민 거부\n■ 만약 폭력적인 행동을 할 경우 - 사살 (제거)", 22, Ui.TermText, TextAnchor.UpperLeft), 12);
+            Ui.Shrink(Ui.Label(t, "Foot", 0.02f, 0.01f, 0.98f, 0.13f, "※ 죄명 (연도) · 처분 결과", 24, Ui.TermText * 0.85f), 14); // C149: 18px 어두운 글자 → 24px 밝게
+        }
+
         // 규칙 및 매뉴얼: 오늘의 규칙 · 필수 제출 서류 목록은 지금 규칙에서 채움. 위조 판별 예시(5일차~)·검역 판독 기준(검역 소견서 나오는 날)은 원문 예시로 채움.
         void BuildManual(Transform t)
         {
             var manualArt = Ui.Art(ReceivedArt.Name("manual", ReceivedArt.Manual));
             if (manualArt != null) { BuildManualArt(t, manualArt); return; }
-            var docs = "임시 통행증" + (CertDay ? " · 검역 소견서" : "") + (PermitDay ? " · 입성 사유서" : "");
+            var docs = "임시 통행증" + (CertDay ? " · 검역 소견서" : "") + (PermitDay ? " · 입성 사유서" : "") + (Day.HasDetail ? " · 정밀 검역 소견서 (서울 외)" : "");
             var sb = new StringBuilder();
             sb.AppendLine("■ 오늘의 규칙: " + Day.RuleShort);
             sb.AppendLine("■ 필수 제출 서류: " + docs);
@@ -1641,7 +1933,14 @@ namespace ProtocolSeoul.Game
             if (Day.Has(ErrorKind.EntryDestMismatch)) a.Add("사유서의 목적지가 방문자가 말한 목적지와 일치하는가? (대화 로그로 확인)");
             if (Day.HasForgery) a.Add("DB에 선별소 도장, 검역소견서 도장이 위조되지 않았는가? (도장의 모양이 다르다, 도장이 없다) → 신고");
             if (Day.Has(ErrorKind.QuarantineExpired)) a.Add($"검역 소견서 검사일: 오늘 기준 {Rules.QuarantineValidDays}일 이내");
-            if (Day.Has(ErrorKind.CriminalRecord)) a.Add("DB에 범죄 이력이 있으면 거부");
+            if (Day.Has(ErrorKind.CriminalRecord) && !Day.HasCrimeDb) a.Add("DB에 범죄 이력이 있으면 거부");
+            // 2주차 (2주차 기획 원문 261130, C146). 사살 = 제거 버튼 (C145 X8 가정)
+            if (Day.Has(ErrorKind.CertNameMismatch) || Day.CertToday) a.Add($"검역소견서 이름이 DB와 일치하는가? · 검사날짜가 오늘인가? (오늘 {Fmt.Date(Day.Today)})");
+            if (Day.HasVitals) a.Add("체온확인: 36 ~ 37 통과 / 37.1 ~ 40 거부 / 40 이상 → 사살 (제거)");
+            if (Day.Thermometer) a.Add("온도계: 체온이 37.1 ~ 40도 일때 다시 검사 — 정상온도로 되면 통과, 그대로면 거부");
+            if (Day.HasCrimeDb) a.Add("범죄DB: 범죄이력이 있는 모든 시민 거부 · 폭력적인 행동을 할 경우 → 사살 (제거)");
+            if (Day.HasDetail) a.Add("서울지역 외 사람은 간이 + 정밀 검역소견서 필요 (있는가 · 이름 · 검사날짜 오늘)");
+            if (Day.Stethoscope) a.Add("청진기: 폐잡음에 대해 애매할때 다시 검사 — 정상으로 되면 통과, 그대로면 거부");
             return a;
         }
 
@@ -1674,8 +1973,9 @@ namespace ProtocolSeoul.Game
             }
             var headInk = new Color(0.92f, 1f, 0.86f);
             var docs = new List<string> { "임시 통행증" };
-            if (CertDay) docs.Add("검역 소견서");
+            if (CertDay) docs.Add(Day.HasVitals ? "검역 소견서 (간이)" : "검역 소견서");
             if (PermitDay) docs.Add("입성 사유서");
+            if (Day.HasDetail) docs.Add("정밀 검역 소견서 (서울 외)");
             var checks = ManualChecks();
             Put("Rule", 262, 85, 1390, 190, "오늘의 규칙: " + Day.RuleShort, 24, headInk);
             if (ReceivedArt.Manual <= 2)
@@ -3121,6 +3421,128 @@ namespace ProtocolSeoul.Game
 
             yield return null;
             log.AppendLine($"[{DateTime.Now:HH:mm:ss}] seed {_seed} / 화면 {Screen.width}x{Screen.height} / 마우스 {mouse.name} / 배율 {GrabScale}");
+
+            // ── C158 일차 지정: -day N [-dayto M] [-visitor K] ──
+            // N일차(~M일차)마다 그날 나오는 서류 종류를 다 낸 방문자(-visitor K면 그 방문자)로, 서류마다 열기 → 닫기 4가지
+            //   (확대된 서류 다시 클릭 · 닫기 버튼 · Esc · 끌어 옮긴 뒤 열고 다시 클릭) 를 실제 마우스 · 키 입력으로 하고
+            //   닫을 때마다 작은 서류 · 온도계 · 청진기가 보이고 그 자리를 누르면 그것이 눌리는지 로그 1줄. 일차마다 닫은 뒤 캡처 1장
+            int closeDay = ArgInt("-day", 0);
+            if (closeDay >= 1 && closeDay <= _days.Count)
+            {
+                int closeTo = Mathf.Clamp(ArgInt("-dayto", closeDay), closeDay, _days.Count);
+                int pickVisitor = ArgInt("-visitor", 0);
+                var kb = InputSystem.AddDevice<Keyboard>("DragCheckKeyboard");
+                float settle = DropTime + DropStagger * 3 + 0.25f;
+                int hiddenTotal = 0;
+                // 그 칸 가운데를 눌렀을 때 맨 위에서 받는 UI가 그 칸 안인지 (다른 것에 덮이지 않았는지)
+                bool TopHit(RectTransform target)
+                {
+                    var c = RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center));
+                    var hits = new List<RaycastResult>();
+                    EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = c }, hits);
+                    return hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(target);
+                }
+                // 지금 작은 서류 · 도구 보임 상태 (안 보인 수, 글)
+                (int hidden, string text) Seen()
+                {
+                    int hidden = 0;
+                    var parts = new List<string>();
+                    for (int i = 0; i < _smallDocs.Count; i++)
+                    {
+                        var b = Btn(i);
+                        bool s = b.gameObject.activeInHierarchy && Mathf.Approximately(_smallDocs[i].localScale.x, 1f) && TopHit(b.image.rectTransform);
+                        if (!s) hidden++;
+                        parts.Add($"{DocName(_docKinds[i])} {(s ? "보임" : "안 보임")}");
+                    }
+                    foreach (var (t, name, on) in new[] { (_thermoBtn, "온도계", Day.Thermometer), (_stethoBtn, "청진기", Day.Stethoscope) })
+                    {
+                        if (!on) { parts.Add($"{name} 없는 날"); continue; }
+                        bool s = t != null && t.gameObject.activeInHierarchy && TopHit(t.image.rectTransform);
+                        if (!s) hidden++;
+                        parts.Add($"{name} {(s ? "보임" : "안 보임")}");
+                    }
+                    return (hidden, string.Join(" · ", parts));
+                }
+                bool UnderHidden() => !_tray.gameObject.activeInHierarchy && (_thermoBtn == null || !_thermoBtn.gameObject.activeInHierarchy) && (_stethoBtn == null || !_stethoBtn.gameObject.activeInHierarchy);
+                Vector2 ScrOf(RectTransform r) => RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center));
+                IEnumerator Esc()
+                {
+                    kb.MakeCurrent();
+                    InputSystem.QueueStateEvent(kb, new UnityEngine.InputSystem.LowLevel.KeyboardState(Key.Escape));
+                    yield return null; yield return null;
+                    InputSystem.QueueStateEvent(kb, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+                    yield return null; yield return null;
+                }
+                string[] ways = { "다시 클릭", "닫기 버튼", "Esc", "끈 뒤 열고 다시 클릭" };
+                for (int d = closeDay; d <= closeTo; d++)
+                {
+                    ChooseDay(d - 1);
+                    StartDay();
+                    var want = new List<Doc> { Doc.Pass };
+                    if (CertDay) want.Add(Doc.Cert);
+                    if (PermitDay) want.Add(Doc.Permit);
+                    if (Day.HasDetail) want.Add(Doc.Detail);
+                    if (pickVisitor >= 1) { _vi = Mathf.Clamp(pickVisitor - 1, 0, _visitors.Count - 1); ShowVisitor(); }
+                    else
+                    {
+                        // 그날 나오는 서류 종류를 다 낸 방문자 (문제 없는 일반 방문자)
+                        var gen = new VisitorGenerator(_db, _seed + d * 101);
+                        Visitor full = null;
+                        for (int t = 0; t < 400 && full == null; t++)
+                        {
+                            var v = gen.Generate(Day, ErrorKind.None);
+                            if (!v.PassMissing && (!want.Contains(Doc.Cert) || v.Cert != null) && (!want.Contains(Doc.Permit) || v.Permit != null) && (!want.Contains(Doc.Detail) || v.Detail != null)) full = v;
+                        }
+                        if (full != null) { StopTalk(); _visitors[_vi] = full; ShowVisitor(); }
+                        else log.AppendLine("  서류를 다 낸 방문자 못 만듦 — 첫 방문자로 확인");
+                    }
+                    while (_talking) { _talkSkip = true; yield return null; }
+                    yield return new WaitForSeconds(settle);
+                    log.AppendLine($"{d}일차 {_counter.text} {Who(V)} / 그날 서류 [{string.Join(", ", want.Select(DocName))}] / 이 방문자 서류 [{string.Join(", ", _docKinds.Select(DocName))}] / 온도계 {(Day.Thermometer ? "있음" : "없음")} · 청진기 {(Day.Stethoscope ? "있음" : "없음")}");
+                    if (pickVisitor < 1) Check($"{d}일차 그날 서류 종류 전부 나옴", want.All(_docKinds.Contains), $"{_docKinds.Count}/{want.Count}종");
+                    var first = Seen();
+                    Check($"{d}일차 처음 (연 적 없음) 다 보임", first.hidden == 0, first.text);
+                    int dayHidden = 0;
+                    for (int i = 0; i < _docKinds.Count; i++)
+                    {
+                        for (int w = 0; w < ways.Length; w++)
+                        {
+                            string moved = "";
+                            if (w == 3)
+                            {
+                                // 끌어 옮기기: 통행증은 오른쪽으로 (아래는 온도계 · 청진기 자리), 나머지 서류는 위로 조금
+                                string pBefore = Pos(i);
+                                a = Scr(i);
+                                yield return Drag(a, a + (_docKinds[i] == Doc.Pass ? new Vector2(12, 0) : new Vector2(0, 12)));
+                                yield return new WaitForSeconds(0.15f);
+                                moved = $" (자리 {pBefore} → {Pos(i)})";
+                            }
+                            yield return Click(Scr(i));
+                            yield return new WaitForSeconds(ZoomTime + 0.15f);
+                            bool opened = DocOpen && _tab == i, under = UnderHidden();
+                            if (w == 0 || w == 3) yield return Click(ScrOf(_docView));
+                            else if (w == 1) yield return Click(ScrOf((RectTransform)_docView.Find("Close")));
+                            else yield return Esc();
+                            yield return new WaitForSeconds(ZoomTime + 0.15f);
+                            var s = Seen();
+                            dayHidden += s.hidden;
+                            Check($"{d}일차 {DocName(_docKinds[i])} {ways[w]}{moved}", opened && under && !DocOpen && s.hidden == 0,
+                                $"열림 {opened} · 연 동안 아래층 숨김 {under} · 닫힘 {!DocOpen} / 닫은 뒤 {s.text}");
+                        }
+                    }
+                    hiddenTotal += dayHidden;
+                    log.AppendLine($"  {d}일차 닫은 뒤 안 보인 것 {dayHidden}");
+                    yield return Shot($"day{d}_closed", 0.2f);
+                }
+                log.AppendLine($"닫은 뒤 안 보인 것 합계 {hiddenTotal}");
+                log.AppendLine($"FAIL {fails}");
+                File.WriteAllText(Path.Combine(dir, "dragcheck_log.txt"), log.ToString());
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-stay") >= 0) yield break;
+                yield return new WaitForSeconds(0.5f);
+                Application.Quit();
+                yield break;
+            }
+
             // 1) 1일차: 끌기 → 끄는 동안 확대, 놓은 자리 유지 (확대 창은 안 열림)
             Press("Day1");
             Press("Start");
@@ -3462,6 +3884,601 @@ namespace ProtocolSeoul.Game
             log.AppendLine($"찍은 초상 {shots}장 (원래 색 {shots / 2} + 실루엣 {shots / 2}) / 그림 없음 {missing}");
             log.AppendLine($"저장 파일: {(_savePath == null ? "쓰지 않음" : _savePath)}");
             File.WriteAllText(Path.Combine(dir, "portraitcheck_log.txt"), log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        // ───────────── C146 2주차(6~10일차) 검사 시스템 확인 (-week2check <폴더>) ─────────────
+        // 전체: ① 규칙표 항목마다 그 오류를 심은 방문자 → 원문 판정으로 눌러 맞음 · 다른 판정으로 눌러 틀림 (week2_rules_table.txt)
+        //       ② 새 서류 · 도구가 처음 나오는 일차 (간이 6 · 온도계 7 · 범죄DB 9 · 정밀 · 청진기 10) + 일차마다 캡처
+        //       ③ 5일차부터 맞게 처리하며 10일차 정산까지 진행
+        // 한 장면만 (E9): -day N -visitor K [-kind 오류이름] [-stay]
+        //   N일차 K번째 방문자를 띄우고 (kind를 주면 그 오류를 심은 방문자로 바꿈) 방문자 · 서류마다 · 도구 · 범죄 DB 캡처. -stay면 끄지 않고 그대로 둠
+        IEnumerator Week2CheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            int n = 0, fails = 0;
+            float settle = DropTime + DropStagger * 3 + 0.25f;
+            IEnumerator Shot(string name, float wait = 0.3f)
+            {
+                yield return new WaitForSeconds(wait);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++n:00}_{name}.png"));
+                log.AppendLine($"shot {n:00}_{name}");
+                yield return null;
+            }
+            void Expect(bool ok, string what) { if (!ok) fails++; log.AppendLine($"  {(ok ? "통과" : "실패")} — {what}"); }
+            void Press(string name) => _overlay.GetComponentsInChildren<Button>().First(b => b.name == name).onClick.Invoke();
+            Visitor Make(ErrorKind kind, int seed, Func<Visitor, bool> want = null)
+            {
+                var gen = new VisitorGenerator(_db, seed);
+                for (int i = 0; i < 300; i++) { var v = gen.Generate(Day, kind); if (want == null || want(v)) return v; }
+                return null;
+            }
+            void Show(Visitor v) { StopTalk(); _visitors[_vi] = v; ShowVisitor(); }
+            void Enter(int day) { ChooseDay(day - 1); StartDay(); }
+            // 화면에 그려진 글자 크기 (px): 자동 줄임 뒤 크기 × 화면 배율 (C153)
+            static Text FindText(Transform root, string name, string parent = null) =>
+                root == null ? null : root.GetComponentsInChildren<Text>(true).FirstOrDefault(t => t.name == name && (parent == null || t.transform.parent.name == parent));
+            static string Px(Text t)
+            {
+                if (t == null) return "없음";
+                int size = t.resizeTextForBestFit ? t.cachedTextGenerator.fontSizeUsedForBestFit : t.fontSize;
+                return $"{Mathf.RoundToInt(size * t.transform.lossyScale.y)}px";
+            }
+            string Info(Visitor v) =>
+                $"{Who(v)} 심은 오류 {v.Planted} → 정답 {Name(v.Correct)} ({Fmt.ErrorText(v.Reason)})" +
+                (v.Cert != null && Day.HasVitals ? $" / 소견서 체온 {Fmt.Temp(v.Cert.TempX10)} · 다시 잰 체온 {Fmt.Temp(v.BodyTempX10)}" : "") +
+                (v.Detail != null ? $" / 정밀: 폐활량 {v.Detail.Lung} · 청진기 다시 들으면 {(v.LungRecheckNormal ? "정상" : "그대로")}" : "") +
+                (v.Violent ? $" / 폭력: \"{v.Line}\"" : "");
+
+            yield return null;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] seed {_seed} / 화면 {Screen.width}x{Screen.height} / 일차 {_days.Count}개");
+
+            // ── 한 장면만 (-day N -visitor K [-kind]) ──
+            int argDay = ArgInt("-day", 0);
+            if (argDay >= 1 && argDay <= _days.Count)
+            {
+                // 시작 화면(일차 버튼) · 그 일차 안내 화면도 캡처 (C149)
+                yield return Shot("start_screen", 0.3f);
+                ChooseDay(argDay - 1);
+                yield return Shot($"day{argDay}_intro", 0.3f);
+                log.AppendLine($"  글자 크기 (C153): 안내 설명 {Px(FindText(_overlay, "Brief"))} · 안내 규칙 줄 {Px(FindText(_overlay, "Rule"))} · 위쪽 날짜 칸 {Px(_header)} \"{_header.text}\"");
+                StartDay();
+                _vi = Mathf.Clamp(ArgInt("-visitor", 1) - 1, 0, _visitors.Count - 1);
+                string kindArg = ArgStr("-kind");
+                if (kindArg != null && Enum.TryParse(kindArg, out ErrorKind kk)) _visitors[_vi] = Make(kk, _seed + _vi) ?? _visitors[_vi];
+                ShowVisitor();
+                while (_talking) { _talkSkip = true; yield return null; }
+                string tag = $"day{Day.Day}_visitor{_vi + 1}";
+                log.AppendLine($"{Day.DayLabel} {_counter.text}: {Info(V)}");
+                yield return Shot(tag, settle);
+                for (int i = 0; i < _docKinds.Count; i++)
+                {
+                    OpenDoc(i);
+                    yield return Shot($"{tag}_doc_{GrabKey(_docKinds[i])}", ZoomTime + 0.3f);
+                    if (_docKinds[i] == Doc.Cert)
+                        log.AppendLine($"  글자 크기 (C153): 소견서 간이 칸 라벨 {Px(FindText(_docView, "Name", "Level0"))} · 간이 칸 값 {Px(FindText(_docView, "Soon", "Level0"))}");
+                    bool toolShown = (_thermoBtn != null && _thermoBtn.gameObject.activeInHierarchy) || (_stethoBtn != null && _stethoBtn.gameObject.activeInHierarchy);
+                    if (_thermoBtn != null || _stethoBtn != null) Expect(!toolShown, $"C156: {DocName(_docKinds[i])} 연 동안 온도계·청진기 숨김");
+                    CloseDoc();
+                    if (_thermoBtn != null) Expect(_thermoBtn.gameObject.activeInHierarchy, "C156: 서류 닫은 뒤 온도계 다시 보임");
+                    if (_stethoBtn != null) Expect(_stethoBtn.gameObject.activeInHierarchy, "C156: 서류 닫은 뒤 청진기 다시 보임");
+                }
+                if (_thermoBtn != null)
+                {
+                    _thermoBtn.onClick.Invoke(); log.AppendLine($"  온도계: {_thermoText.text}"); yield return Shot($"{tag}_thermometer");
+                    log.AppendLine($"  글자 크기 (C153): 온도계 버튼 제목 {Px(FindText(_thermoBtn.transform, "Title"))} · 결과 {Px(_thermoText)}" + (_stethoBtn != null ? $" · 청진기 버튼 제목 {Px(FindText(_stethoBtn.transform, "Title"))}" : ""));
+                }
+                if (_stethoBtn != null) { _stethoBtn.onClick.Invoke(); log.AppendLine($"  청진기: {_stethoText.text}"); yield return Shot($"{tag}_stethoscope"); }
+                if (Day.HasCrimeDb) { _termTab = 2; RebuildTerminal(); yield return Shot($"{tag}_crimedb"); _termTab = 0; RebuildTerminal(); }
+                log.AppendLine($"한 장면 실패 {fails}건");
+                File.WriteAllText(Path.Combine(dir, "week2check_log.txt"), log.ToString());
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-stay") >= 0) yield break;
+                yield return new WaitForSeconds(0.5f);
+                Application.Quit();
+                yield break;
+            }
+
+            // ── ① 규칙표: 항목마다 원문 판정 채점 ──
+            var table = new StringBuilder();
+            table.AppendLine("| 일차 | 항목 (심은 오류) | 원문 판정 | 게임 정답 | 원문 판정으로 누름 | 다른 판정으로 누름 | 결과 |");
+            table.AppendLine("|:-:|---|:-:|:-:|:-:|:-:|:-:|");
+            Verdict Want(ErrorKind k, Visitor v) => k switch
+            {
+                ErrorKind.None => Verdict.Pass,
+                ErrorKind.OutsiderAppearance or ErrorKind.TempKill or ErrorKind.CriminalViolent => Verdict.Kill,
+                ErrorKind.ForgedStamp or ErrorKind.CertStampForged => Verdict.Report,
+                ErrorKind.TempFever => Day.Thermometer && Rules.TempNormal(v.BodyTempX10) ? Verdict.Pass : Verdict.Deny,
+                ErrorKind.LungNoise => Day.Stethoscope && v.LungRecheckNormal ? Verdict.Pass : Verdict.Deny,
+                _ => Verdict.Deny,
+            };
+            int rows = 0, rowFails = 0;
+            for (int d = 6; d <= 10; d++)
+            {
+                Enter(d);
+                var cases = new List<(ErrorKind k, string label, Func<Visitor, bool> want)> { (ErrorKind.None, "문제 없음", null) };
+                foreach (var k in Day.Rules)
+                {
+                    if (k == ErrorKind.TempFever && Day.Thermometer)
+                    {
+                        cases.Add((k, "체온 37.1~40 · 온도계 다시 재면 정상", v => Rules.TempNormal(v.BodyTempX10)));
+                        cases.Add((k, "체온 37.1~40 · 온도계 다시 재도 그대로", v => !Rules.TempNormal(v.BodyTempX10)));
+                    }
+                    else if (k == ErrorKind.LungNoise)
+                    {
+                        cases.Add((k, "폐잡음 애매 · 청진기 다시 들으면 정상", v => v.LungRecheckNormal));
+                        cases.Add((k, "폐잡음 애매 · 청진기 다시 들어도 그대로", v => !v.LungRecheckNormal));
+                    }
+                    else cases.Add((k, k == ErrorKind.TempFever ? "체온 37.1~40 (온도계 없음)" : Fmt.ErrorText(k), null));
+                }
+                foreach (var (k, label, want) in cases)
+                {
+                    var v = Make(k, 1460 + d * 50 + rows, want);
+                    if (v == null) { rowFails++; table.AppendLine($"| {d} | {label} | - | 방문자 못 만듦 | - | - | 실패 |"); continue; }
+                    var w = Want(k, v);
+                    Show(v);
+                    Decide(w);
+                    bool rightOk = _decided && _ledger.Entries.Last().Visitor == v && _ledger.Entries.Last().Correct;
+                    var wrong = w == Verdict.Pass ? Verdict.Deny : Verdict.Pass;
+                    Show(v);
+                    Decide(wrong);
+                    bool wrongOk = _decided && _ledger.Entries.Last().Visitor == v && !_ledger.Entries.Last().Correct;
+                    bool reasonOk = w == Verdict.Pass ? v.Correct == Verdict.Pass : v.Reason == k;
+                    bool ok = v.Correct == w && rightOk && wrongOk && reasonOk;
+                    if (!ok) rowFails++;
+                    rows++;
+                    table.AppendLine($"| {d} | {label} | {Name(w)} | {Name(v.Correct)} | {(rightOk ? "맞음" : "틀림")} | {Name(wrong)} → {(wrongOk ? "틀림" : "맞음")} | {(ok ? "통과" : "실패")} |");
+                }
+                yield return null;
+            }
+            fails += rowFails;
+            log.AppendLine($"① 규칙표 {rows}줄 · 실패 {rowFails} (week2_rules_table.txt)");
+            File.WriteAllText(Path.Combine(dir, "week2_rules_table.txt"), table.ToString());
+
+            // ── ② 새 서류 · 도구가 처음 나오는 일차 ──
+            for (int d = 5; d <= 10; d++)
+            {
+                ChooseDay(d - 1);
+                yield return Shot($"day{d}_intro", 0.3f);
+                StartDay();
+                Show(Make(ErrorKind.None, 7000 + d, v => d < 10 || v.Detail != null));
+                yield return new WaitForSeconds(settle);
+                bool vitals = Day.HasVitals && V.Cert != null, thermo = _thermoBtn != null, crime = _termTabs[2].gameObject.activeSelf, detail = _docKinds.Contains(Doc.Detail), stetho = _stethoBtn != null;
+                log.AppendLine($"② {Day.DayLabel}: 간이 체온 칸 {vitals} · 온도계 {thermo} · 범죄 DB 탭 {crime} · 정밀 검역 소견서 {detail} · 청진기 {stetho} / 서류 [{string.Join(", ", _docKinds.Select(DocName))}]");
+                Expect(vitals == d >= 6 && thermo == d >= 7 && crime == d >= 9 && detail == d >= 10 && stetho == d >= 10, $"{d}일차 처음 나오는 것 (간이 6 · 온도계 7 · 범죄DB 9 · 정밀 · 청진기 10)");
+                if (d == 6)
+                {
+                    OpenDoc(_docKinds.IndexOf(Doc.Cert));
+                    yield return Shot("day6_cert_simple", ZoomTime + 0.3f);
+                    log.AppendLine($"  {Info(V)} / 소견서 칸 [{string.Join(", ", _cells.Where(c => c.Src == Source.Quarantine).Select(c => Fmt.FieldName(c.Field)))}]");
+                    CloseDoc();
+                }
+                if (d == 7)
+                {
+                    foreach (bool normal in new[] { true, false })
+                    {
+                        Show(Make(ErrorKind.TempFever, 7100 + (normal ? 1 : 2), v => Rules.TempNormal(v.BodyTempX10) == normal));
+                        yield return new WaitForSeconds(settle);
+                        if (normal) { OpenDoc(_docKinds.IndexOf(Doc.Cert)); yield return Shot("day7_cert_fever", ZoomTime + 0.3f); CloseDoc(); }
+                        _thermoBtn.onClick.Invoke();
+                        log.AppendLine($"  {Info(V)} → 온도계 \"{_thermoText.text}\" / 안내 줄 \"{_inspectLine.text}\"");
+                        Expect(_thermoText.text.Contains(normal ? "(정상)" : "(그대로)") && V.Correct == (normal ? Verdict.Pass : Verdict.Deny), $"7일차 온도계 다시 재기 → {(normal ? "정상 · 통과" : "그대로 · 거부")}");
+                        yield return Shot(normal ? "day7_thermometer_normal" : "day7_thermometer_same");
+                    }
+                }
+                if (d == 8) yield return Shot("day8_visitor");
+                if (d == 9)
+                {
+                    Show(Make(ErrorKind.CriminalRecord, 9101));
+                    yield return new WaitForSeconds(settle);
+                    _termTab = 2; RebuildTerminal();
+                    log.AppendLine($"  {Info(V)} / 범죄 DB: {Record?.CriminalRecord} · {Record?.Disposition}");
+                    yield return Shot("day9_crimedb");
+                    Show(Make(ErrorKind.CriminalViolent, 9102));
+                    yield return new WaitForSeconds(settle);
+                    log.AppendLine($"  {Info(V)}");
+                    Expect(V.Correct == Verdict.Kill, "9일차 폭력적인 행동 → 사살");
+                    _termTab = 2; RebuildTerminal();
+                    yield return Shot("day9_violent");
+                }
+                if (d == 10)
+                {
+                    OpenDoc(_docKinds.IndexOf(Doc.Detail));
+                    log.AppendLine($"  {Info(V)} / 주소 {Record?.Address}");
+                    yield return Shot("day10_detail_cert", ZoomTime + 0.3f);
+                    CloseDoc();
+                    foreach (bool normal in new[] { true, false })
+                    {
+                        Show(Make(ErrorKind.LungNoise, 10100 + (normal ? 1 : 2), v => v.LungRecheckNormal == normal));
+                        yield return new WaitForSeconds(settle);
+                        if (normal) { OpenDoc(_docKinds.IndexOf(Doc.Detail)); yield return Shot("day10_detail_lung_ambiguous", ZoomTime + 0.3f); CloseDoc(); }
+                        _stethoBtn.onClick.Invoke();
+                        log.AppendLine($"  {Info(V)} → 청진기 \"{_stethoText.text}\"");
+                        Expect(_stethoText.text == (normal ? "정상" : "폐잡음 그대로") && V.Correct == (normal ? Verdict.Pass : Verdict.Deny), $"10일차 청진기 다시 검사 → {(normal ? "정상 · 통과" : "그대로 · 거부")}");
+                        yield return Shot(normal ? "day10_stethoscope_normal" : "day10_stethoscope_same");
+                    }
+                    // 서울 사람: 정밀 없음
+                    Show(Make(ErrorKind.None, 10200, v => ResidentDatabase.IsSeoul(v.Pass.Address)));
+                    yield return new WaitForSeconds(settle);
+                    log.AppendLine($"  서울 사람 {Info(V)} / 서류 [{string.Join(", ", _docKinds.Select(DocName))}]");
+                    Expect(!_docKinds.Contains(Doc.Detail) && V.Correct == Verdict.Pass, "10일차 서울 사람은 간이만 → 통과");
+                }
+            }
+
+            // ── ③ 5일차부터 맞게 처리하며 10일차 정산까지 ──
+            log.AppendLine("③ 5일차 → 10일차 진행");
+            Enter(5);
+            int lastDay = -1;
+            bool reached = false;
+            for (float until = Time.time + 240f; Time.time < until;)
+            {
+                yield return null;
+                if (_overlay != null)
+                {
+                    var names = _overlay.GetComponentsInChildren<Button>().Select(b => b.name).ToList();
+                    if (names.Contains("Start"))
+                    {
+                        if (Day.Day == 6 && lastDay != 6) yield return Shot("flow_day6_intro_after_day5", 0.2f);
+                        lastDay = Day.Day;
+                        Press("Start");
+                        continue;
+                    }
+                    if (names.Contains("Next"))
+                    {
+                        string btn = OverlayButtons();
+                        log.AppendLine($"  {Day.Day}일차 정산: 처리 {_ledger.Entries.Count}명 · 실수 {_ledger.Mistakes} · 버튼 \"{btn}\"");
+                        if (Day.Day == _days[_days.Count - 1].Day)
+                        {
+                            reached = true;
+                            Expect(btn.Contains("처음부터 다시"), "10일차 정산 = 마지막 (처음부터 다시)");
+                            yield return Shot("flow_day10_settlement", 0.2f);
+                            break;
+                        }
+                        Press("Next");
+                        continue;
+                    }
+                    log.AppendLine($"  예상 못 한 창: {OverlayTexts()}");
+                    break;
+                }
+                if (_talking) { _talkSkip = true; continue; }
+                if (!_decided) Decide(IsStory(V) ? Verdict.Deny : V.Correct);
+                else Next();
+            }
+            Expect(reached, "5일차 끝 → 6일차 시작 → 10일차 끝까지 진행");
+            log.AppendLine($"실패 {fails}건");
+            log.AppendLine(OverflowLog());
+            File.WriteAllText(Path.Combine(dir, "week2check_log.txt"), log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        // ───────────── C147 2주차 스토리 이벤트 확인 (-storycheck <폴더>) ─────────────
+        // 전체: 경로 A~E를 6일차부터 10일차 정산까지 실제로 진행 (일반 방문자는 맞게 처리, 스토리 인물은 선택지 버튼을 눌러 고름)
+        //       분기마다 캡처 · 정산마다 식량 · 엔딩 조건 · 저장 파일(save.json) 값 확인 → story_branch_table.txt
+        //       경로 C는 9일차 시작 화면에서 저장 파일로 이어 하기(불러오기) 후 계속
+        // 한 장면만 (E9): -day N [-han6 trade|refuse] [-kim7 1~3] [-park8 hide|nohide] [-food F] [-pick K] [-stay]
+        //   N일차를 그 상태로 시작해 스토리 인물을 바로 띄움. -pick K면 K번째 선택지를 눌러 결과까지. -stay면 끄지 않음 (-pick 없이 -stay = 직접 고름)
+        IEnumerator StoryCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            int n = 0, fails = 0;
+            IEnumerator Shot(string name, float wait = 0.3f)
+            {
+                yield return new WaitForSeconds(wait);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++n:00}_{name}.png"));
+                log.AppendLine($"shot {n:00}_{name}");
+                yield return null;
+            }
+            void Expect(bool ok, string what) { if (!ok) fails++; log.AppendLine($"  {(ok ? "통과" : "실패")} — {what}"); }
+            void Press(string name) => _overlay.GetComponentsInChildren<Button>().First(b => b.name == name).onClick.Invoke();
+            void PressChoice(int k) => _choicePanel.GetComponentsInChildren<Button>().First(b => b.name == $"Choice{k}").onClick.Invoke();
+            string Band() => _verdictWhy != null ? $"{_verdictText.text} / {_verdictWhy.text}" : _verdictText.text.Replace("\n", " / ");
+            string BranchKey(string id) => id switch
+            {
+                Week2Story.Han6 => _w2.HanTrade == 1 ? "trade" : "refuse",
+                Week2Story.Kim7 => "pick" + _w2.KimAnswer,
+                Week2Story.Park8 => _w2.ParkHide == 1 ? "hide" : "nohide",
+                Week2Story.Han9 => _w2.HanShare == 1 ? "share" : _w2.HanShare == 0 ? "noshare" : "reward",
+                _ => "talk",
+            };
+
+            yield return null;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] seed {_seed} / 화면 {Screen.width}x{Screen.height} / 일차 {_days.Count}개 / 저장 {_savePath}");
+
+            // ── 한 장면만 ──
+            int argDay = ArgInt("-day", 0);
+            if (argDay >= 6 && argDay <= _days.Count)
+            {
+                ChooseDay(argDay - 1);
+                var s = new Week2State();
+                string h = ArgStr("-han6");
+                if (h == "trade") { s.HanTrade = 1; s.Food += Week2Temp.HanTradeFood; } else if (h == "refuse") s.HanTrade = 0;
+                int kim = ArgInt("-kim7", 0);
+                if (kim >= 1 && kim <= 3) s.KimAnswer = kim;
+                string p = ArgStr("-park8");
+                if (p == "hide") s.ParkHide = 1; else if (p == "nohide") s.ParkHide = 0;
+                s.Food = ArgInt("-food", s.Food);
+                _w2 = s;
+                StartDay();
+                int at = _visitors.FindIndex(IsWeek2);
+                log.AppendLine($"{Day.DayLabel} 시작 상태: {_w2} / 스토리 인물 {(at >= 0 ? $"{at + 1}번째 {_visitors[at].Pass.Name}" : "없음 (9일차 한00은 -han6 trade일 때만)")}");
+                if (at >= 0)
+                {
+                    StopTalk(); _vi = at; ShowVisitor();
+                    string tag = $"scene_day{Day.Day}_{V.Story}";
+                    while (_talking && !ChoiceOpen && !_leaving) { _talkSkip = true; yield return null; }
+                    int pick = ArgInt("-pick", 0);
+                    if (ChoiceOpen)
+                    {
+                        yield return Shot(tag + "_choice");
+                        if (pick >= 1)
+                        {
+                            PressChoice(pick);
+                            yield return null;
+                            while (_talking) { _talkSkip = true; yield return null; }
+                            yield return Shot($"{tag}_{BranchKey(V.Story)}");
+                        }
+                    }
+                    else yield return Shot($"{tag}_{BranchKey(V.Story)}", 0.2f);
+                    log.AppendLine($"  띠 \"{Band()}\" / 상태: {_w2}");
+                }
+                File.WriteAllText(Path.Combine(dir, "storycheck_log.txt"), log.ToString());
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-stay") >= 0) yield break;
+                yield return new WaitForSeconds(0.5f);
+                Application.Quit();
+                yield break;
+            }
+
+            // ── 경로 A~E: 6일차 → 10일차 정산 ──
+            var table = new StringBuilder();
+            table.AppendLine("| 경로 | 일차 | 인물 | 고른 선택 | 띠 (기록) | 정산 식량 | 정산 엔딩 조건 | 저장 파일 (식량 · 조건) | 결과 |");
+            table.AppendLine("|:-:|:-:|---|---|---|:-:|---|---|:-:|");
+            var paths = new (string name, int[] picks, int food, string cond)[]
+            {
+                ("A", new[] { 1, 1, 1, 1 }, 6, "동맹 1 · 벙커 1"),
+                ("B", new[] { 1, 2, 1, 2 }, 8, "동맹 1 · 벙커 1 · 한00 사망"),
+                ("C", new[] { 1, 3, 2, 0 }, 12, "동맹 1 · 동맹 2"),
+                ("D", new[] { 2, 1, 2, 0 }, 10, "동맹 2"),
+                ("E", new[] { 2, 2, 1, 0 }, 10, "벙커 1"),
+            };
+            var shotDone = new HashSet<string>();
+            foreach (var (pname, picks, food, cond) in paths)
+            {
+                log.AppendLine($"── 경로 {pname} (6·7·8·9일차 선택 {string.Join("-", picks)}, 기대 식량 {food} · 조건 {cond})");
+                ChooseDay(5);
+                string lastPick = "", lastBand = "";
+                bool done = false, loaded = false;
+                for (float until = Time.time + 300f; Time.time < until;)
+                {
+                    yield return null;
+                    if (_overlay != null)
+                    {
+                        var names = _overlay.GetComponentsInChildren<Button>().Select(b => b.name).ToList();
+                        if (names.Contains("Start"))
+                        {
+                            if (pname == "C" && Day.Day == 9 && !loaded)
+                            {
+                                // 게임을 끄고 다시 켠 것처럼 상태를 비운 뒤 저장 파일로 이어 하기
+                                loaded = true;
+                                string before = _w2.ToString();
+                                _w2 = new Week2State();
+                                var save = SaveData.Load(_savePath);
+                                Expect(save != null && !save.InDay && save.DayIndex == 8, "경로 C 9일차 시작 저장 파일 있음");
+                                if (save != null) LoadGame(save);
+                                log.AppendLine($"  9일차 시작에서 이어 하기: 전 [{before}] / 후 [{_w2}]");
+                                Expect(_w2.ToString() == before, "경로 C 이어 하기 뒤 2주차 상태(식량 · 선택 · 조건) 같음");
+                                continue;
+                            }
+                            lastPick = lastBand = "";
+                            Press("Start");
+                            if (Day.Day == 9)
+                            {
+                                bool han = _visitors.Any(v => v.Story == Week2Story.Han9);
+                                log.AppendLine($"  9일차 방문자 {_visitors.Count}명, 한00 있음 {han}");
+                                Expect(han == (_w2.HanTrade == 1), $"경로 {pname} 9일차 한00 등장 = 6일차 교환 ({_w2.HanTrade == 1})");
+                            }
+                            continue;
+                        }
+                        if (names.Contains("Next"))
+                        {
+                            int d = Day.Day;
+                            bool last = d == _days[_days.Count - 1].Day;
+                            bool shown = _overlay.GetComponentsInChildren<Text>().Any(x => x.name == "Week2" && x.text.Contains($"식량 {_w2.Food} ") && x.text.Contains(_w2.ConditionText));
+                            Expect(shown, $"경로 {pname} {d}일차 정산에 식량 · 엔딩 조건 줄");
+                            if (pname == "A" || (pname == "C" && d == 9)) yield return Shot($"{pname}_day{d}_settlement", 0.2f);
+                            var sv = SaveData.Load(_savePath); // 마지막 방문자 뒤 자동 저장
+                            bool saveOk = sv?.Week2 != null && sv.Week2.ToString() == _w2.ToString();
+                            if (!last)
+                            {
+                                Press("Next"); // 다음 날 안내 화면 → 자동 저장
+                                var sv2 = SaveData.Load(_savePath);
+                                saveOk &= sv2?.Week2 != null && !sv2.InDay && sv2.DayIndex == d && sv2.Week2.ToString() == _w2.ToString();
+                            }
+                            Expect(saveOk, $"경로 {pname} {d}일차 저장 파일 2주차 상태 = 게임 상태{(last ? "" : " (다음 날 시작 저장 포함)")}");
+                            string who = Week2Story.Speaker(Week2Story.Ids[d - 6]);
+                            if (lastPick == "") { lastPick = "(오지 않음)"; lastBand = "-"; }
+                            table.AppendLine($"| {pname} | {d} | {who} | {lastPick} | {lastBand} | {_w2.Food} | {_w2.ConditionText} | {(sv?.Week2 == null ? "없음" : $"{sv.Week2.Food} · {sv.Week2.ConditionText}")} | {(saveOk && shown ? "통과" : "실패")} |");
+                            if (last)
+                            {
+                                Expect(_w2.Food == food && _w2.ConditionText == cond, $"경로 {pname} 10일차 끝 식량 {_w2.Food} (기대 {food}) · 조건 {_w2.ConditionText} (기대 {cond})");
+                                done = true;
+                                break;
+                            }
+                            continue;
+                        }
+                        log.AppendLine($"  예상 못 한 창: {OverlayTexts()}");
+                        break;
+                    }
+                    if (ChoiceOpen)
+                    {
+                        int pk = picks[Day.Day - 6];
+                        string key = $"day{Day.Day}_{V.Story}_choice";
+                        Expect(!_passBtn.interactable && !_denyBtn.interactable && !_killBtn.interactable && !_nextBtn.gameObject.activeSelf, $"{Day.Day}일차 {V.Pass.Name} 선택지 동안 판정 · 다음 버튼 잠김");
+                        if (shotDone.Add(key)) yield return Shot(key);
+                        lastPick = $"{pk}) {Week2Story.Get(V.Story, _w2).Choices[pk - 1]}";
+                        PressChoice(pk);
+                        continue;
+                    }
+                    if (_leaving && IsWeek2(V))
+                    {
+                        // 10일차 정부여자: 선택 없이 말한 뒤 스스로 나감
+                        if (lastPick == "")
+                        {
+                            lastPick = "(선택 없음)"; lastBand = "홍보 후 스스로 나감";
+                            log.AppendLine($"  {Day.Day}일차 {V.Pass.Name}: 대사 {_logContent.childCount}줄 → 스스로 나감 / {_w2}");
+                            if (shotDone.Add("day10_gov10")) yield return Shot("day10_gov10_talk", 0.2f);
+                        }
+                        continue;
+                    }
+                    if (_talking) { _talkSkip = true; continue; }
+                    if (IsWeek2(V) && _decided && _nextBtn.gameObject.activeSelf)
+                    {
+                        if (lastPick == "") lastPick = "(선택 없음)";
+                        lastBand = Band();
+                        string key = $"day{Day.Day}_{V.Story}_{BranchKey(V.Story)}";
+                        log.AppendLine($"  {Day.Day}일차 {V.Pass.Name}: {lastPick} → {lastBand} / {_w2}");
+                        if (shotDone.Add(key)) yield return Shot(key);
+                        Next();
+                        continue;
+                    }
+                    if (!_decided) Decide(V.Correct);
+                    else Next();
+                }
+                Expect(done, $"경로 {pname} 6일차 → 10일차 정산까지 진행");
+            }
+            File.WriteAllText(Path.Combine(dir, "story_branch_table.txt"), table.ToString());
+            log.AppendLine($"실패 {fails}건");
+            log.AppendLine(OverflowLog());
+            File.WriteAllText(Path.Combine(dir, "storycheck_log.txt"), log.ToString());
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        // ───────────── C151 스토리 인물 DB 칸 · 예약 초상 확인 (-storydbcheck <폴더>) ─────────────
+        // ① 1·2주차 스토리 인물마다 그 장면을 띄워 주민등록 DB 칸(9일차~ 범죄 DB 칸도)에 "검색 결과 없음" 글자가 없는지 + 캡처
+        // ② 1~10일차 일반 방문자를 seed 여러 개(기본 100, -seeds K)로 뽑아 스토리 초상 번호가 나온 횟수 (얼굴 · 통행증 사진 · 주민 DB)
+        // 한 장면만 (E9): -day N [-story kang|jin|kang_thanks|kang_forged|han6|kim7|park8|han9|gov10] [-stay]
+        //   N일차 그 스토리 인물을 띄워 DB 칸을 보여 줌 (뽑기 확인도 N일차만). -stay면 끄지 않음
+        IEnumerator StoryDbCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            int n = 0, fails = 0;
+            IEnumerator Shot(string name, float wait = 0.3f)
+            {
+                yield return new WaitForSeconds(wait);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++n:00}_{name}.png"));
+                log.AppendLine($"shot {n:00}_{name}");
+                yield return null;
+            }
+            void Expect(bool ok, string what) { if (!ok) fails++; log.AppendLine($"  {(ok ? "통과" : "실패")} — {what}"); }
+            string TermText() => string.Join(" / ", _termContent.GetComponentsInChildren<Text>().Select(x => x.text.Replace("\n", " ")).Where(x => x != ""));
+            bool NoneShown() => _termContent.GetComponentsInChildren<Text>().Any(x => x.text.Contains("검색 결과 없음"));
+
+            yield return null;
+            int argDay = ArgInt("-day", 0);
+            string argStory = ArgStr("-story");
+            bool stay = Array.IndexOf(Environment.GetCommandLineArgs(), "-stay") >= 0;
+            log.AppendLine($"[{DateTime.Now:HH:mm:ss}] 화면 {Screen.width}x{Screen.height} / 일차 {_days.Count}개 / 예약 초상 [{string.Join(", ", Portraits.Reserved.OrderBy(x => x))}]");
+
+            // ── ① 스토리 인물 장면 DB 칸 ──
+            var scenes = new (int day, string jin, int hanTrade, string story)[]
+            {
+                (3, null, -1, "kang"), (3, null, -1, "jin"),
+                (4, "거부", -1, VisitorGenerator.KangThanks), (4, "통과", -1, VisitorGenerator.KangForged),
+                (6, null, -1, Week2Story.Han6), (7, null, -1, Week2Story.Kim7), (8, null, -1, Week2Story.Park8),
+                (9, null, 1, Week2Story.Han9), (10, null, -1, Week2Story.Gov10),
+            };
+            var storyPortraits = new HashSet<int>();
+            log.AppendLine("── ① 스토리 인물 장면 DB 칸");
+            foreach (var (day, jin, hanTrade, story) in scenes)
+            {
+                if (argDay > 0 && day != argDay) continue;
+                if (argStory != null && story != argStory) continue;
+                if (day > _days.Count) continue;
+                StopTalk();
+                ChooseDay(day - 1);
+                _jinChoice = jin;
+                _w2 = new Week2State();
+                if (hanTrade == 1) { _w2.HanTrade = 1; _w2.Food += Week2Temp.HanTradeFood; }
+                StartDay();
+                int at = _visitors.FindIndex(v => v.Story == story);
+                if (at < 0) { Expect(false, $"{day}일차 {story} 없음"); continue; }
+                StopTalk(); _vi = at; ShowVisitor();
+                storyPortraits.Add(V.Face.Portrait);
+                string who = V.Pass.Name;
+                _termTab = 0; RebuildTerminal();
+                yield return Shot($"day{day}_{story}_db", 0.4f); // 지운 칸이 실제로 사라진 뒤 (캡처한 화면의 글자로 확인)
+                bool none = NoneShown();
+                string text = TermText();
+                Expect(V.Story == story && !none, $"{day}일차 {who} ({story}, 초상 p{V.Face.Portrait:00}) 주민등록 DB 칸 \"검색 결과 없음\" 없음 [{text}]");
+                if (Day.HasCrimeDb)
+                {
+                    _termTab = 2; RebuildTerminal();
+                    yield return Shot($"day{day}_{story}_crimedb", 0.2f);
+                    none = NoneShown(); text = TermText();
+                    Expect(V.Story == story && !none, $"{day}일차 {who} ({story}) 범죄 DB 칸 \"검색 결과 없음\" 없음 [{text}]");
+                    _termTab = 0; RebuildTerminal();
+                }
+            }
+            if (argDay > 0 && stay) { File.WriteAllText(Path.Combine(dir, "storydbcheck_log.txt"), log.ToString()); yield break; }
+
+            // ── ② 예약 초상: 스토리 인물 초상 번호 = 예약 목록, 일반 방문자 · 주민 DB에 0회 ──
+            log.AppendLine("── ② 예약 초상");
+            var story2 = new HashSet<int> { _db.FindByName(ResidentDatabase.KangName).Face.Portrait, _db.FindByName(ResidentDatabase.JinName).Face.Portrait };
+            foreach (var id in Week2Story.Ids) story2.Add(Week2Story.Portrait(id));
+            story2.UnionWith(storyPortraits);
+            log.AppendLine($"  스토리 인물 초상 [{string.Join(", ", story2.OrderBy(x => x))}]");
+            Expect(story2.IsSubsetOf(Portraits.Reserved), "스토리 인물 초상 번호가 모두 예약 목록에 있음");
+            var dbHit = _db.All.Where(r => r.Name != ResidentDatabase.KangName && r.Name != ResidentDatabase.JinName && story2.Contains(r.Face.Portrait)).ToList();
+            Expect(dbHit.Count == 0, $"주민 DB(스토리 인물 빼고 {_db.All.Count() - 2}명) 스토리 초상 {dbHit.Count}명 {string.Join(" ", dbHit.Select(r => $"{r.Name}:p{r.Face.Portrait:00}"))}");
+            // 예약 전(빈 목록) DB와 비교: 초상이 바뀐 주민 수 · 나이 범위 밖 초상을 받은 주민
+            var savedRes = Portraits.Reserved.ToList();
+            Portraits.Reserved.Clear();
+            var db0 = ResidentDatabase.Generate(seed: 2050);
+            Portraits.Reserved.UnionWith(savedRes);
+            var changed = _db.All.Where(r => db0.FindByName(r.Name).Face.Portrait != r.Face.Portrait).ToList();
+            log.AppendLine($"  예약 전과 초상이 바뀐 주민 {changed.Count}명: {string.Join(" ", changed.Select(r => $"{r.Name}({Portraits.Age(r.BirthDate)}{(Portraits.IsMale(r.ResidentId) ? "남" : "여")}) p{db0.FindByName(r.Name).Face.Portrait:00}→p{r.Face.Portrait:00}"))}");
+            var off = _db.All.Where(r => { var e = Portraits.Get(r.Face.Portrait); int a = Portraits.Age(r.BirthDate); return a < e.MinAge || a > e.MaxAge; }).ToList();
+            var off0 = db0.All.Where(r => { var e = Portraits.Get(r.Face.Portrait); int a = Portraits.Age(r.BirthDate); return a < e.MinAge || a > e.MaxAge; }).ToList();
+            log.AppendLine($"  나이 범위 밖 초상 주민: 예약 전 {off0.Count}명 → 지금 {off.Count}명 {string.Join(" ", off.Select(r => $"{r.Name}({Portraits.Age(r.BirthDate)}) p{r.Face.Portrait:00}"))}");
+
+            int seeds = Mathf.Max(1, ArgInt("-seeds", 100));
+            int total = 0, faceHit = 0, photoHit = 0;
+            var perDay = new StringBuilder();
+            foreach (var d in _days)
+            {
+                if (argDay > 0 && d.Day != argDay) continue;
+                int dayTotal = 0, dayHit = 0;
+                for (int s = 1; s <= seeds; s++)
+                    foreach (var (jinPassed, jinDenied, trade) in new[] { (false, false, -1), (true, false, 1), (false, true, 0) })
+                    {
+                        var w2 = new Week2State { HanTrade = trade };
+                        var list = new VisitorGenerator(_db, s * 31 + d.Day) { JinPassed = jinPassed, JinDenied = jinDenied, Story = w2 }.GenerateDay(d);
+                        foreach (var v in list.Where(v => v.Story == null))
+                        {
+                            dayTotal++;
+                            bool f = story2.Contains(v.Face.Portrait), p = story2.Contains(v.Pass.Photo.Portrait);
+                            if (f) faceHit++;
+                            if (p) photoHit++;
+                            if (f || p) dayHit++;
+                        }
+                    }
+                total += dayTotal;
+                perDay.AppendLine($"  {d.Day}일차: 일반 방문자 {dayTotal}명, 스토리 초상 {dayHit}회");
+            }
+            log.Append(perDay);
+            Expect(total > 0 && faceHit == 0 && photoHit == 0, $"일반 방문자 {total}명 (seed 1~{seeds} × 진00·한00 분기 3가지) 스토리 초상: 얼굴 {faceHit}회 · 통행증 사진 {photoHit}회");
+
+            log.AppendLine($"실패 {fails}건");
+            log.AppendLine(OverflowLog());
+            File.WriteAllText(Path.Combine(dir, "storydbcheck_log.txt"), log.ToString());
+            if (stay) yield break;
             yield return new WaitForSeconds(0.5f);
             Application.Quit();
         }

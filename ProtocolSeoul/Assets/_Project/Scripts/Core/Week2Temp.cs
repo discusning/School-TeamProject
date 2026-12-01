@@ -1,0 +1,68 @@
+namespace ProtocolSeoul
+{
+    // 2주차(6~10일차) 임시값 (기획 답 대기) — C146.
+    // 2주차 기획 원문 261130의 빈칸(C145 3절)·애매한 곳(4절)을 채운 값을 이 파일 한 곳에 모음.
+    // 기획 답이 오면 여기 값만 바꿈. 판정 순서·규칙 켜짐은 Rules.cs · DayConfig.cs.
+    public static class Week2Temp
+    {
+        // ───── 일차별 방문자 수 · 오류 비율 (빈칸 11 · 16) ─────
+        // 6~9일차: 5일차와 같은 8명, 오류 비율은 0.05씩 올림. 10일차 "갑자기 일이 바빠진 검역소" → 10명
+        public static readonly int[] VisitorCount = { 8, 8, 8, 8, 10 };          // 6 · 7 · 8 · 9 · 10일차
+        public static readonly float[] ErrorRate = { 0.55f, 0.55f, 0.6f, 0.6f, 0.6f };
+
+        // ───── 체온 (원문: 36~37 통과 / 37.1~40 거부 / 40 이상 사살. 빈칸 6) ─────
+        // 0.1도 단위 정수. 40.0은 "40 이상 → 사살" 쪽. 36 미만은 나오지 않게 함 (판정 없음)
+        public const int NormalMin = 360, NormalMax = 370, KillFrom = 400;
+        public const int FeverMax = 399;   // 거부 구간 37.1~39.9
+        public const int KillMax = 415;    // 사살 구간 40.0~41.5 (생성 범위)
+
+        // ───── 온도계 다시 재기 (7일차~. X13 · 빈칸 7) ─────
+        // 방문자마다 정해진 결과 (같은 방문자는 몇 번 재도 같음). 37.1~40인 사람의 절반이 정상으로 돌아옴
+        public const double FeverRecheckNormalRate = 0.5;
+        // 40 이상은 다시 재도 그대로 (원문은 37.1~40만 다시 검사) → 판정 사살 그대로
+
+        // ───── 맥박 · 혈압 (빈칸 1 · 2): 칸에 값만 보임, 모두 정상 범위, 판정 없음 ─────
+        public const int PulseMin = 60, PulseMax = 100;
+        public const int SysMin = 100, SysMax = 130, DiaMin = 65, DiaMax = 85;
+
+        // ───── 정밀 검역소견서 (10일차. 빈칸 3 · 4 · 5 · 10) ─────
+        // 서울지역 외 사람 = 주소가 "서울 "로 시작하지 않는 사람 (DB 주소 기준. 1일차 "서울사람" 판정과 같은 기준)
+        // 채혈: 판정 없음, 모두 같은 값
+        public const string BloodNormal = "붉은색 · 보통 점도";
+        // 폐활량 (폐 잡음): 정상 / 애매 두 값. 애매하면 청진기로 다시 검사
+        public const string LungNormal = "정상", LungAmbiguous = "잡음 애매";
+        // 청진기 다시 검사: 방문자마다 정해진 결과. 애매한 사람의 절반이 정상
+        public const double LungRecheckNormalRate = 0.5;
+
+        // ───── 범죄DB (9일차~. 빈칸 8 · 9, X11) ─────
+        // 처분 결과: "혐의없음"처럼 판정이 갈릴 값은 넣지 않음 (원문 "범죄이력이 있는 모든 시민 거부")
+        public static readonly string[] Dispositions = { "징역 1년 (만기 출소)", "벌금 300만 원", "징역 6개월 집행유예 1년", "징역 2년 (가석방)" };
+        // 폭력적인 행동: 범죄이력이 있는 방문자가 첫마디로 위협함 (대화창 · 대화 로그). 판정 사살 (원문) = 제거 버튼 (X8)
+        //   {0} = 말한 목적지
+        public static readonly string[] ViolentLines =
+        {
+            "{0}에 가야 한다고! 비켜, 안 비키면 이 창살 다 부숴 버린다!",
+            "{0}! 당장 문 열어. 안 열면 너부터 가만 안 둬!",
+            "{0}에 간다니까! 한 번만 더 막으면 주먹이 나간다!",
+        };
+
+        // ═════ 2주차 스토리 이벤트 임시값 (C147, 기획 답 대기). 대사 · 선택 처리는 Week2Story.cs ═════
+        // 식량: 배급 포인트(DayLedger)와 따로 세는 값 (C145 5-1 "해석: 다른 값"). 시작 값은 임시
+        public const int FoodStart = 10;
+        public const int HanTradeFood = -2;   // 6일차 한00 교환 (원문 "주인공 식량 - 2")
+        public const int HanShareFood = -2;   // 9일차 한00에게 나눠줌 (원문에 양 없음, 빈칸 12 → 6일차 교환과 같은 양)
+        public const int HanRewardFood = 4;   // 9일차 한00 보상 (원문 "식량 + 4")
+        // 이벤트 인물 초상 (기존 초상 번호. 이벤트 캐릭터 그림 · 대응표가 오면 번호만 바꿈)
+        public const int HanPortrait = 16;    // 40대 남성, 수척함 (9일차 만신창이와 맞춤)
+        public const int KimPortrait = 1;     // 10대 후반 남자 (기획서 김00 15세에 가장 가까운 그림)
+        public const int ParkPortrait = 14;   // 30대 남성, 보통 체형
+        public const int GovPortrait = 27;    // 30대 초반 여성 (기획서 최00 31세 여와 같은 인물로 봄)
+        // 하루 중 등장 자리 (0부터): 박00은 "문을 닫기 전" → 맨 끝, 정부여자는 "중간쯤" → 가운데, 나머지는 3번째
+        public static int StorySlot(string id, int count) => id switch
+        {
+            Week2Story.Park8 => count,
+            Week2Story.Gov10 => count / 2,
+            _ => System.Math.Min(2, count),
+        };
+    }
+}

@@ -45,6 +45,21 @@ namespace ProtocolSeoul
                         Field.TestDate => Fmt.Date(c.TestDate),
                         Field.TestResult => c.Result,
                         Field.Stamp => c.Stamp,
+                        Field.Temp => Fmt.Temp(c.TempX10),
+                        Field.Pulse => c.Pulse.ToString(),
+                        Field.BloodPressure => c.BloodPressure,
+                        _ => null,
+                    };
+                case Source.QuarantineDetail:
+                    var d = v.Detail;
+                    if (d == null) return null;
+                    return f switch
+                    {
+                        Field.Name => d.Name,
+                        Field.TestDate => Fmt.Date(d.TestDate),
+                        Field.Blood => d.Blood,
+                        Field.Lung => d.Lung,
+                        Field.Stamp => d.Stamp,
                         _ => null,
                     };
                 case Source.Database:
@@ -57,6 +72,7 @@ namespace ProtocolSeoul
                         Field.Address => record.Address,
                         Field.Photo => record.Face.ToString(),
                         Field.CriminalRecord => record.CriminalRecord ?? "없음",
+                        Field.Disposition => record.Disposition ?? "없음",
                         _ => null,
                     };
                 case Source.Booth:

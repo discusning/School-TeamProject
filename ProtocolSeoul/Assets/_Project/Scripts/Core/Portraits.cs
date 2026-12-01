@@ -62,10 +62,15 @@ namespace ProtocolSeoul
         public static Entry Get(int id) => All.FirstOrDefault(e => e.Id == id);
 
         // 이벤트 캐릭터 전용 초상 번호 (4차 회의 안건 1, C113 F2). 여기 든 번호는 일반 입성자에게 안 나옴.
-        // 스토리 방문자(강00·진00 등)는 써도 됨. 지금은 빈 목록 — 노단비 대응표가 오면 번호만 채움.
+        // 스토리 방문자(강00·진00 등)는 써도 됨. 노단비 대응표가 오면 번호만 바꿈.
         // 주민 DB를 만들기 전에 정해져 있어야 함 (DB 생성 때 초상을 고름)
+        // C151: 1·2주차 스토리 인물이 지금 쓰는 초상 번호를 예약 (강00 · 진00 · 한00 · 김00 · 박00 · 정부여자).
+        //   번호 자체는 그대로 (강00·진00은 나이·성별 첫 후보, 2주차는 Week2Temp 값)
         public static readonly HashSet<int> Reserved = new()
         {
+            Pick(ResidentDatabase.KangBirth, ResidentDatabase.KangId, 0, allowReserved: true), // 강00
+            Pick(ResidentDatabase.JinBirth, ResidentDatabase.JinId, 0, allowReserved: true),   // 진00
+            Week2Temp.HanPortrait, Week2Temp.KimPortrait, Week2Temp.ParkPortrait, Week2Temp.GovPortrait,
         };
 
         public static bool IsReserved(int id) => Reserved.Contains(id);

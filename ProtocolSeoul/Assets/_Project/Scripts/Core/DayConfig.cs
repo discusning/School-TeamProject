@@ -18,6 +18,9 @@ namespace ProtocolSeoul
         [Tooltip("하루 시작 때 보여 줄 오늘의 지시")] [TextArea(2, 5)] public string Briefing = "";
         [Tooltip("위쪽에 짧게 보일 오늘의 규칙")] public string RuleShort = "";
         [Tooltip("대본 인물 자리 (스토리 확정 뒤 사용, 지금은 비움)")] public List<string> ScriptedVisitors = new();
+        // 도구 (2주차 원문 261130, C146): 온도계 7일차~, 청진기 10일차~
+        [Tooltip("온도계: 체온 37.1~40일 때 다시 재기 (7일차~)")] public bool Thermometer;
+        [Tooltip("청진기: 폐잡음이 애매할 때 다시 듣기 (10일차~)")] public bool Stethoscope;
 
         // 날짜 글자는 PC 지역 설정과 상관없이 같은 값으로 읽음 (C060)
         public DateTime Today => DateTime.ParseExact(Date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -35,6 +38,14 @@ namespace ProtocolSeoul
         public bool HasPermit => Has(ErrorKind.EntryMissing) || Has(ErrorKind.EntryNameMismatch) || Has(ErrorKind.EntryReasonDenied) || Has(ErrorKind.EntryDestMismatch);
         // 위조 판별: 5일차~
         public bool HasForgery => Has(ErrorKind.ForgedStamp) || Has(ErrorKind.CertStampForged);
+        // 2주차 (C146) — 검역소견서(간이) 체온 · 맥박 · 혈압 칸: 6일차~
+        public bool HasVitals => Has(ErrorKind.TempFever) || Has(ErrorKind.TempKill);
+        // 검역소견서 검사날짜가 오늘이어야 함: 6일차~ (1~5일차는 3일 이내)
+        public bool CertToday => Has(ErrorKind.CertNotToday);
+        // 범죄DB (죄명 · 처분 결과 표시, 폭력 → 사살): 9일차~
+        public bool HasCrimeDb => Has(ErrorKind.CriminalViolent);
+        // 정밀 검역소견서 (서울지역 외 사람): 10일차~
+        public bool HasDetail => Has(ErrorKind.DetailMissing) || Has(ErrorKind.DetailNameMismatch) || Has(ErrorKind.DetailNotToday) || Has(ErrorKind.LungNoise);
 
         // 임시통행증 글줄. 생년월일은 모든 일차 (C060 가정: 2일차~ 목록에 없는 것을 뺀 근거로 보지 않음). 범죄기록은 2일차~ (스토리 261122)
         public Field[] PassFields => HasDatabase
@@ -70,7 +81,40 @@ namespace ProtocolSeoul
             };
             days[2].ScriptedVisitors = new List<string> { "kang", "jin" };
             days[3].ScriptedVisitors = new List<string> { VisitorGenerator.KangForged };
+            days.AddRange(Week2(d5));
             return days;
+        }
+
+        // 2주차 6~10일차 (2주차 기획 원문 261130, C145 1절 규칙표, C146). 인원 · 오류 비율은 Week2Temp (임시값)
+        // 6일차: 5일차 + 검역소견서(간이) 이름 · 검사날짜 오늘 · 체온. 검사일 "3일 이내"는 원문 "오늘"로 바뀜 (QuarantineExpired 뺌)
+        // 7·8일차: + 온도계 / 9일차: + 범죄DB (폭력 → 사살) / 10일차: + 정밀 검역소견서 (서울지역 외 사람) · 청진기
+        // 범죄이력 거부(3일차~)는 6~8일차에도 그대로 둠 (원문 6~8일차에 범죄 항목 없음 — 9일차 "모든 시민 거부"와 같은 판정이라 이어 둠, C145 X9 가정)
+        public const string Day6Briefing = "임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n입성 사유서 (이름, 사유)\n3일차 입성사유 허용 : 공격적이지 않으면 허용\n검역소견서 (간이) — 이름이 DB와 일치하는가? · 검사날짜가 오늘인가?\n체온확인: 36 ~ 37 통과 · 37.1 ~ 40 거부 · 40 이상 사살";
+        public const string Day7Briefing = "임시통행증 · 입성 사유서 · 검역소견서 (간이): 6일차와 같음\n온도계\n체온이 37.1 ~ 40도 일때 다시 검사하여 판별 가능.\n다시 검사하는 경우 정상온도로 되거나 - 통과 / 그대로이거나 - 거부";
+        public const string Day9Briefing = "임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n범죄DB 추가\n죄명과 처분 결과 표시 · 범죄이력이 있는 모든 시민 거부\n만약 폭력적인 행동을 할 경우 - 사살\n입성 사유서 · 검역소견서 (간이) · 온도계: 7일차와 같음";
+        public const string Day10Briefing = "서울사람은 간이 검역소견서 필요\n서울지역 외 사람은 간이, 정밀 검역소견서 필요 (있는가 · 이름 · 검사날짜 오늘)\n청진기: 폐잡음에 대해 애매할때 다시 검사\n다시 검사하는 경우 정상으로 되거나 - 통과 / 그대로이거나 - 거부\n임시통행증 (범죄DB 포함) · 입성 사유서 · 온도계: 9일차와 같음";
+
+        static List<DayConfig> Week2(List<ErrorKind> d5)
+        {
+            var d6 = new List<ErrorKind>(d5) { ErrorKind.CertNameMismatch, ErrorKind.CertNotToday, ErrorKind.TempFever, ErrorKind.TempKill };
+            d6.Remove(ErrorKind.QuarantineExpired);
+            var d9 = new List<ErrorKind>(d6) { ErrorKind.CriminalViolent };
+            var d10 = new List<ErrorKind>(d9) { ErrorKind.DetailMissing, ErrorKind.DetailNameMismatch, ErrorKind.DetailNotToday, ErrorKind.LungNoise };
+            int N(int day) => Week2Temp.VisitorCount[day - 6];
+            float R(int day) => Week2Temp.ErrorRate[day - 6];
+            var list = new List<DayConfig>
+            {
+                Make(6, N(6), R(6), "+ 검역소견서(간이): 이름 · 검사날짜 오늘 · 체온 (40 이상 사살)", Day6Briefing, d6.ToArray()),
+                Make(7, N(7), R(7), "+ 온도계: 체온 37.1~40 다시 재기", Day7Briefing, d6.ToArray()),
+                Make(8, N(8), R(8), "7일차와 같음 (온도계)", Day7Briefing, d6.ToArray()),
+                Make(9, N(9), R(9), "+ 범죄DB: 죄명 · 처분 결과, 범죄이력 거부, 폭력 → 사살", Day9Briefing, d9.ToArray()),
+                Make(10, N(10), R(10), "+ 서울 외 사람 정밀 검역소견서 · 청진기", Day10Briefing, d10.ToArray()),
+            };
+            for (int i = 1; i < list.Count; i++) list[i].Thermometer = true; // 7일차~
+            list[4].Stethoscope = true;                                       // 10일차~
+            // 스토리 인물 (C147): 6 한00 · 7 김00 · 8 박00 · 9 한00 · 10 정부여자
+            for (int i = 0; i < list.Count; i++) list[i].ScriptedVisitors = new List<string> { Week2Story.Ids[i] };
+            return list;
         }
 
         public static DayConfig Make(int day, int count, float rate, string ruleShort, string briefing, params ErrorKind[] rules)

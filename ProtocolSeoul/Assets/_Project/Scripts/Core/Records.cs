@@ -8,6 +8,7 @@ namespace ProtocolSeoul
     public class Resident
     {
         public string Name, ResidentId, Address, CriminalRecord; // 범죄 이력 없으면 null
+        public string Disposition; // 처분 결과 (범죄DB, 9일차~ 표시. C146 임시값). 범죄 이력 없으면 null
         public DateTime BirthDate;
         public Face Face;
     }
@@ -25,6 +26,17 @@ namespace ProtocolSeoul
     public class QuarantineCert
     {
         public string Name, Result, Stamp;
+        public DateTime TestDate;
+        // 간이 검사 (6일차~, 2주차 원문 261130): 체온 (0.1도 단위) · 맥박 · 혈압. 맥박 · 혈압은 기준 빈칸이라 판정 없음 (C146 임시값)
+        public int TempX10;
+        public int Pulse;
+        public string BloodPressure;
+    }
+
+    // 정밀 검역소견서 (10일차~, 서울지역 외 사람, 2주차 원문 261130): 이름 · 검사날짜 · 채혈 · 폐활량 · 도장
+    public class DetailCert
+    {
+        public string Name, Blood, Lung, Stamp;
         public DateTime TestDate;
     }
 
@@ -46,6 +58,10 @@ namespace ProtocolSeoul
         public Face Face;                   // 부스에 실제로 보이는 얼굴
         public TravelPass Pass;
         public QuarantineCert Cert;         // 없을 수 있음
+        public DetailCert Detail;           // 정밀 검역소견서 (10일차~ 서울 외 사람만, 없을 수 있음)
+        public int BodyTempX10 = 365;       // 온도계로 다시 잰 체온 (7일차~, C146). 정해진 값 (방문자별)
+        public bool LungRecheckNormal = true; // 청진기로 다시 들으면 정상인지 (10일차~, C146). 정해진 값 (방문자별)
+        public bool Violent;                // 폭력적인 행동 (9일차~ 범죄DB, 대사로 나타남. C146 임시값)
         public ErrorKind Planted;           // 생성기가 심은 오류 (QA용)
         public Verdict Correct;             // 정답 (Judge가 계산)
         public ErrorKind Reason;            // 정답 이유 (Judge가 찾은 오류)
@@ -106,10 +122,12 @@ namespace ProtocolSeoul
                 r.Face.Portrait = Portraits.Pick(birth, r.ResidentId, r.Face.Skin * 4 + r.Face.Hair + birth.Day + db._byName.Count);
                 db.Add(r);
             }
+            // 처분 결과 (범죄DB 9일차~ 표시, C146 임시값): 난수를 더 뽑지 않고 이름 글자로 고름 (기존 DB 내용 그대로)
+            foreach (var x in db._byName.Values.Where(x => x.CriminalRecord != null))
+                x.Disposition = Week2Temp.Dispositions[x.Name.Sum(ch => ch) % Week2Temp.Dispositions.Length];
             // 대본 인물 진00 (20대 후반 남). 위조 서류가 완벽해 DB와 맞음 (1주차 스토리 261122 강00 이벤트). 세부 값은 가정
-            var jb = new DateTime(2022, 6, 14);
-            var jin = new Resident { Name = JinName, BirthDate = jb, ResidentId = "220614-3482915", Address = "서울 마포 B-7 블록", Face = new Face(1, 0) };
-            jin.Face.Portrait = Portraits.Pick(jb, jin.ResidentId, 0, allowReserved: true);
+            var jin = new Resident { Name = JinName, BirthDate = JinBirth, ResidentId = JinId, Address = "서울 마포 B-7 블록", Face = new Face(1, 0) };
+            jin.Face.Portrait = Portraits.Pick(JinBirth, JinId, 0, allowReserved: true);
             db.Add(jin);
             // 대본 인물 강00 (56세 남). 4일차에 진00과 같은 방식의 위조 서류로 옴 → DB와 맞음 (1주차 스토리 261122 분기 B·C). 주소는 가정
             var kang = new Resident { Name = KangName, BirthDate = KangBirth, ResidentId = KangId, Address = "서울 용산 C-3 블록", Face = new Face(2, 2) };
@@ -121,6 +139,8 @@ namespace ProtocolSeoul
         public const string JinName = "진00", KangName = "강00";
         public static readonly DateTime KangBirth = new(1994, 11, 2); // 2050 − 1994 = 56세 (C082)
         public const string KangId = "941102-1530271";
+        public static readonly DateTime JinBirth = new(2022, 6, 14); // 진00 (값은 전과 같음. 예약 초상 목록이 씀, C151)
+        public const string JinId = "220614-3482915";
 
         public IEnumerable<Resident> Clean => All.Where(r => r.CriminalRecord == null && r.Name != JinName && r.Name != KangName);
         public IEnumerable<Resident> Criminals => All.Where(r => r.CriminalRecord != null && r.Name != KangName);

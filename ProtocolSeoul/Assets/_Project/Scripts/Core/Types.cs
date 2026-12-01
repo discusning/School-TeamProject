@@ -30,14 +30,26 @@ namespace ProtocolSeoul
         EntryReasonDenied,  // 허용되지 않는 입성 사유
         EntryDestMismatch,  // 사유서 목적지 ≠ 말한 목적지 (대화 로그)
         CertStampForged,    // 검역소견서 도장 위조 (모양이 다르거나 없음, 5일차~ → 신고)
+        // 2주차 기획 원문 261130 (C145 1절). 6~10일차
+        CertNameMismatch,   // 검역소견서(간이) 이름 ≠ DB (6일차~ 거부)
+        CertNotToday,       // 검역소견서(간이) 검사날짜가 오늘이 아님 (6일차~ 거부. 1주차의 "3일 이내" 대신)
+        TempFever,          // 체온 37.1~40 (6일차~ 거부. 7일차~ 온도계로 다시 재서 정상이면 통과)
+        TempKill,           // 체온 40 이상 (6일차~ 사살)
+        CriminalViolent,    // 범죄DB: 폭력적인 행동을 함 (9일차~ 사살)
+        DetailMissing,      // 서울지역 외 사람인데 정밀 검역소견서 없음 (10일차~ 거부)
+        DetailNameMismatch, // 정밀 검역소견서 이름 ≠ DB (10일차~ 거부)
+        DetailNotToday,     // 정밀 검역소견서 검사날짜가 오늘이 아님 (10일차~ 거부)
+        LungNoise,          // 정밀 검역소견서 폐잡음 애매 (10일차~ 청진기로 다시 검사, 정상이면 통과 · 그대로면 거부)
     }
 
     // 화면에서 고를 수 있는 칸. 서류 칸과 DB 칸에 같은 종류가 붙어 있어야 비교됨 (보고서 9-6).
-    public enum Field { Name, ResidentId, BirthDate, Address, Photo, Stamp, IssueDate, TestDate, TestResult, CriminalRecord, Reason, Destination }
+    // 2주차 (C146): 체온 · 맥박 · 혈압 (간이), 채혈 · 폐활량 (정밀), 처분 결과 (범죄DB)
+    public enum Field { Name, ResidentId, BirthDate, Address, Photo, Stamp, IssueDate, TestDate, TestResult, CriminalRecord, Reason, Destination, Temp, Pulse, BloodPressure, Blood, Lung, Disposition }
 
     // 칸이 어디에 있는지
     // Log = 대화 로그의 방문자 말풍선 (말한 이름 · 나이 · 목적지, C061)
-    public enum Source { TravelPass, Quarantine, Database, Booth, EntryPermit, Log }
+    // QuarantineDetail = 정밀 검역소견서 (10일차~, C146)
+    public enum Source { TravelPass, Quarantine, Database, Booth, EntryPermit, Log, QuarantineDetail }
 
     public enum CompareResult { Match, Mismatch, Unrelated }
 
@@ -62,8 +74,11 @@ namespace ProtocolSeoul
         {
             Field.Name => "이름", Field.ResidentId => "주민번호", Field.BirthDate => "생년월일", Field.Address => "주소",
             Field.Photo => "사진", Field.Stamp => "도장", Field.IssueDate => "발급일", Field.TestDate => "검사일",
-            Field.TestResult => "검사 결과", Field.CriminalRecord => "범죄기록", Field.Reason => "사유", Field.Destination => "목적지", _ => f.ToString(),
+            Field.TestResult => "검사 결과", Field.CriminalRecord => "범죄기록", Field.Reason => "사유", Field.Destination => "목적지",
+            Field.Temp => "체온", Field.Pulse => "맥박", Field.BloodPressure => "혈압", Field.Blood => "채혈", Field.Lung => "폐활량", Field.Disposition => "처분 결과", _ => f.ToString(),
         };
+        // 체온 (0.1도 단위 정수 → "37.8도". 글꼴에 ℃ 글자가 없을 수 있어 "도")
+        public static string Temp(int x10) => $"{x10 / 10}.{x10 % 10}도";
         public static string ErrorText(ErrorKind e) => e switch
         {
             ErrorKind.None => "문제 없음",
@@ -87,6 +102,15 @@ namespace ProtocolSeoul
             ErrorKind.EntryNameMismatch => "사유서의 이름이 DB와 다름",
             ErrorKind.EntryReasonDenied => "허용되지 않는 입성 사유",
             ErrorKind.EntryDestMismatch => "사유서의 목적지가 말한 목적지와 다름",
+            ErrorKind.CertNameMismatch => "검역소견서의 이름이 DB와 다름",
+            ErrorKind.CertNotToday => "검역소견서의 검사날짜가 오늘이 아님",
+            ErrorKind.TempFever => "체온 37.1~40 (다시 재도 그대로)",
+            ErrorKind.TempKill => "체온 40 이상",
+            ErrorKind.CriminalViolent => "폭력적인 행동을 함",
+            ErrorKind.DetailMissing => "서울지역 외 사람인데 정밀 검역소견서가 없음",
+            ErrorKind.DetailNameMismatch => "정밀 검역소견서의 이름이 DB와 다름",
+            ErrorKind.DetailNotToday => "정밀 검역소견서의 검사날짜가 오늘이 아님",
+            ErrorKind.LungNoise => "폐잡음 (청진기로 다시 들어도 그대로)",
             _ => e.ToString(),
         };
     }

@@ -29,7 +29,7 @@ namespace ProtocolSeoul.Tests
         public void CleanVisitor_IsPass_OnEveryDay()
         {
             var db = Db();
-            for (int d = 1; d <= 5; d++)
+            for (int d = 1; d <= 10; d++)
             {
                 var gen = new VisitorGenerator(db, seed: d);
                 for (int i = 0; i < 30; i++)
@@ -46,16 +46,21 @@ namespace ProtocolSeoul.Tests
         {
             var db = Db();
             var gen = new VisitorGenerator(db, seed: 7);
-            for (int d = 1; d <= 5; d++)
+            for (int d = 1; d <= 10; d++)
             {
                 var day = Day(d);
                 foreach (var kind in day.Rules)
                     for (int i = 0; i < 20; i++)
                     {
                         var v = gen.Generate(day, kind);
-                        var want = kind == ErrorKind.OutsiderAppearance ? Verdict.Kill : kind is ErrorKind.ForgedStamp or ErrorKind.CertStampForged ? Verdict.Report : Verdict.Deny; // 5일차 위조 도장 → 신고
+                        // 얼굴 이상 · 체온 40 이상 · 폭력 → 사살(제거), 위조 도장 → 신고. 7일차~ 체온 · 10일차 폐잡음은 다시 재서 정상이면 통과 (C146)
+                        bool recheckOk = (kind == ErrorKind.TempFever && day.Thermometer && Rules.TempNormal(v.BodyTempX10))
+                            || (kind == ErrorKind.LungNoise && day.Stethoscope && v.LungRecheckNormal);
+                        var want = recheckOk ? Verdict.Pass
+                            : kind is ErrorKind.OutsiderAppearance or ErrorKind.TempKill or ErrorKind.CriminalViolent ? Verdict.Kill
+                            : kind is ErrorKind.ForgedStamp or ErrorKind.CertStampForged ? Verdict.Report : Verdict.Deny;
                         Assert.AreEqual(want, v.Correct, $"{d}일차 {kind} 방문자 판정이 {v.Correct}");
-                        Assert.AreEqual(kind, v.Reason, $"{d}일차 {kind}를 심었는데 이유가 {v.Reason}");
+                        Assert.AreEqual(recheckOk ? ErrorKind.None : kind, v.Reason, $"{d}일차 {kind}를 심었는데 이유가 {v.Reason}");
                     }
             }
         }
@@ -83,7 +88,7 @@ namespace ProtocolSeoul.Tests
                 for (int seed = 0; seed < 20; seed++)
                 {
                     var list = new VisitorGenerator(db, seed).GenerateDay(day);
-                    Assert.AreEqual(day.VisitorCount + day.ScriptedVisitors.Count(s => s != VisitorGenerator.KangForged), list.Count); // 4일차 강00은 진00 통과 때만 (C061)
+                    Assert.AreEqual(day.VisitorCount + day.ScriptedVisitors.Count(s => s != VisitorGenerator.KangForged && s != Week2Story.Han9), list.Count); // 4일차 강00은 진00 통과 때만 (C061), 9일차 한00은 6일차 교환 때만 (C147)
                     Assert.IsTrue(list.Any(v => v.Correct != Verdict.Pass), $"{day.Day}일차 seed {seed}: 오류 방문자 없음");
                     Assert.IsTrue(list.All(v => v.Planted == ErrorKind.None || day.Has(v.Planted)), "꺼진 규칙의 오류가 심어짐");
                     Assert.AreEqual(list.Count, list.Select(v => v.Pass.Name).Distinct().Count(), "같은 사람이 하루에 두 번 옴");
@@ -160,14 +165,14 @@ namespace ProtocolSeoul.Tests
         public void DocsPerDay_MatchC058Table()
         {
             var db = Db();
-            var want = new[] { (db: false, cert: false, permit: false), (db: true, cert: true, permit: false), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true) };
+            var want = new[] { (db: false, cert: false, permit: false), (db: true, cert: true, permit: false), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true) };
             foreach (var day in DayConfig.Defaults())
             {
                 var w = want[day.Day - 1];
                 Assert.AreEqual(w.db, day.HasDatabase, $"{day.Day}일차 DB");
                 Assert.AreEqual(w.cert, day.HasCert, $"{day.Day}일차 검역 소견서");
                 Assert.AreEqual(w.permit, day.HasPermit, $"{day.Day}일차 입성 사유서");
-                Assert.AreEqual(day.Day == 5, day.HasForgery, $"{day.Day}일차 위조 판별"); // 5일차~ (스토리 261122)
+                Assert.AreEqual(day.Day >= 5, day.HasForgery, $"{day.Day}일차 위조 판별"); // 5일차~ (스토리 261122)
                 foreach (var v in new VisitorGenerator(db, 8).GenerateDay(day).Where(x => x.Story == null))
                 {
                     if (!w.cert) Assert.IsNull(v.Cert, $"{day.Day}일차에 검역 소견서가 나옴");
@@ -192,7 +197,55 @@ namespace ProtocolSeoul.Tests
                 Assert.AreEqual(defs[i].Date, assets[i].Date, $"{defs[i].Day}일차 날짜");
                 CollectionAssert.AreEqual(defs[i].Rules, assets[i].Rules, $"{defs[i].Day}일차 규칙");
                 CollectionAssert.AreEqual(defs[i].PassFields, assets[i].PassFields);
+                Assert.AreEqual(defs[i].Thermometer, assets[i].Thermometer, $"{defs[i].Day}일차 온도계");
+                Assert.AreEqual(defs[i].Stethoscope, assets[i].Stethoscope, $"{defs[i].Day}일차 청진기");
+                Assert.AreEqual(defs[i].VisitorCount, assets[i].VisitorCount, $"{defs[i].Day}일차 방문자 수");
+                CollectionAssert.AreEqual(defs[i].ScriptedVisitors, assets[i].ScriptedVisitors, $"{defs[i].Day}일차 스토리 인물");
             }
+        }
+
+        // C147: 2주차 스토리 — 분기별 식량 · 엔딩 조건, 9일차 한00 등장 조건, 일반 방문자는 C146과 같음, 저장 파일에 이어짐
+        [Test]
+        public void Week2Story_BranchesFoodConditions_AndSave()
+        {
+            var s = new Week2State();
+            Assert.AreEqual(Week2Temp.FoodStart, s.Food);
+            Week2Story.Apply(Week2Story.Han6, 0, s);
+            Assert.AreEqual(Week2Temp.FoodStart - 2, s.Food);
+            Assert.IsTrue(s.AllyCond1);
+            Week2Story.Apply(Week2Story.Kim7, 2, s);
+            Assert.AreEqual(3, s.KimAnswer);
+            Week2Story.Apply(Week2Story.Park8, 1, s);
+            Assert.IsTrue(s.AllyCond2);
+            Assert.IsFalse(s.BunkerCond1);
+            Assert.AreEqual(0, Week2Story.Get(Week2Story.Han9, s).Choices.Length, "숨겨주지 않았으면 선택 없이 보상");
+            Week2Story.Apply(Week2Story.Han9, -1, s);
+            Assert.AreEqual(Week2Temp.FoodStart - 2 + 4, s.Food);
+            Assert.AreEqual("동맹 1 · 동맹 2", s.ConditionText);
+
+            var h = new Week2State();
+            Week2Story.Apply(Week2Story.Han6, 0, h);
+            Week2Story.Apply(Week2Story.Park8, 0, h);
+            Assert.IsTrue(h.BunkerCond1);
+            Assert.AreEqual(2, Week2Story.Get(Week2Story.Han9, h).Choices.Length);
+            Week2Story.Apply(Week2Story.Han9, 1, h);
+            Assert.IsTrue(h.HanDead);
+            Assert.AreEqual(Week2Temp.FoodStart - 2, h.Food);
+
+            var db = Db();
+            var refused = new Week2State { HanTrade = 0 };
+            Assert.IsFalse(new VisitorGenerator(db, 3) { Story = refused }.GenerateDay(Day(9)).Any(v => v.Story == Week2Story.Han9), "교환하지 않으면 9일차 한00 안 옴");
+            var traded = new Week2State { HanTrade = 1 };
+            var day9 = new VisitorGenerator(db, 3) { Story = traded }.GenerateDay(Day(9));
+            Assert.AreEqual(1, day9.Count(v => v.Story == Week2Story.Han9));
+            CollectionAssert.AreEqual(new VisitorGenerator(db, 3).GenerateDay(Day(9)).Select(v => v.Line).ToList(), day9.Where(v => v.Story == null).Select(v => v.Line).ToList(), "일반 방문자는 그대로");
+            var day8 = new VisitorGenerator(db, 4).GenerateDay(Day(8));
+            Assert.AreEqual(Week2Story.Park8, day8.Last().Story, "박00은 문을 닫기 전 (맨 끝)");
+
+            var r = SaveData.FromJson(new SaveData { Week2 = h }.ToJson());
+            Assert.AreEqual(h.ToString(), r.Week2.ToString());
+            var old = SaveData.FromJson("{\"Version\":1,\"DayIndex\":2}");
+            Assert.AreEqual(Week2Temp.FoodStart, old.Week2.Food, "예전 저장 파일은 기본값");
         }
 
         [Test]
@@ -329,7 +382,9 @@ namespace ProtocolSeoul.Tests
                 var e = Portraits.Get(r.Face.Portrait);
                 bool male = Portraits.IsMale(r.ResidentId);
                 Assert.IsTrue(e.Male == null || e.Male == male, $"{r.Name} 성별 다름: {e.Caption}");
-                CollectionAssert.Contains(Portraits.Candidates(Portraits.Age(r.BirthDate), male).Select(c => c.Id).ToList(), e.Id);
+                // 스토리 인물(강00·진00)은 예약 초상도 후보 (C151 예약 목록)
+                bool story = r.Name == ResidentDatabase.KangName || r.Name == ResidentDatabase.JinName;
+                CollectionAssert.Contains(Portraits.Candidates(Portraits.Age(r.BirthDate), male, story).Select(c => c.Id).ToList(), e.Id, r.Name);
             }
             var v = new VisitorGenerator(db, 9).Generate(Day(1), ErrorKind.None);
             Assert.AreEqual(v.Face, v.Pass.Photo);
