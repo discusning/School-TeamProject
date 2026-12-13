@@ -666,6 +666,7 @@ namespace ProtocolSeoul.Tests
                     var crim = list.Where(v => v.Pass.CriminalRecord != null).ToList();
                     Assert.IsTrue(crim.Count > 0, $"{d}일차 seed {seed}: 범죄 이력 방문자 없음");
                     Assert.IsTrue(crim.All(v => v.Correct is Verdict.Deny or Verdict.Kill), $"{d}일차 seed {seed}: 범죄 이력인데 통과");
+                    Assert.IsTrue(crim.Any(v => !v.Violent && v.Correct == Verdict.Deny), $"{d}일차 seed {seed}: 거부가 정답인 범죄 이력 방문자 없음");
                     if (d == 10) Assert.IsTrue(list.All(v => v.Detail == null && v.Reason is not (ErrorKind.DetailMissing or ErrorKind.DetailNameMismatch or ErrorKind.DetailNotToday or ErrorKind.LungNoise)), $"10일차 seed {seed}: 정밀 검역 소견서가 나옴");
                 }
             Assert.IsFalse(Day(10).HasDetail, "10일차 정밀 검역 소견서 규칙");

@@ -6525,6 +6525,7 @@ namespace ProtocolSeoul.Game
             int[] days = argDay >= 1 && argDay <= _days.Count ? new[] { argDay } : new[] { 9, 10 };
             foreach (int d in days)
             {
+                int crimSeen = 0;
                 ChooseDay(d - 1);
                 StartDay();
                 log.AppendLine($"── {Day.DayLabel} 방문자 {_visitors.Count}명 / 정밀 검역 소견서 규칙 {Day.HasDetail} · 청진기 {Day.Stethoscope}");
@@ -6553,8 +6554,27 @@ namespace ProtocolSeoul.Game
                     if (!ok) fails++;
                     log.AppendLine($"  {who} 주소 {v.Pass.Address} 심은 오류 {v.Planted} → 정답 {Name(v.Correct)} ({Fmt.ErrorText(v.Reason)}) / {Name(wrong)} 누름 → 실수 {m0}→{m1} · 띠 \"{bandText}\" / {Name(v.Correct)} 누름 → 실수 {m1}→{_ledger.Mistakes} → {(ok ? "통과" : "실패")}");
                     table.AppendLine($"| {d} | {who} | {v.Planted} | {Name(v.Correct)} | {Name(wrong)} → {(wrongOk ? "오판 처리" : "오판 안 됨")} | {Name(v.Correct)} → {(rightOk ? "맞음" : "틀림 처리")} | {(ok ? "통과" : "실패")} |");
+                    // 버그 1 (사용자 정의 261213): 범죄 이력 방문자 거부 → 오판 아님, 통과 → 오판. 폭력(사살) 방문자는 위 ① 줄로만 봄
+                    if (Day.HasCrimeDb && !v.PassMissing && v.Pass.CriminalRecord != null && !v.Violent)
+                    {
+                        crimSeen++;
+                        StopTalk(); _vi = i; ShowVisitor();
+                        int c0 = _ledger.Mistakes;
+                        Decide(Verdict.Deny);
+                        StopForce();
+                        bool denyOk = _ledger.Mistakes == c0 && _ledger.Entries.Last().Correct && !_verdictBand.gameObject.activeInHierarchy;
+                        StopTalk(); _vi = i; ShowVisitor();
+                        int c1 = _ledger.Mistakes;
+                        Decide(Verdict.Pass);
+                        StopForce();
+                        bool passBad = _ledger.Mistakes == c1 + 1 && !_ledger.Entries.Last().Correct && _verdictBand.gameObject.activeInHierarchy && _verdictText.text.Contains("오답");
+                        if (!(denyOk && passBad)) fails++;
+                        log.AppendLine($"  범죄 이력 {who} DB \"{Record?.CriminalRecord ?? v.Pass.CriminalRecord}\" 정답 {Name(v.Correct)}: 거부 → {(denyOk ? "오판 아님" : "오판")} (실수 {c0}→{c1}) / 통과 → {(passBad ? "오판" : "오판 아님")} (실수 {c1}→{_ledger.Mistakes}) → {(denyOk && passBad ? "통과" : "실패")}");
+                        table.AppendLine($"| {d} | {who} 범죄 이력 | {v.Planted} | {Name(v.Correct)} | 통과 → {(passBad ? "오판 처리" : "오판 안 됨")} | 거부 → {(denyOk ? "오판 아님" : "오판 처리")} | {(denyOk && passBad ? "통과" : "실패")} |");
+                    }
                     yield return null;
                 }
+                if (d == 9 && argVisitor < 1) Expect(crimSeen > 0, $"9일차 범죄 이력 방문자 {crimSeen}명 거부 → 오판 아님 · 통과 → 오판 확인 (버그 1)");
             }
             File.WriteAllText(Path.Combine(dir, "judgecheck_table.txt"), table.ToString());
 

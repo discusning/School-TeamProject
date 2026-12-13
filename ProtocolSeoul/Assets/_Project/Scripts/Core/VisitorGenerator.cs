@@ -42,9 +42,11 @@ namespace ProtocolSeoul
                 list[list.Count - 1] = Generate(day, day.Rules[_rng.Next(day.Rules.Count)], used);
             // C188 (4차 회의 261201 버그 1 "9일차 범죄 기록이 판정에 반영되지 않는다"): 범죄DB가 나오는 9일차~에 범죄 이력 방문자가 0명이면
             //   (켜진 오류 23종 중 범죄는 2종 · 오류 비율 0.6 · 8명 → (1 − 0.6×2/23)^8 ≈ 0.65, 약 2/3 날은 0명 → 범죄 기록으로 거부할 일이 없음) 문제 없는 일반 방문자 1명을 범죄 이력 방문자(거부)로 바꿈 (가정)
-            if (day.HasCrimeDb && day.Has(ErrorKind.CriminalRecord) && !list.Any(v => v.Pass.CriminalRecord != null))
+            if (day.HasCrimeDb && day.Has(ErrorKind.CriminalRecord) && !list.Any(v => v.Pass.CriminalRecord != null && !v.Violent))
             {
                 var clean = Enumerable.Range(0, list.Count).Where(i => list[i].Planted == ErrorKind.None).ToList();
+                // C195 연계: 문제 없는 방문자가 0명인 날(seed 194 9일차)은 아무 일반 방문자 1명을 바꿈. 범죄 이력도 거부라 "하루 1명 이상 오류"는 그대로
+                if (clean.Count == 0) clean = Enumerable.Range(0, list.Count).ToList();
                 if (clean.Count > 0) list[clean[_rng.Next(clean.Count)]] = Generate(day, ErrorKind.CriminalRecord, used);
             }
             // 대본 인물 (에셋 ScriptedVisitors): 강00은 앞쪽, 진00은 그 뒤 끝 무렵에 옴 (순서 자리는 가정)

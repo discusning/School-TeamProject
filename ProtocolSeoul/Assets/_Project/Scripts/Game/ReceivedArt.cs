@@ -24,9 +24,9 @@ namespace ProtocolSeoul.Game
         public static readonly Vector4 DocTabOnBorder = new(140, 0, 140, 0);
 
         // ───── 16 주민등록 DB (C161, 1448×1086 불투명 3장): 정상 db_found · 잠금(검색 중) db_search · 결과 없음 db_noresult ─────
-        // 칸 자리 (원본 왼쪽 위 기준 px, x0, y0, x1, y1): 검색 칸 글자 (돋보기 오른쪽) · 사진 칸 (모서리 꺾쇠 안) · 글줄 막대 4개 (가운데 y) · 범죄 이력 칸 (바깥 틀) · "no result" 아래
+        // 칸 자리 (원본 왼쪽 위 기준 px, x0, y0, x1, y1): 검색 칸 글자 (돋보기 오른쪽) · 사진 칸 (모서리 꺾쇠 안) · 글줄 막대 4개 (가운데 y) · 범죄 이력 칸 (바깥 틀) · "no result" 아래 (C203: 두 줄 28px가 들어가게 위아래로 30px씩 넓힘, 가운데 705 그대로)
         public const float DbW = 1448f, DbH = 1086f;
-        public static readonly Vector4 DbSearch = new(215, 100, 1360, 226), DbPhoto = new(105, 298, 531, 721), DbCrime = new(66, 786, 1384, 927), DbNone = new(100, 610, 1348, 800), DbFoot = new(40, 927, 1408, 1008);
+        public static readonly Vector4 DbSearch = new(215, 100, 1360, 226), DbPhoto = new(105, 298, 531, 721), DbCrime = new(66, 786, 1384, 927), DbNone = new(100, 580, 1348, 830), DbFoot = new(40, 927, 1408, 1008);
         public const float DbRowX0 = 592, DbRowX1 = 1362, DbRowHalf = 46; // 글줄 칸 = 막대 ± 46px (막대 66px보다 위아래로 조금 큼. 글자 줄 높이 자리)
         public static readonly float[] DbRowY = { 339, 452, 564, 678 };
         // C167 틀 넓힘 띠 (y0, y1, 왼쪽 끝 x, 오른쪽 끝 x. 원본 px, 초록 값 실측): 위 띠 y 0~60 · 가운데 y 60~990 · 아래 띠 y 990~1086.
