@@ -10,20 +10,26 @@ namespace ProtocolSeoul
         public static readonly int[] VisitorCount = { 8, 8, 8, 8, 10 };          // 6 · 7 · 8 · 9 · 10일차
         public static readonly float[] ErrorRate = { 0.55f, 0.55f, 0.6f, 0.6f, 0.6f };
 
-        // ───── 체온 (원문: 36~37 통과 / 37.1~40 거부 / 40 이상 사살. 빈칸 6) ─────
-        // 0.1도 단위 정수. 40.0은 "40 이상 → 사살" 쪽. 36 미만은 나오지 않게 함 (판정 없음)
+        // ───── 체온 판정 경계 (확정: 윤신재 회신 261202 "검역 소견서 판정 기준", C178) ─────
+        // 0.1도 단위 정수. 36.0~37.0 통과 / 35.0~35.9 · 37.1~39.9 거부 / 34.9 이하 · 40.0 이상 사살
         public const int NormalMin = 360, NormalMax = 370, KillFrom = 400;
-        public const int FeverMax = 399;   // 거부 구간 37.1~39.9
-        public const int KillMax = 415;    // 사살 구간 40.0~41.5 (생성 범위)
+        public const int FeverMax = 399;   // 발열 거부 구간 37.1~39.9 (온도계 쓸 수 있는 구간)
+        public const int LowMin = 350;     // 저체온 거부 구간 35.0~35.9. 34.9 이하 사살
+        // 생성 범위 (임시값): 사살 40.0~41.5 · 33.0~34.9
+        public const int KillMax = 415, LowKillMin = 330;
 
-        // ───── 온도계 다시 재기 (7일차~. X13 · 빈칸 7) ─────
-        // 방문자마다 정해진 결과 (같은 방문자는 몇 번 재도 같음). 37.1~40인 사람의 절반이 정상으로 돌아옴
-        public const double FeverRecheckNormalRate = 0.5;
-        // 40 이상은 다시 재도 그대로 (원문은 37.1~40만 다시 검사) → 판정 사살 그대로
+        // ───── 온도계 다시 재기 (7일차~. 1명당 1회, 37.1~39.9일 때만 — 회신 261202) ─────
+        // 방문자마다 정해진 결과. 비율은 임시값: 정상으로 돌아옴 0.5 · 40.0 이상으로 오름 0.2 · 그대로 0.3
+        public const double FeverRecheckNormalRate = 0.5, FeverRecheckKillRate = 0.2;
 
-        // ───── 맥박 · 혈압 (빈칸 1 · 2): 칸에 값만 보임, 모두 정상 범위, 판정 없음 ─────
+        // ───── 맥박 · 혈압 판정 경계 (확정: 회신 261202, C178). 혈압은 수축기(앞 숫자)만 판정 ─────
+        public const int PulsePassMin = 60, PulsePassMax = 100, PulseDenyMin = 40, PulseDenyMax = 140;   // 39 이하 · 141 이상 사살
+        public const int SysPassMin = 90, SysPassMax = 139, SysDenyMin = 70, SysDenyMax = 179;           // 69 이하 · 180 이상 사살
+        // 생성 범위 (임시값). 문제 없는 방문자: 맥박 60~100 · 혈압 100~130/65~85 (C146 그대로)
         public const int PulseMin = 60, PulseMax = 100;
         public const int SysMin = 100, SysMax = 130, DiaMin = 65, DiaMax = 85;
+        // 사살 값: 맥박 25~39 · 141~170 · 0(없음), 수축기 50~69 · 180~210 · 0(측정 불가)
+        public const int PulseKillLow = 25, PulseKillHigh = 170, SysKillLow = 50, SysKillHigh = 210;
 
         // ───── 정밀 검역소견서 (10일차. 빈칸 3 · 4 · 5 · 10) ─────
         // 서울지역 외 사람 = 주소가 "서울 "로 시작하지 않는 사람 (DB 주소 기준. 1일차 "서울사람" 판정과 같은 기준)

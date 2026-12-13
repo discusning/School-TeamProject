@@ -46,7 +46,7 @@ namespace ProtocolSeoul
                         Field.TestResult => c.Result,
                         Field.Stamp => c.Stamp,
                         Field.Temp => Fmt.Temp(c.TempX10),
-                        Field.Pulse => c.Pulse.ToString(),
+                        Field.Pulse => Fmt.Pulse(c.Pulse),
                         Field.BloodPressure => c.BloodPressure,
                         _ => null,
                     };
@@ -98,6 +98,10 @@ namespace ProtocolSeoul
             return null;
         }
 
+        // 날짜 칸 (C175, 윤신재 QA 261130 3번): 통행증 발급일 · 검역 소견서 검사일 · 정밀 검역 소견서 검사일은 종류가 달라도 서로 비교함 (같은 날이면 일치)
+        //   생년월일은 날짜가 아닌 사람 정보라 생년월일끼리만 (가정)
+        public static bool IsDate(Field f) => f == Field.IssueDate || f == Field.TestDate;
+
         public static CompareResult Compare(Visitor v, Resident record, Source srcA, Field fieldA, Source srcB, Field fieldB)
         {
             if (srcA == srcB) return CompareResult.Unrelated;
@@ -110,7 +114,7 @@ namespace ProtocolSeoul
                 if (said == null || doc == null) return CompareResult.Unrelated;
                 return said == doc ? CompareResult.Match : CompareResult.Mismatch;
             }
-            if (fieldA != fieldB) return CompareResult.Unrelated;
+            if (fieldA != fieldB && !(IsDate(fieldA) && IsDate(fieldB))) return CompareResult.Unrelated;
             string x = Value(v, record, srcA, fieldA), y = Value(v, record, srcB, fieldB);
             if (x == null || y == null) return CompareResult.Unrelated;
             return x == y ? CompareResult.Match : CompareResult.Mismatch;

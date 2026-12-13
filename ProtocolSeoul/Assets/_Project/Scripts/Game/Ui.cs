@@ -262,6 +262,8 @@ namespace ProtocolSeoul.Game
     public class DragMove : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         public RectTransform Target;
+        // 끌 수 있는 범위. 비우면 부모 칸 (C188: 서류는 서류 검토 칸 전체. 전에는 부모 Tray가 칸 위 10%를 비워 둬 투명 벽처럼 막힘)
+        public RectTransform Bounds;
         public Func<bool> CanDrag;      // false면 끌리지 않음 (누름은 클릭으로 처리)
         public Action Dropped;
         public float GrabScale = 1.15f;
@@ -293,11 +295,21 @@ namespace ProtocolSeoul.Game
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(Area, e.position, e.pressEventCamera, out var p)) return;
             Vector3 pos = Target.localPosition + (Vector3)(p - _last);
             _last = p;
-            // 부모 칸(서류 검토 칸) 밖으로 나가지 않게 (원래 크기 기준)
-            Rect a = Area.rect, r = Target.rect;
+            // 끌 수 있는 범위(Bounds, 없으면 부모 칸) 밖으로 나가지 않게 (원래 크기 기준)
+            Rect a = BoundsInArea(), r = Target.rect;
             pos.x = Mathf.Clamp(pos.x, a.xMin - r.xMin, Mathf.Max(a.xMin - r.xMin, a.xMax - r.xMax));
             pos.y = Mathf.Clamp(pos.y, a.yMin - r.yMin, Mathf.Max(a.yMin - r.yMin, a.yMax - r.yMax));
             Target.localPosition = pos;
+        }
+
+        // Bounds 칸을 부모 칸(Area) 좌표로 (Target.localPosition과 같은 좌표)
+        public Rect BoundsInArea()
+        {
+            if (Bounds == null || Bounds == Area) return Area.rect;
+            var c = new Vector3[4];
+            Bounds.GetWorldCorners(c);
+            Vector2 lo = Area.InverseTransformPoint(c[0]), hi = Area.InverseTransformPoint(c[2]);
+            return Rect.MinMaxRect(Mathf.Min(lo.x, hi.x), Mathf.Min(lo.y, hi.y), Mathf.Max(lo.x, hi.x), Mathf.Max(lo.y, hi.y));
         }
 
         public void OnEndDrag(PointerEventData e) => Release(true);

@@ -65,13 +65,15 @@ namespace ProtocolSeoul.Game
             foreach (var img in area.GetComponentsInChildren<Image>()) img.raycastTarget = false;
         }
 
-        // 초상 그림을 칸에 꽉 채움 (비율 유지, 넘치는 쪽은 잘림). 그림 아래(어깨)를 기준으로 맞춰 위쪽 빈 벽이 먼저 잘림.
+        // 초상 그림을 칸에 꽉 채움 (비율 유지, 넘치는 쪽은 잘림). 서류·DB 사진.
+        // C191 (4차 회의 261201 안건 2 "인물 사진 머리가 잘리는 문제는 중앙 정렬"): 전에는 그림 아래(어깨) 기준이라 칸이 넓으면
+        //   넘친 높이가 모두 위(머리)에서 잘림 → 가운데 기준으로 위·아래를 같게 자름
         static void DrawPortrait(Transform area, Face f, Sprite s)
         {
             if (area.GetComponent<RectMask2D>() == null) area.gameObject.AddComponent<RectMask2D>();
             var img = Ui.Picture(area, "Portrait", 0, 0, 1, 1, s);
             var rt = img.rectTransform;
-            rt.pivot = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
             var fit = img.gameObject.AddComponent<AspectRatioFitter>();
             fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             fit.aspectRatio = s.rect.width / s.rect.height;
@@ -80,6 +82,7 @@ namespace ProtocolSeoul.Game
 
         // C137: 인물이 그림 아래쪽에 작게 그려진 초상 (위 빈 벽이 큼). 위 맞춤이면 머리 윗부분만 보여 아래(어깨)를 칸 아래에 맞춤
         static readonly HashSet<int> BottomAlign = new() { 29 };
+        public static bool IsBottomAlign(int portrait) => BottomAlign.Contains(portrait);
 
         // 부스 초상: 칸 폭을 꽉 채움 (3:4 유지). 위를 맞추고 넘치는 아래쪽을 자름 (BottomAlign은 아래를 맞추고 위를 자름)
         static void DrawPortraitTop(Transform area, Face f, Sprite s)
@@ -97,11 +100,12 @@ namespace ProtocolSeoul.Game
             rt.pivot = new Vector2(0.5f, 1f); // 목 늘림(외부인)도 위 기준 → 머리 위가 잘리지 않음
             rt.anchoredPosition = Vector2.zero;
             rt.localScale = PortraitScale(f);
-            LastTop = holder; LastTopImage = img;
+            LastTop = holder; LastTopImage = img; LastTopScale = rt.localScale;
         }
 
         // 마지막으로 그린 부스 초상 (입장·퇴장 움직임용, C120). holder를 옮기고 img 색으로 검정 실루엣 ↔ 원래 색
         public static RectTransform LastTop;
         public static Image LastTopImage;
+        public static Vector3 LastTopScale = Vector3.one; // 서 있을 때 크기 (외부인 좌우 반전 포함). 걸을 때 반전은 VisitorWalk (C191)
     }
 }

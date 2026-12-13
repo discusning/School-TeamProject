@@ -17,6 +17,6 @@ MonoBehaviour:
   VisitorCount: 6
   ErrorRate: 0.4
   Rules: 060000000a0000000b0000000c0000000d0000000e0000000f000000
-  Briefing: "통과, 거부, 제거 버튼 활성화\n주민등록 DB 없음\n얼굴과 임시통행증을 보고 판단"
+  Briefing: "통과, 거부, 사살 버튼 활성화\n주민등록 DB 없음\n얼굴과 임시통행증을 보고 판단"
   RuleShort: "얼굴 · 임시통행증 확인 (주민등록 DB 없음)"
   ScriptedVisitors: []

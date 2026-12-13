@@ -141,7 +141,7 @@ namespace ProtocolSeoul
             }
         }
 
-        // 선택 결과를 상태에 적고 판정 띠 글자(제목 · 내용)를 돌려줌. pick = 0부터, 선택지가 없으면 -1
+        // 선택 결과를 상태에 적고 기록 글자(제목 · 내용)를 돌려줌 (확인 실행 로그용. 화면에 띠로 띄우지 않음, C159). pick = 0부터, 선택지가 없으면 -1
         public static (string head, string why) Apply(string id, int pick, Week2State s)
         {
             switch (id)
@@ -185,7 +185,7 @@ namespace ProtocolSeoul
                     return s.ParkHide == 1 ? "박00 — 숨겨줌: 벙커 엔딩 조건 1"
                         : s.ParkHide == 0 ? "박00 — 숨겨주지 않음: 동맹 엔딩 조건 2" : null;
                 case 9:
-                    if (s.HanTrade != 1) return "한00 — 오지 않음 (6일차에 교환하지 않음)";
+                    if (s.HanTrade != 1) return $"한00 — 오지 않음 ({Fmt.DayName(6)}에 교환하지 않음)";
                     return s.HanShare == 1 ? $"한00 — 나눠줌: 식량 {Week2Temp.HanShareFood}"
                         : s.HanShare == 0 ? "한00 — 나눠주지 않음: 다시는 오지 않음 (한00 사망)"
                         : s.HanReward ? $"한00 — 전에 나눠준 음식에 대한 보상: 식량 +{Week2Temp.HanRewardFood}" : null;

@@ -27,10 +27,11 @@ namespace ProtocolSeoul
     {
         public string Name, Result, Stamp;
         public DateTime TestDate;
-        // 간이 검사 (6일차~, 2주차 원문 261130): 체온 (0.1도 단위) · 맥박 · 혈압. 맥박 · 혈압은 기준 빈칸이라 판정 없음 (C146 임시값)
+        // 간이 검사 (6일차~, 2주차 원문 261130): 체온 (0.1도 단위) · 맥박 · 혈압. 판정 기준은 윤신재 회신 261202 (C178, Rules.cs)
         public int TempX10;
-        public int Pulse;
-        public string BloodPressure;
+        public int Pulse;                   // 0 = 맥박 없음
+        public int Systolic, Diastolic;     // 혈압. 판정은 수축기(앞 숫자)만. 수축기 0 = 측정 불가
+        public string BloodPressure => Fmt.Bp(Systolic, Diastolic); // 화면은 120/80처럼 두 숫자
     }
 
     // 정밀 검역소견서 (10일차~, 서울지역 외 사람, 2주차 원문 261130): 이름 · 검사날짜 · 채혈 · 폐활량 · 도장
@@ -59,7 +60,7 @@ namespace ProtocolSeoul
         public TravelPass Pass;
         public QuarantineCert Cert;         // 없을 수 있음
         public DetailCert Detail;           // 정밀 검역소견서 (10일차~ 서울 외 사람만, 없을 수 있음)
-        public int BodyTempX10 = 365;       // 온도계로 다시 잰 체온 (7일차~, C146). 정해진 값 (방문자별)
+        public int BodyTempX10 = 365;       // 온도계로 다시 잰 체온 (7일차~, C146). 정해진 값 (방문자별). 결과 3갈래: 정상 · 그대로 · 40.0 이상 (C178)
         public bool LungRecheckNormal = true; // 청진기로 다시 들으면 정상인지 (10일차~, C146). 정해진 값 (방문자별)
         public bool Violent;                // 폭력적인 행동 (9일차~ 범죄DB, 대사로 나타남. C146 임시값)
         public ErrorKind Planted;           // 생성기가 심은 오류 (QA용)
@@ -108,7 +109,8 @@ namespace ProtocolSeoul
             {
                 string name = Surnames[rng.Next(Surnames.Length)] + Given[rng.Next(Given.Length)];
                 if (db.Contains(name)) continue;
-                var birth = new DateTime(rng.Next(1985, 2032), rng.Next(1, 13), rng.Next(1, 29));
+                // 출생 1950~2046년 (나이 4~100세). 윤신재 회신 261202 Q1: 초상 30장(아이·노인 포함) 모두 사용, 19~60세 제한 없음 (C177)
+                var birth = new DateTime(rng.Next(BirthMinYear, BirthMaxYear + 1), rng.Next(1, 13), rng.Next(1, 29));
                 var r = new Resident
                 {
                     Name = name,
@@ -121,6 +123,36 @@ namespace ProtocolSeoul
                 // 초상: 나이·성별 맞는 그림 중 하나 (난수를 더 뽑지 않아 기존 DB 내용은 그대로)
                 r.Face.Portrait = Portraits.Pick(birth, r.ResidentId, r.Face.Skin * 4 + r.Face.Hair + birth.Day + db._byName.Count);
                 db.Add(r);
+            }
+            // C177: 초상 30장을 모두 쓰도록. 아직 아무도 안 쓴 일반 초상이 있으면, 그 초상이 나이·성별 후보에 드는 주민 중
+            //   지금 초상을 다른 주민과 같이 쓰는 사람 하나를 그 초상으로 옮김 (난수를 안 뽑아 다른 DB 내용은 그대로)
+            for (bool moved = true; moved;)
+            {
+                moved = false;
+                var used = db._byName.Values.GroupBy(x => x.Face.Portrait).ToDictionary(g => g.Key, g => g.Count());
+                foreach (var e in Portraits.All.Where(e => !Portraits.IsReserved(e.Id) && !used.ContainsKey(e.Id)))
+                {
+                    var who = db._byName.Values.FirstOrDefault(x => used[x.Face.Portrait] > 1
+                        && Portraits.Candidates(Portraits.Age(x.BirthDate), Portraits.IsMale(x.ResidentId)).Any(c => c.Id == e.Id));
+                    // C181: 나이·성별이 맞는 주민이 없으면 (예: p24 20대 초반 여성) 초상을 같이 쓰는 주민 중 성별 같고 나이가 가장 가까운 1명의
+                    //   출생 연도(·성별)를 그 초상에 맞게 고침. 월·일 · 주민번호 뒷자리 숫자는 그대로, 출생 범위 1950~2046 안 (난수 안 씀)
+                    if (who == null)
+                    {
+                        int lo = Math.Max(e.MinAge, Portraits.GameYear - BirthMaxYear), hi = Math.Min(e.MaxAge, Portraits.GameYear - BirthMinYear);
+                        int Dist(Resident x) { int a = Portraits.Age(x.BirthDate); return a < lo ? lo - a : a > hi ? a - hi : 0; }
+                        who = db._byName.Values.Where(x => used[x.Face.Portrait] > 1)
+                            .OrderBy(x => e.Male == null || Portraits.IsMale(x.ResidentId) == e.Male ? 0 : 1).ThenBy(Dist).FirstOrDefault();
+                        if (who == null) continue;
+                        int age = Math.Clamp(Portraits.Age(who.BirthDate), lo, hi);
+                        bool male = e.Male ?? Portraits.IsMale(who.ResidentId);
+                        who.BirthDate = new DateTime(Portraits.GameYear - age, who.BirthDate.Month, who.BirthDate.Day);
+                        int g = who.BirthDate.Year >= 2000 ? (male ? 3 : 4) : (male ? 1 : 2);
+                        who.ResidentId = $"{who.BirthDate:yyMMdd}-{g}{who.ResidentId.Substring(8)}";
+                    }
+                    who.Face.Portrait = e.Id;
+                    moved = true;
+                    break;
+                }
             }
             // 처분 결과 (범죄DB 9일차~ 표시, C146 임시값): 난수를 더 뽑지 않고 이름 글자로 고름 (기존 DB 내용 그대로)
             foreach (var x in db._byName.Values.Where(x => x.CriminalRecord != null))
@@ -136,6 +168,7 @@ namespace ProtocolSeoul
             return db;
         }
 
+        public const int BirthMinYear = 1950, BirthMaxYear = 2046; // 방문자(주민 DB) 출생 연도 범위 (C177)
         public const string JinName = "진00", KangName = "강00";
         public static readonly DateTime KangBirth = new(1994, 11, 2); // 2050 − 1994 = 56세 (C082)
         public const string KangId = "941102-1530271";

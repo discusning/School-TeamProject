@@ -28,9 +28,24 @@ namespace ProtocolSeoul.Game
 
         static float Bob(float u, float h) => -Mathf.Abs(Mathf.Sin(Mathf.PI * Steps * u)) * StepBob * h;
 
+        // C191 (4차 회의 261201 안건 2): 왼쪽으로 걸을 때 뒷걸음질처럼 보임 → 완전히 검정인 동안만 그림을 좌우 반전.
+        //   입장: 첫 걸음(검정) 동안 반전, 색이 돌아오기 시작할 때(검정 끝) 원래 방향. 퇴장: 검정이 된 뒤 반전하고 걸어 나감. 제거(아래로)는 반전 없음
+        //   색이 보일 때는 늘 원래 방향 → 외부인 좌우 반전(얼굴 대조)은 그대로. 어색하면 새 이미지 (회의 결정)
+        public static bool MirrorWalk = true; // false면 수정 전 (반전 없음)
+
+        public static void Mirror(Image img, bool walking)
+        {
+            if (img == null || img != FaceView.LastTopImage) return;
+            var s = FaceView.LastTopScale;
+            img.rectTransform.localScale = walking && MirrorWalk ? new Vector3(-s.x, s.y, s.z) : s;
+        }
+
+        public static bool Mirrored(Image img) => img != null && img == FaceView.LastTopImage && img.rectTransform.localScale.x * FaceView.LastTopScale.x < 0f;
+
         public static IEnumerator Enter(RectTransform holder, Image img, float width)
         {
             if (holder == null || img == null) yield break;
+            Mirror(img, true);
             for (float t = 0f; t < EnterTime; t += Time.deltaTime)
             {
                 if (holder == null || img == null) yield break;
@@ -39,11 +54,13 @@ namespace ProtocolSeoul.Game
                 float move = 1f - (1f - u) * (1f - u); // 다가와 멈추며 느려짐
                 holder.anchoredPosition = new Vector2(width * (1f - move), Bob(u, h));
                 img.color = EnterColor(u);
+                if (u > 0.5f) Mirror(img, false); // 검정이 끝나고 색이 돌아오기 시작 → 원래 방향
                 yield return null;
             }
             if (holder == null || img == null) yield break;
             holder.anchoredPosition = Vector2.zero;
             img.color = Color.white;
+            Mirror(img, false);
         }
 
         // kill: 제거 퇴장. onShot = 총소리 자리 (소리 파일이 없으면 부르기만 함)
@@ -61,6 +78,7 @@ namespace ProtocolSeoul.Game
             }
             if (holder == null || img == null) yield break;
             img.color = Black;
+            Mirror(img, !kill); // C191: 검정이 된 뒤 걸어 나갈 쪽(왼쪽)으로 반전
             if (kill)
             {
                 onShot?.Invoke();

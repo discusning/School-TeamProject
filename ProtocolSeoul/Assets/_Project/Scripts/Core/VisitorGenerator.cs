@@ -40,6 +40,13 @@ namespace ProtocolSeoul
             // 7일차~ 체온 · 10일차~ 폐잡음은 다시 재면 정상(통과)일 수 있어 "모두 통과"인 동안 다시 심음 (1~5일차는 전과 같이 한 번)
             for (int tries = 0; tries < 10 && day.Rules.Count > 0 && list.All(v => v.Correct == Verdict.Pass); tries++)
                 list[list.Count - 1] = Generate(day, day.Rules[_rng.Next(day.Rules.Count)], used);
+            // C188 (4차 회의 261201 버그 1 "9일차 범죄 기록이 판정에 반영되지 않는다"): 범죄DB가 나오는 9일차~에 범죄 이력 방문자가 0명이면
+            //   (켜진 오류 23종 중 범죄는 2종 · 오류 비율 0.6 · 8명 → (1 − 0.6×2/23)^8 ≈ 0.65, 약 2/3 날은 0명 → 범죄 기록으로 거부할 일이 없음) 문제 없는 일반 방문자 1명을 범죄 이력 방문자(거부)로 바꿈 (가정)
+            if (day.HasCrimeDb && day.Has(ErrorKind.CriminalRecord) && !list.Any(v => v.Pass.CriminalRecord != null))
+            {
+                var clean = Enumerable.Range(0, list.Count).Where(i => list[i].Planted == ErrorKind.None).ToList();
+                if (clean.Count > 0) list[clean[_rng.Next(clean.Count)]] = Generate(day, ErrorKind.CriminalRecord, used);
+            }
             // 대본 인물 (에셋 ScriptedVisitors): 강00은 앞쪽, 진00은 그 뒤 끝 무렵에 옴 (순서 자리는 가정)
             if (day.ScriptedVisitors.Contains("kang")) list.Insert(Math.Min(1, list.Count), Kang(day));
             if (day.ScriptedVisitors.Contains("jin")) list.Insert(Math.Max(0, list.Count - 1), Jin(day));
@@ -134,10 +141,10 @@ namespace ProtocolSeoul
                 v.Cert = new QuarantineCert
                 {
                     Name = r.Name, Result = Rules.NegativeResult, Stamp = Rules.GenuineStamp,
-                    // 6일차~ 검사날짜는 오늘 (2주차 원문). 1~5일차는 3일 이내 (난수 순서 그대로)
+                    // 검사날짜는 오늘 (2일차~ 회신 261202, C178). 규칙에 "오늘"이 없는 일차만 전처럼 3일 이내
                     TestDate = day.CertToday ? day.Today : day.Today.AddDays(-_rng.Next(0, Rules.QuarantineValidDays + 1)),
                 };
-            // 6일차~ 간이 검사 칸: 체온 · 맥박 · 혈압 (모두 정상 범위, Week2Temp). 온도계로 다시 재도 같은 값
+            // 6일차~ 간이 검사 칸: 체온 · 맥박 · 혈압 (모두 통과 범위, Week2Temp). 온도계로 다시 재도 같은 값
             if (day.HasVitals)
             {
                 v.BodyTempX10 = Week2Temp.NormalMin + _rng.Next(Week2Temp.NormalMax - Week2Temp.NormalMin + 1);
@@ -145,7 +152,8 @@ namespace ProtocolSeoul
                 {
                     v.Cert.TempX10 = v.BodyTempX10;
                     v.Cert.Pulse = _rng.Next(Week2Temp.PulseMin, Week2Temp.PulseMax + 1);
-                    v.Cert.BloodPressure = $"{_rng.Next(Week2Temp.SysMin, Week2Temp.SysMax + 1)}/{_rng.Next(Week2Temp.DiaMin, Week2Temp.DiaMax + 1)}";
+                    v.Cert.Systolic = _rng.Next(Week2Temp.SysMin, Week2Temp.SysMax + 1);
+                    v.Cert.Diastolic = _rng.Next(Week2Temp.DiaMin, Week2Temp.DiaMax + 1);
                 }
             }
             // 10일차~ 서울지역 외 사람은 정밀 검역소견서도 냄
@@ -233,8 +241,11 @@ namespace ProtocolSeoul
                 case ErrorKind.PassDateWrong: // 발급일이 오늘이 아님: 1~3일 전 또는 1~2일 뒤 (범위는 가정)
                     p.IssueDate = _rng.Next(3) < 2 ? day.Today.AddDays(-(1 + _rng.Next(3))) : day.Today.AddDays(1 + _rng.Next(2));
                     break;
-                case ErrorKind.AgeMismatch: // 말한 나이가 2~6살 다름
-                    v.SaidAge = Math.Max(16, v.SaidAge + (_rng.Next(2) == 0 ? -1 : 1) * (2 + _rng.Next(5)));
+                case ErrorKind.AgeMismatch: // 말한 나이가 2~6살 다름. 줄이면 1살 아래로 가는 경우(아이)는 늘림 (C177, 출생 범위 4~100세)
+                {
+                    bool down = _rng.Next(2) == 0; int gap = 2 + _rng.Next(5); // 난수 순서는 전과 같음
+                    v.SaidAge = down && v.SaidAge - gap >= 1 ? v.SaidAge - gap : v.SaidAge + gap;
+                }
                     if (v.SaidAge == Portraits.Age(p.BirthDate)) v.SaidAge += 3;
                     break;
                 case ErrorKind.PhotoMismatch: // 다른 사람 얼굴 (초상이 다른 주민)
@@ -270,17 +281,50 @@ namespace ProtocolSeoul
                 case ErrorKind.CertNotToday: // 1~3일 전 (범위는 가정)
                     if (v.Cert != null) v.Cert.TestDate = day.Today.AddDays(-(1 + _rng.Next(3)));
                     break;
-                case ErrorKind.TempFever: // 37.1~39.9. 온도계로 다시 재면 절반은 정상 (Week2Temp)
+                case ErrorKind.TempFever: // 35.0~35.9 (저체온) 또는 37.1~39.9 (발열). 발열은 온도계로 다시 재면 정상 · 40.0 이상 · 그대로 (Week2Temp 비율)
                     if (v.Cert != null)
                     {
-                        v.Cert.TempX10 = Week2Temp.NormalMax + 1 + _rng.Next(Week2Temp.FeverMax - Week2Temp.NormalMax);
-                        v.BodyTempX10 = _rng.NextDouble() < Week2Temp.FeverRecheckNormalRate
-                            ? Week2Temp.NormalMin + 2 + _rng.Next(Week2Temp.NormalMax - Week2Temp.NormalMin - 3)
+                        int low = Week2Temp.NormalMin - Week2Temp.LowMin, high = Week2Temp.FeverMax - Week2Temp.NormalMax;
+                        int i = _rng.Next(low + high);
+                        v.Cert.TempX10 = i < low ? Week2Temp.LowMin + i : Week2Temp.NormalMax + 1 + (i - low);
+                        double d = _rng.NextDouble();
+                        v.BodyTempX10 = !Rules.Fever(v.Cert.TempX10) ? v.Cert.TempX10
+                            : d < Week2Temp.FeverRecheckNormalRate ? Week2Temp.NormalMin + 2 + _rng.Next(Week2Temp.NormalMax - Week2Temp.NormalMin - 3)
+                            : d < Week2Temp.FeverRecheckNormalRate + Week2Temp.FeverRecheckKillRate ? Week2Temp.KillFrom + _rng.Next(Week2Temp.KillMax - Week2Temp.KillFrom + 1)
                             : v.Cert.TempX10;
                     }
                     break;
-                case ErrorKind.TempKill: // 40.0~41.5. 다시 재도 그대로
-                    if (v.Cert != null) { v.Cert.TempX10 = Week2Temp.KillFrom + _rng.Next(Week2Temp.KillMax - Week2Temp.KillFrom + 1); v.BodyTempX10 = v.Cert.TempX10; }
+                case ErrorKind.TempKill: // 40.0~41.5 또는 33.0~34.9. 온도계 못 씀 (37.1~39.9만)
+                    if (v.Cert != null)
+                    {
+                        int high = Week2Temp.KillMax - Week2Temp.KillFrom + 1, low = Week2Temp.LowMin - Week2Temp.LowKillMin;
+                        int i = _rng.Next(high + low);
+                        v.Cert.TempX10 = i < high ? Week2Temp.KillFrom + i : Week2Temp.LowKillMin + (i - high);
+                        v.BodyTempX10 = v.Cert.TempX10;
+                    }
+                    break;
+                // 맥박 · 혈압 (회신 261202, C178). 값 범위는 Week2Temp
+                case ErrorKind.PulseDeny: // 40~59 · 101~140
+                    if (v.Cert != null) { int i = _rng.Next(20 + 40); v.Cert.Pulse = i < 20 ? Week2Temp.PulseDenyMin + i : Week2Temp.PulsePassMax + 1 + (i - 20); }
+                    break;
+                case ErrorKind.PulseKill: // 0(없음) · 25~39 · 141~170
+                    if (v.Cert != null)
+                    {
+                        int lo = Week2Temp.PulseDenyMin - Week2Temp.PulseKillLow, hi = Week2Temp.PulseKillHigh - Week2Temp.PulseDenyMax;
+                        int i = _rng.Next(1 + lo + hi);
+                        v.Cert.Pulse = i == 0 ? 0 : i <= lo ? Week2Temp.PulseKillLow + i - 1 : Week2Temp.PulseDenyMax + (i - lo);
+                    }
+                    break;
+                case ErrorKind.BpDeny: // 수축기 70~89 · 140~179
+                    if (v.Cert != null) { int i = _rng.Next(20 + 40); v.Cert.Systolic = i < 20 ? Week2Temp.SysDenyMin + i : Week2Temp.SysPassMax + 1 + (i - 20); }
+                    break;
+                case ErrorKind.BpKill: // 수축기 0(측정 불가) · 50~69 · 180~210
+                    if (v.Cert != null)
+                    {
+                        int lo = Week2Temp.SysDenyMin - Week2Temp.SysKillLow, hi = Week2Temp.SysKillHigh - Week2Temp.SysDenyMax;
+                        int i = _rng.Next(1 + lo + hi);
+                        v.Cert.Systolic = i == 0 ? 0 : i <= lo ? Week2Temp.SysKillLow + i - 1 : Week2Temp.SysDenyMax + (i - lo);
+                    }
                     break;
                 case ErrorKind.CriminalViolent: // 범죄이력이 있는 사람이 첫마디로 위협함 (Week2Temp)
                     v.Violent = true;

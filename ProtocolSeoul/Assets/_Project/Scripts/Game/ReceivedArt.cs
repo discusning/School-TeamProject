@@ -13,6 +13,29 @@ namespace ProtocolSeoul.Game
         public const int TermTab = 2;  // 15 단말기 탭: 1 회색 글줄 표시 · 2 빈 칸 (term_tab_N)
         public const int NextBtn = 2;  // 23 다음 방문자 버튼: 1 회색 글줄 표시 · 2 빈 칸 (btn_next_N)
         public const int DayStart = 2; // 25 하루 시작 창: 1 회색 글줄 표시 · 2 빈 칸 (day_start_N)
+        public const int DocTab = 2;   // 10 서류 탭 (C161): 1 회색 글줄 표시 · 2 빈 칸 (doc_tab_N). 활성 탭 그림(doc_tab_on)이 빈 칸이라 같은 모양 (가정)
+
+        // ───── 10 서류 탭 (C161). 미제출 활성·비활성 그림은 안 씀 (11/23: 안 낸 서류는 칸 없음) ─────
+        // doc_tab_N (2172×724): 탭 4개 + 받침. 비활성 탭 = 두 번째 탭 한 칸, 받침 = 앞판 (양 끝 막이 포함). 가로로 늘릴 때 양옆 테두리는 지킴
+        public static readonly RectInt DocTabOff = new(596, 262, 498, 186), DocTabShelf = new(20, 440, 2132, 82);
+        public static readonly Vector4 DocTabOffBorder = new(40, 0, 40, 0), DocTabShelfBorder = new(110, 0, 110, 0);
+        // doc_tab_on (1774×887, 서류 활성화): 그림 범위 x 150~1625 · y 155~745
+        public static readonly RectInt DocTabOn = new(150, 155, 1475, 590);
+        public static readonly Vector4 DocTabOnBorder = new(140, 0, 140, 0);
+
+        // ───── 16 주민등록 DB (C161, 1448×1086 불투명 3장): 정상 db_found · 잠금(검색 중) db_search · 결과 없음 db_noresult ─────
+        // 칸 자리 (원본 왼쪽 위 기준 px, x0, y0, x1, y1): 검색 칸 글자 (돋보기 오른쪽) · 사진 칸 (모서리 꺾쇠 안) · 글줄 막대 4개 (가운데 y) · 범죄 이력 칸 (바깥 틀) · "no result" 아래
+        public const float DbW = 1448f, DbH = 1086f;
+        public static readonly Vector4 DbSearch = new(215, 100, 1360, 226), DbPhoto = new(105, 298, 531, 721), DbCrime = new(66, 786, 1384, 927), DbNone = new(100, 610, 1348, 800), DbFoot = new(40, 927, 1408, 1008);
+        public const float DbRowX0 = 592, DbRowX1 = 1362, DbRowHalf = 46; // 글줄 칸 = 막대 ± 46px (막대 66px보다 위아래로 조금 큼. 글자 줄 높이 자리)
+        public static readonly float[] DbRowY = { 339, 452, 564, 678 };
+        // C167 틀 넓힘 띠 (y0, y1, 왼쪽 끝 x, 오른쪽 끝 x. 원본 px, 초록 값 실측): 위 띠 y 0~60 · 가운데 y 60~990 · 아래 띠 y 990~1086.
+        //   끝 x 바깥은 둥근 모서리·틀 선 (크기 그대로), 끝 x 안쪽 8px(DbFill) 세로줄만 가로로 늘림. 위·아래 띠는 모서리가 x 100·1340 까지라 118·1330, 가운데 띠는 틀 선(x 14~35·1410~1419)과 글 칸(x 66~1384) 사이 56·1392
+        public static readonly Vector4[] DbBands = { new(0, 60, 118, 1330), new(60, 990, 56, 1392), new(990, 1086, 118, 1330) };
+        public const float DbFill = 8f;
+        public static readonly Vector4 DbInner = new(70, 60, 70, 56); // 빈 틀 안쪽 여백 (왼·위·오른·아래 px). 범죄 DB 글줄 자리
+        // 그림 px 칸 → 그림 기준 비율 (x0, y0, x1, y1. y는 아래가 0)
+        public static Vector4 DbBox(Vector4 px) => new(px.x / DbW, 1f - px.w / DbH, px.z / DbW, 1f - px.y / DbH);
 
         // ───── 한 장에 여러 칸이 있는 그림의 칸 자리 (원본 왼쪽 위 기준 px, 알파 실측) ─────
         // 02-04 위쪽 바 (2172×724): 날짜 · 방문자 번호 · 오늘의 규칙 칸 3개가 붙어 있음 → 칸마다 잘라 각 글자 자리에 둠

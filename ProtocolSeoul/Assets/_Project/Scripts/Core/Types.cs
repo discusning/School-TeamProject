@@ -2,7 +2,7 @@ using System;
 
 namespace ProtocolSeoul
 {
-    // 판정. 신고(Report)는 5일차부터 (문서위조는 범죄 → 신고, 1주차 스토리 261122 5일차). 제거(Kill, 화면 글자 "제거")는 1일차부터 (1주차 스토리 261122).
+    // 판정. 신고(Report)는 5일차부터 (문서위조는 범죄 → 신고, 1주차 스토리 261122 5일차). 사살(Kill, 화면 글자 "사살", C177)은 1일차부터 (1주차 스토리 261122).
     public enum Verdict { Pass, Deny, Report, Kill }
 
     // 심을 수 있는 오류 = 그날 켜진 규칙. 보고서 8장 "오류 종류" 그대로.
@@ -33,13 +33,19 @@ namespace ProtocolSeoul
         // 2주차 기획 원문 261130 (C145 1절). 6~10일차
         CertNameMismatch,   // 검역소견서(간이) 이름 ≠ DB (6일차~ 거부)
         CertNotToday,       // 검역소견서(간이) 검사날짜가 오늘이 아님 (6일차~ 거부. 1주차의 "3일 이내" 대신)
-        TempFever,          // 체온 37.1~40 (6일차~ 거부. 7일차~ 온도계로 다시 재서 정상이면 통과)
-        TempKill,           // 체온 40 이상 (6일차~ 사살)
+        TempFever,          // 체온 35.0~35.9 · 37.1~39.9 (6일차~ 거부. 7일차~ 37.1~39.9는 온도계로 다시 재서 정상이면 통과, 40.0 이상이면 사살)
+        TempKill,           // 체온 34.9 이하 · 40.0 이상 (6일차~ 사살)
         CriminalViolent,    // 범죄DB: 폭력적인 행동을 함 (9일차~ 사살)
         DetailMissing,      // 서울지역 외 사람인데 정밀 검역소견서 없음 (10일차~ 거부)
         DetailNameMismatch, // 정밀 검역소견서 이름 ≠ DB (10일차~ 거부)
         DetailNotToday,     // 정밀 검역소견서 검사날짜가 오늘이 아님 (10일차~ 거부)
         LungNoise,          // 정밀 검역소견서 폐잡음 애매 (10일차~ 청진기로 다시 검사, 정상이면 통과 · 그대로면 거부)
+        // 윤신재 회신 261202 "검역 소견서 판정 기준" 간이 검사 (C178). 6일차~
+        PulseDeny,          // 맥박 40~59 · 101~140 (서맥 · 빈맥) → 거부
+        PulseKill,          // 맥박 39 이하 · 141 이상 (맥박 없음 포함) → 사살
+        BpDeny,             // 혈압 수축기 70~89 · 140~179 (저혈압 · 고혈압) → 거부
+        BpKill,             // 혈압 수축기 69 이하 · 180 이상 (측정 불가 포함) → 사살
+        TempRecheckKill,    // 온도계로 다시 잰 체온 40.0 이상 → 사살 (심는 오류 아님. TempFever 방문자의 다시 잰 결과)
     }
 
     // 화면에서 고를 수 있는 칸. 서류 칸과 DB 칸에 같은 종류가 붙어 있어야 비교됨 (보고서 9-6).
@@ -70,6 +76,14 @@ namespace ProtocolSeoul
     {
         // 지역 설정(달력·구분 기호)과 상관없이 같은 글자 (C060)
         public static string Date(DateTime d) => d.ToString("yyyy.MM.dd", System.Globalization.CultureInfo.InvariantCulture);
+        // 화면의 일차 표기 (C191, 4차 회의 261201 안건 2): "10일차" 대신 "2주차 5일". 5일 단위로 주가 넘어감
+        public const int DaysPerWeek = 5;
+        public static string DayName(int day) => day < 1 ? $"{day}일차" : $"{(day - 1) / DaysPerWeek + 1}주차 {(day - 1) % DaysPerWeek + 1}일";
+        static readonly System.Text.RegularExpressions.Regex DayWord = new(@"(\d+)일차(와|는|를|가)?");
+        // 글 속 "N일차"를 모두 "N주차 N일"로 (일차 설정 파일의 안내 글 · 규칙 글처럼 기획 원문 그대로 둔 글을 화면에 낼 때).
+        //   "일차" 뒤 조사는 받침에 맞춤 (9일차와 → 2주차 4일과)
+        public static string Days(string text) => string.IsNullOrEmpty(text) ? text : DayWord.Replace(text, m =>
+            DayName(int.Parse(m.Groups[1].Value)) + (m.Groups[2].Value switch { "와" => "과", "는" => "은", "를" => "을", "가" => "이", _ => "" }));
         public static string FieldName(Field f) => f switch
         {
             Field.Name => "이름", Field.ResidentId => "주민번호", Field.BirthDate => "생년월일", Field.Address => "주소",
@@ -79,6 +93,9 @@ namespace ProtocolSeoul
         };
         // 체온 (0.1도 단위 정수 → "37.8도". 글꼴에 ℃ 글자가 없을 수 있어 "도")
         public static string Temp(int x10) => $"{x10 / 10}.{x10 % 10}도";
+        // 맥박 0 = 맥박 없음, 혈압 수축기 0 = 측정 불가 (윤신재 회신 261202, C178)
+        public static string Pulse(int p) => p <= 0 ? "없음" : p.ToString();
+        public static string Bp(int sys, int dia) => sys <= 0 ? "측정 불가" : $"{sys}/{dia}";
         public static string ErrorText(ErrorKind e) => e switch
         {
             ErrorKind.None => "문제 없음",
@@ -104,8 +121,13 @@ namespace ProtocolSeoul
             ErrorKind.EntryDestMismatch => "사유서의 목적지가 말한 목적지와 다름",
             ErrorKind.CertNameMismatch => "검역소견서의 이름이 DB와 다름",
             ErrorKind.CertNotToday => "검역소견서의 검사날짜가 오늘이 아님",
-            ErrorKind.TempFever => "체온 37.1~40 (다시 재도 그대로)",
-            ErrorKind.TempKill => "체온 40 이상",
+            ErrorKind.TempFever => "체온 이상 (저체온·발열)",
+            ErrorKind.TempKill => "체온 위험 (사살 구간)",
+            ErrorKind.PulseDeny => "맥박 이상 (서맥 · 빈맥)",
+            ErrorKind.PulseKill => "맥박 위험 (사살 구간)",
+            ErrorKind.BpDeny => "혈압 이상 (저·고혈압)",
+            ErrorKind.BpKill => "혈압 위험 (사살 구간)",
+            ErrorKind.TempRecheckKill => "다시 잰 체온 40.0 이상",
             ErrorKind.CriminalViolent => "폭력적인 행동을 함",
             ErrorKind.DetailMissing => "서울지역 외 사람인데 정밀 검역소견서가 없음",
             ErrorKind.DetailNameMismatch => "정밀 검역소견서의 이름이 DB와 다름",
