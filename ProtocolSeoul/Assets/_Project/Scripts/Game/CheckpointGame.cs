@@ -466,9 +466,10 @@ namespace ProtocolSeoul.Game
             string ruleCheck = ArgStr("-rulecheck"); // C189 4차 회의 판정 규칙 3개 (검역 소견서 검사일 오늘 · DB 미등록 사살 · 방문자당 불일치 1항목). -day N -visitor K (-seeds S -stay) 로 한 장면만
             string contrastCheck = ArgStr("-contrastcheck"); // C190 대조 상호작용 (매뉴얼 항목 → 테이블 → 로그 "~가 없다" · "~가 다르다"). -day N -visitor K (-kind 오류 -seeds S -stay) 로 한 장면만
             string screenCheck = ArgStr("-screencheck"); // C191 4차 회의 화면 표시 5건 (방문자 수 칸 · 사진 가운데 · "N주차 N일" · 스토리 대사 중 버튼 비활성 · 실루엣 반전). -day N -visitor K (-stay) 로 한 장면만
-            bool checkRun = shots != null || keyCheck != null || check != null || dayCheck != null || dragCheck != null || uiCheck != null || lockCheck != null || artCheck != null || portraitCheck != null || week2Check != null || storyCheck != null || storyDbCheck != null || dbTabCheck != null || dateCheck != null || birthCheck != null || certCheck != null || menuCheck != null || judgeCheck != null || ruleCheck != null || contrastCheck != null || screenCheck != null;
+            string slotCheck = ArgStr("-slotcheck"); // C196 저장 칸 여러 개 · 불러오기 (메인 메뉴 · ESC 메뉴). -day N -visitor K -visitor2 K2 (-stay) 로 그 장면에서 저장
+            bool checkRun = shots != null || keyCheck != null || check != null || dayCheck != null || dragCheck != null || uiCheck != null || lockCheck != null || artCheck != null || portraitCheck != null || week2Check != null || storyCheck != null || storyDbCheck != null || dbTabCheck != null || dateCheck != null || birthCheck != null || certCheck != null || menuCheck != null || judgeCheck != null || ruleCheck != null || contrastCheck != null || screenCheck != null || slotCheck != null;
             // 메인 메뉴 · ESC 메뉴 (4차 회의 261201 안건 5, C187): 실제 플레이와 -menucheck만. 예전 확인 실행은 일차 선택 화면부터 그대로
-            bool mainMenu = !checkRun || menuCheck != null;
+            bool mainMenu = !checkRun || menuCheck != null || slotCheck != null;
             _escMenuOn = mainMenu;
             _walkOn = !checkRun; // 예전 확인 실행은 움직임 없이 (초상이 늘 제자리에 보이는 기준)
             checkRun |= walkCheck != null || leaveCheck != null; // -leavecheck는 실제 게임처럼 입장 · 퇴장 움직임을 켬
@@ -479,8 +480,9 @@ namespace ProtocolSeoul.Game
                     : storyCheck != null ? Path.Combine(storyCheck, "save.json")
                     : menuCheck != null ? Path.Combine(menuCheck, "save.json")
                     : screenCheck != null ? Path.Combine(screenCheck, "save.json")
+                    : slotCheck != null ? Path.Combine(slotCheck, "save.json")
                     : null);
-            if (menuCheck != null || judgeCheck != null || ruleCheck != null || contrastCheck != null || screenCheck != null) Application.runInBackground = true;
+            if (menuCheck != null || judgeCheck != null || ruleCheck != null || contrastCheck != null || screenCheck != null || slotCheck != null) Application.runInBackground = true;
             if (check != null || dayCheck != null || keyCheck != null || dragCheck != null || uiCheck != null || lockCheck != null || artCheck != null || walkCheck != null || portraitCheck != null || week2Check != null || storyCheck != null || storyDbCheck != null || dbTabCheck != null || leaveCheck != null || dateCheck != null || birthCheck != null || certCheck != null) Application.runInBackground = true;
             // 시작 화면 (4차 회의 261124 A2·안건 4): 일차를 골라 그 일차부터 시작. 저장 파일이 있으면 이어 하기도 같이
             // 자동 촬영(-shots)은 지금처럼 1일차 안내 화면부터
@@ -510,6 +512,7 @@ namespace ProtocolSeoul.Game
             else if (ruleCheck != null) StartCoroutine(RuleCheckRun(ruleCheck));
             else if (contrastCheck != null) StartCoroutine(ContrastCheckRun(contrastCheck));
             else if (screenCheck != null) StartCoroutine(ScreenCheckRun(screenCheck));
+            else if (slotCheck != null) StartCoroutine(SlotCheckRun(slotCheck));
         }
 
         // ───────────── 메인 메뉴 (새 게임 · 이어 하기 · 종료, 4차 회의 261201 안건 5, C187) ─────────────
@@ -526,21 +529,126 @@ namespace ProtocolSeoul.Game
             ? (s.VisitorIndex >= s.VisitorCount ? $"{Fmt.DayName(s.DayIndex + 1)} 정산" : $"{Fmt.DayName(s.DayIndex + 1)} · {s.VisitorIndex + 1}번째 방문자") // C191: "N주차 N일", 방문자 수(전체 몇 명) 뺌
             : $"{Fmt.DayName(s.DayIndex + 1)} 시작";
 
+        // C196: 메인 메뉴 4버튼 (새 게임 · 이어 하기 · 불러오기 · 종료). 이어 하기 = 자동 저장 · 저장 칸 중 가장 최근 파일
         void ShowMainMenu()
         {
-            var save = LoadSave();
+            int latest = LatestSlot();
+            var save = latest < 0 ? null : LoadSlot(latest);
+            bool any = save != null || Enumerable.Range(0, SlotCount + 1).Any(k => LoadSlot(k) != null);
             var o = OpenOverlay();
             _inMenu = true;
-            var panel = Ui.Box(o, "Panel", 0.3f, 0.14f, 0.7f, 0.86f, Ui.Booth);
+            _slotRoot = null;
+            var panel = Ui.Box(o, "Panel", 0.3f, 0.1f, 0.7f, 0.9f, Ui.Booth);
             var t = panel.transform;
-            Ui.Shrink(Ui.Label(t, "Title", 0.05f, 0.8f, 0.95f, 0.95f, "프로토콜: 서울 생존 구역", 52, Ui.Light, TextAnchor.MiddleCenter), 30);
-            Ui.Button(t, "NewGame", 0.2f, 0.6f, 0.8f, 0.74f, "새 게임", Ui.PassGreen, Color.white, 36, () => ShowStartScreen(true));
-            var cont = Ui.Button(t, "Continue", 0.2f, 0.42f, 0.8f, 0.56f, "이어 하기", new Color(0.25f, 0.35f, 0.55f), Color.white, 36, () => { if (save != null) LoadGame(save); });
+            Ui.Shrink(Ui.Label(t, "Title", 0.05f, 0.84f, 0.95f, 0.96f, "프로토콜: 서울 생존 구역", 52, Ui.Light, TextAnchor.MiddleCenter), 30);
+            Ui.Button(t, "NewGame", 0.2f, 0.69f, 0.8f, 0.81f, "새 게임", Ui.PassGreen, Color.white, 36, () => ShowStartScreen(true));
+            var cont = Ui.Button(t, "Continue", 0.2f, 0.54f, 0.8f, 0.66f, "이어 하기", new Color(0.25f, 0.35f, 0.55f), Color.white, 36, () => { if (save != null) LoadGame(save); });
             cont.interactable = save != null;
             if (save == null) cont.GetComponent<Image>().color = Ui.Disabled;
-            Ui.Shrink(Ui.Label(t, "Where", 0.05f, 0.25f, 0.95f, 0.41f,
-                save == null ? "저장된 게임 없음" : $"저장된 게임: {SaveWhere(save)}\n저장 {save.SavedAt}", 26, save == null ? new Color(0.7f, 0.7f, 0.7f) : Ui.Pick, TextAnchor.MiddleCenter), 20);
-            Ui.Button(t, "Quit", 0.2f, 0.07f, 0.8f, 0.21f, "종료", new Color(0.35f, 0.3f, 0.3f), Color.white, 36, QuitGame);
+            Ui.Shrink(Ui.Label(t, "Where", 0.05f, 0.42f, 0.95f, 0.53f,
+                save == null ? "저장된 게임 없음" : $"가장 최근: {SlotName(latest)} · {SaveWhere(save)}\n저장 {save.SavedAt}", 26, save == null ? new Color(0.7f, 0.7f, 0.7f) : Ui.Pick, TextAnchor.MiddleCenter), 20);
+            var load = Ui.Button(t, "Load", 0.2f, 0.27f, 0.8f, 0.39f, "불러오기", new Color(0.3f, 0.4f, 0.45f), Color.white, 36, () => ShowSlotList(false, ShowMainMenu));
+            load.interactable = any;
+            if (!any) load.GetComponent<Image>().color = Ui.Disabled;
+            Ui.Button(t, "Quit", 0.2f, 0.08f, 0.8f, 0.2f, "종료", new Color(0.35f, 0.3f, 0.3f), Color.white, 36, QuitGame);
+        }
+
+        // ───────────── 저장 칸 (C196, 쯔꾸르식 세이브 · 로드) ─────────────
+        // 칸 0 = 자동 저장 (예전 save.json 그대로, 일차 시작 · 방문자 처리 뒤 덮어씀). 칸 1~3 = 직접 저장 (ESC 메뉴 저장만 씀, 자동 저장이 덮어쓰지 않음)
+        // 파일: 자동 저장 파일과 같은 폴더의 save_slot1~3.json. 저장 파일을 쓰지 않는 확인 실행(_savePath null)에는 칸 없음
+        const int SlotCount = 3;
+
+        string SlotPath(int k) => _savePath == null ? null
+            : k == 0 ? _savePath
+            : Path.Combine(Path.GetDirectoryName(_savePath) ?? "", $"save_slot{k}.json");
+
+        SaveData LoadSlot(int k)
+        {
+            var s = SaveData.Load(SlotPath(k));
+            return s != null && s.DayIndex < _days.Count ? s : null;
+        }
+
+        static string SlotName(int k) => k == 0 ? "자동 저장" : $"칸 {k}";
+
+        // 자동 저장 · 칸 1~3 중 파일을 가장 최근에 쓴 칸 (없으면 -1)
+        int LatestSlot()
+        {
+            int best = -1;
+            DateTime bestAt = DateTime.MinValue;
+            for (int k = 0; k <= SlotCount; k++)
+            {
+                if (LoadSlot(k) == null) continue;
+                var at = File.GetLastWriteTimeUtc(SlotPath(k));
+                if (best < 0 || at > bestAt) { best = k; bestAt = at; }
+            }
+            return best;
+        }
+
+        // 칸 글: "N주차 N일 · K번째 방문자 · 저장 시각". 빈 칸은 "비어 있음"
+        // 가정: 전체 방문자 수(M)는 뺌 — 4차 회의 261201 안건 2 "방문자 수 표시는 뺀다" · C191 저장 위치 글과 같게
+        static string SlotText(SaveData s) => s == null ? "비어 있음" : $"{SaveWhere(s)} · {s.SavedAt}";
+
+        // 칸 목록 (save: 저장할 칸 고르기 = 칸 1~3 / 불러오기 = 자동 저장 + 칸 1~3). 메인 메뉴에서는 겹친 창, 게임 중에는 ESC 메뉴 안
+        // back: 뒤로 버튼 · 저장 뒤 돌아갈 곳
+        Transform _slotRoot; // 지금 떠 있는 칸 목록 (확인 실행용)
+        void ShowSlotList(bool save, Action back)
+        {
+            Transform host = _pause != null ? PauseFrame() : OpenOverlay();
+            if (_pause == null) _inMenu = true;
+            var panel = Ui.Box(host, "SlotPanel", 0.2f, 0.12f, 0.8f, 0.88f, Ui.Booth);
+            var t = panel.transform;
+            _slotRoot = t;
+            Ui.Label(t, "Title", 0.05f, 0.86f, 0.95f, 0.97f, save ? "저장할 칸 고르기" : "불러올 칸 고르기", 44, Ui.Light, TextAnchor.MiddleCenter);
+            int first = save ? 1 : 0;
+            float top = 0.83f, h = 0.14f, gap = 0.025f;
+            for (int k = first; k <= SlotCount; k++)
+            {
+                int slot = k;
+                var s = LoadSlot(k);
+                float y1 = top - (k - first) * (h + gap);
+                var b = Ui.Button(t, k == 0 ? "SlotAuto" : $"Slot{k}", 0.06f, y1 - h, 0.94f, y1, $"{SlotName(k)}    {SlotText(s)}",
+                    s == null ? new Color(0.28f, 0.28f, 0.3f) : new Color(0.25f, 0.35f, 0.55f), Color.white, 30,
+                    () => { if (save) PickSaveSlot(slot, back); else if (LoadSlot(slot) is SaveData ls) LoadFromSlot(ls); });
+                Ui.Shrink(b.GetComponentInChildren<Text>(), 20);
+                if (!save && s == null) { b.interactable = false; b.GetComponent<Image>().color = Ui.Disabled; }
+            }
+            _slotMsg = Ui.Shrink(Ui.Label(t, "SlotMsg", 0.05f, 0.15f, 0.95f, 0.24f, "", 26, Ui.Pick, TextAnchor.MiddleCenter), 20);
+            Ui.Button(t, "Back", 0.35f, 0.03f, 0.65f, 0.13f, "뒤로", new Color(0.35f, 0.3f, 0.3f), Color.white, 32, back);
+        }
+        Text _slotMsg;
+
+        // 저장할 칸을 고름: 빈 칸이면 바로 저장, 차 있으면 덮어쓸지 한 번 확인
+        void PickSaveSlot(int k, Action back)
+        {
+            var old = LoadSlot(k);
+            if (old == null) { SaveSlotNow(k, back); return; }
+            if (_pause == null) return;
+            var panel = Ui.Box(PauseFrame(), "ConfirmPanel", 0.3f, 0.3f, 0.7f, 0.7f, new Color(0.12f, 0.12f, 0.15f));
+            var t = panel.transform;
+            _slotRoot = t;
+            Ui.Shrink(Ui.Label(t, "Ask", 0.05f, 0.45f, 0.95f, 0.92f, $"{SlotName(k)}에 덮어쓸까요?\n지금: {SlotText(old)}", 30, Ui.Light, TextAnchor.MiddleCenter), 20);
+            Ui.Button(t, "Yes", 0.1f, 0.08f, 0.45f, 0.32f, "덮어쓰기", Ui.DenyRed, Color.white, 32, () => SaveSlotNow(k, back));
+            Ui.Button(t, "No", 0.55f, 0.08f, 0.9f, 0.32f, "취소", new Color(0.35f, 0.3f, 0.3f), Color.white, 32, () => ShowSlotList(true, back));
+        }
+
+        void SaveSlotNow(int k, Action back)
+        {
+            string where = ManualSave(k);
+            ShowSlotList(true, back);
+            if (_slotMsg == null) return;
+            _slotMsg.text = where != null ? $"{SlotName(k)}에 저장됨: {where}" : "저장하지 못함";
+            _slotMsg.color = where != null ? Ui.Pick : new Color(1f, 0.55f, 0.5f);
+            Play(_tick);
+        }
+
+        // 불러오기: 게임 중이면 대사 · 움직임 · 서류 · ESC 메뉴를 닫고 그 칸 지점부터
+        void LoadFromSlot(SaveData s)
+        {
+            ClosePause();
+            StopTalk();
+            StopWalk();
+            CloseDoc();
+            LoadGame(s);
         }
 
         void QuitGame()
@@ -649,15 +757,17 @@ namespace ProtocolSeoul.Game
             return s;
         }
 
-        // ESC 메뉴 "저장": 성공하면 저장한 곳 글자, 실패하면 null
-        string ManualSave()
+        // ESC 메뉴 "저장" → 칸 k (C196: 칸 1~3, 자동 저장 파일은 쓰지 않음): 성공하면 저장한 곳 글자, 실패하면 null
+        string ManualSave(int k)
         {
-            if (_savePath == null) return null;
-            var s = _lastSave ?? Snapshot(_visitors != null);
+            string path = SlotPath(k);
+            if (path == null) return null;
+            var src = _lastSave ?? Snapshot(_visitors != null);
+            var s = SaveData.FromJson(src.ToJson()); // 복사본 (_lastSave 시각을 바꾸지 않음)
             s.SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
-            try { s.Write(_savePath); }
+            try { s.Write(path); }
             catch (Exception ex) { Debug.LogWarning("[Save] 저장 실패: " + ex.Message); return null; }
-            Debug.Log($"[Save] 수동 저장 {SaveWhere(s)} → {_savePath}");
+            Debug.Log($"[Save] 수동 저장 {SlotName(k)} {SaveWhere(s)} → {path}");
             return SaveWhere(s);
         }
 
@@ -666,36 +776,64 @@ namespace ProtocolSeoul.Game
         // 서류가 확대돼 있으면 Esc는 예전처럼 서류부터 닫음. 메인 메뉴 · 일차 선택 화면에서는 열지 않음
         bool _escMenuOn = true;
         RectTransform _pause;
-        Text _pauseMsg;
+
+        // C196: ESC 메뉴 4버튼 (저장 · 불러오기 · 처음으로 · 나가기). 저장 · 불러오기는 메뉴 안에서 칸 고르기로 바뀜 (Esc: 칸 고르기 → 메뉴 → 닫기)
+        RectTransform _pauseFrame;
+        bool _pauseSub; // 칸 고르기 · 덮어쓰기 확인이 떠 있음
 
         void OpenPause()
         {
             if (_pause != null) return;
             _pause = (RectTransform)Ui.Box(_canvas, "EscMenu", 0, 0, 1, 1, Ui.Dim).transform;
-            var f = Frame(_pause);
-            var panel = Ui.Box(f, "Panel", 0.35f, 0.2f, 0.65f, 0.8f, Ui.Booth);
-            var t = panel.transform;
-            Ui.Label(t, "Title", 0.05f, 0.83f, 0.95f, 0.96f, "메뉴", 46, Ui.Light, TextAnchor.MiddleCenter);
-            Ui.Button(t, "Save", 0.15f, 0.64f, 0.85f, 0.78f, "저장", Ui.PassGreen, Color.white, 34, () =>
-            {
-                string where = ManualSave();
-                _pauseMsg.text = where != null ? $"저장됨: {where} ({DateTime.Now:HH:mm})" : "저장하지 못함";
-                _pauseMsg.color = where != null ? Ui.Pick : new Color(1f, 0.55f, 0.5f);
-                Play(_tick);
-            });
-            Ui.Button(t, "Home", 0.15f, 0.46f, 0.85f, 0.6f, "처음으로", new Color(0.25f, 0.35f, 0.55f), Color.white, 34, GoHome);
-            Ui.Button(t, "Quit", 0.15f, 0.28f, 0.85f, 0.42f, "나가기", new Color(0.35f, 0.3f, 0.3f), Color.white, 34, QuitGame);
-            _pauseMsg = Ui.Shrink(Ui.Label(t, "SaveMsg", 0.05f, 0.13f, 0.95f, 0.25f, "", 24, Ui.Pick, TextAnchor.MiddleCenter), 20);
-            Ui.Label(t, "Hint", 0.05f, 0.02f, 0.95f, 0.12f, "Esc: 게임으로 돌아가기", 22, new Color(0.7f, 0.7f, 0.7f), TextAnchor.MiddleCenter);
+            _pauseFrame = Frame(_pause);
+            ShowPauseMain();
             _pause.SetAsLastSibling();
             Time.timeScale = 0f;
+        }
+
+        // ESC 메뉴 판을 비우고 돌려줌 (지운 것은 바로 숨기고 떼어 냄 → 같은 프레임 버튼 찾기에 안 걸림)
+        RectTransform PauseFrame()
+        {
+            if (_pauseFrame == null) return null;
+            for (int i = _pauseFrame.childCount - 1; i >= 0; i--)
+            {
+                var c = _pauseFrame.GetChild(i);
+                c.gameObject.SetActive(false);
+                c.SetParent(null, false);
+                Destroy(c.gameObject);
+            }
+            _slotMsg = null;
+            _slotRoot = null;
+            _pauseSub = true;
+            return _pauseFrame;
+        }
+
+        void ShowPauseMain()
+        {
+            var f = PauseFrame();
+            if (f == null) return;
+            _pauseSub = false;
+            var panel = Ui.Box(f, "Panel", 0.35f, 0.16f, 0.65f, 0.84f, Ui.Booth);
+            var t = panel.transform;
+            Ui.Label(t, "Title", 0.05f, 0.86f, 0.95f, 0.97f, "메뉴", 46, Ui.Light, TextAnchor.MiddleCenter);
+            bool canSave = _savePath != null;
+            var save = Ui.Button(t, "Save", 0.15f, 0.7f, 0.85f, 0.82f, "저장", Ui.PassGreen, Color.white, 34, () => ShowSlotList(true, ShowPauseMain));
+            save.interactable = canSave;
+            var load = Ui.Button(t, "Load", 0.15f, 0.54f, 0.85f, 0.66f, "불러오기", new Color(0.3f, 0.4f, 0.45f), Color.white, 34, () => ShowSlotList(false, ShowPauseMain));
+            load.interactable = canSave;
+            Ui.Button(t, "Home", 0.15f, 0.38f, 0.85f, 0.5f, "처음으로", new Color(0.25f, 0.35f, 0.55f), Color.white, 34, GoHome);
+            Ui.Button(t, "Quit", 0.15f, 0.22f, 0.85f, 0.34f, "나가기", new Color(0.35f, 0.3f, 0.3f), Color.white, 34, QuitGame);
+            Ui.Label(t, "Hint", 0.05f, 0.03f, 0.95f, 0.15f, "Esc: 게임으로 돌아가기", 22, new Color(0.7f, 0.7f, 0.7f), TextAnchor.MiddleCenter);
         }
 
         void ClosePause()
         {
             if (_pause != null) Destroy(_pause.gameObject);
             _pause = null;
-            _pauseMsg = null;
+            _pauseFrame = null;
+            _pauseSub = false;
+            _slotMsg = null;
+            _slotRoot = null;
             Time.timeScale = 1f;
         }
 
@@ -758,7 +896,7 @@ namespace ProtocolSeoul.Game
             if (kb.tabKey.wasPressedThisFrame && free) SetLog(!LogOpen);
             if (kb.escapeKey.wasPressedThisFrame)
             {
-                if (_pause != null) ClosePause();
+                if (_pause != null) { if (_pauseSub) ShowPauseMain(); else ClosePause(); } // C196: 칸 고르기 → 메뉴 → 닫기
                 else if (_overlay == null && DocOpen) { CloseDoc(); Play(_tick); }
                 else if (_escMenuOn && !_inMenu) OpenPause();
             }
@@ -1300,8 +1438,9 @@ namespace ProtocolSeoul.Game
                 float ruleK = 1080f * 0.045f / rr.height; // 그림 px → 화면 기준 단위
                 float ry0 = 1f - (ReceivedArt.TopSlotY1 - rr.y) / rr.height, ry1 = 1f - (ReceivedArt.TopSlotY0 - rr.y) / rr.height;
                 _rule = Ui.Shrink(Ui.Label(ruleArea.transform, "Rule", 0, ry0, 1, ry1, "", 24, Ui.Pick, TextAnchor.MiddleLeft), 12);
-                _rule.rectTransform.offsetMin = new Vector2(bL * ruleK + 10, 1);
-                _rule.rectTransform.offsetMax = new Vector2(-(bR * ruleK + 8), -1);
+                // C191 (X23): 글자 상자 위아래를 날짜 칸처럼 5씩 크게 (전: 1씩 작게 → 자동 맞춤 18px, 20px 미만)
+                _rule.rectTransform.offsetMin = new Vector2(bL * ruleK + 10, -5);
+                _rule.rectTransform.offsetMax = new Vector2(-(bR * ruleK + 8), 5);
             }
             else
             {
@@ -2023,20 +2162,30 @@ namespace ProtocolSeoul.Game
                     //   칸 안쪽 전체에 라벨 한 줄 + 값 두 줄. C164: 라벨 19px → 칸을 x 1044~1418로 넓히고 라벨 20px 고정 (줄 바꿈 없음)
                     var lb = vit ? CertBox(1044, lockY[i, 0] + 4, 1418, lockY[i, 1] - 2)
                         : detailOpen ? CertBox(1044, lockY[i, 0] - 10, 1418, lockY[i, 1] + 10) // 라벨 두 줄 + 값 두 줄: 글자 칸은 칸 위아래 틈까지 (글자는 칸 안에 보임)
-                        : CertBox(1190, lockY[i, 0] + 20, 1405, lockY[i, 1] - 20);
+                        : CertBox(1052, lockY[i, 0] + 4, 1408, lockY[i, 1] - 4); // C201: 잠긴 칸 단계 이름 12~14px · (준비 중) 16px → 칸 안쪽 전체를 글자 칸으로 (20px)
                     var box = Ui.Rect(card, "Level" + i, lb.x, lb.y, lb.z, lb.w);
-                    float split = vit ? 0.64f : detailOpen ? 0.5f : 0.45f;
-                    if (open)
+                    float split = vit ? 0.64f : detailOpen ? 0.5f : 0.37f;
+                    // C201: 잠긴 칸도 열린 칸처럼 그림의 자물쇠 · 회색 글줄을 빈 금속 조각으로 덮고, 자물쇠는 같은 그림에서 잘라 (준비 중) 앞에 작게 다시 그림
                     {
-                        var plain = Ui.ArtPart(ReceivedArt.Name("cert", ReceivedArt.Cert), 1208, 226, 164, 28);
+                        // 잠긴 칸 덮개는 모서리 무늬가 없는 조각 (x 1190~1320) — 열린 칸 조각(~1372)은 오른쪽 위 모서리 무늬가 늘어나 세로 줄이 보임
+                        var plain = open ? Ui.ArtPart(ReceivedArt.Name("cert", ReceivedArt.Cert), 1208, 226, 164, 28)
+                            : Ui.ArtPart(ReceivedArt.Name("cert", ReceivedArt.Cert), 1190, 228, 130, 24);
                         var pb = CertBox(1050, lockY[i, 0] + 18, 1400, lockY[i, 1] - 18);
                         if (plain != null) Ui.Picture(card, "LockCover", pb.x, pb.y, pb.z, pb.w, plain);
                         box.SetAsLastSibling(); // 글자는 덮개 위
                     }
                     string label = vit ? "간이: 혈압·맥박·체온" : levels[i];
-                    var nameText = Ui.Shrink(Ui.Label(box, "Name", 0, split, 1, 0.98f, label, open ? 20 : 16, Ui.Light, TextAnchor.MiddleLeft), open ? 20 : 8);
+                    var nameText = Ui.Shrink(Ui.Label(box, "Name", 0, split, 1, 0.98f, label, 20, Ui.Light, TextAnchor.MiddleLeft), 20);
                     string soon = vit ? $"맥박 {Fmt.Pulse(c.Pulse)}\n혈압 {c.BloodPressure}" : CertLevelText(i, c);
-                    var soonText = Ui.Shrink(Ui.Label(box, "Soon", 0, 0.02f, 1, split, soon, vit ? 26 : open ? 20 : 16, open ? Ui.Light : Ui.Light * 0.8f, TextAnchor.MiddleLeft), open ? 20 : 8);
+                    float soonX = 0f;
+                    if (!open)
+                    {
+                        // 자물쇠 그림 (원본 x 1104~1176 · y 253~335, 칸마다 같은 모양) → 아래 줄 왼쪽
+                        var lockArt = Ui.ArtPart(ReceivedArt.Name("cert", ReceivedArt.Cert), 1104, 253, 72, 82);
+                        if (lockArt != null) { Ui.Picture(box, "Lock", 0f, 0.04f, 0.13f, split - 0.02f, lockArt).preserveAspect = true; soonX = 0.16f; }
+                        nameText.lineSpacing = 0.8f;
+                    }
+                    var soonText = Ui.Shrink(Ui.Label(box, "Soon", soonX, 0.02f, 1, split, soon, vit ? 26 : 20, open ? Ui.Light : Ui.Light * 0.8f, TextAnchor.MiddleLeft), 20);
                     if (vit) { nameText.color = Color.white; nameText.horizontalOverflow = HorizontalWrapMode.Overflow; soonText.lineSpacing = 0.85f; }
                     if (detailOpen)
                     {
@@ -6328,7 +6477,7 @@ namespace ProtocolSeoul.Game
         {
             Directory.CreateDirectory(dir);
             var log = new StringBuilder();
-            int fails = 0, n = 0, below = 0;
+            int fails = 0, n = 0, below = 0, cutAll = 0;
             const int MinPx = 20;
             void Expect(bool ok, string what) { if (!ok) fails++; log.AppendLine($"  {(ok ? "통과" : "실패")} — {what}"); }
             IEnumerator Shot(string name, float wait = 0.4f)
@@ -6347,8 +6496,21 @@ namespace ProtocolSeoul.Game
                 var texts = root.GetComponentsInChildren<Text>().Where(t => !string.IsNullOrEmpty(t.text)).ToList();
                 int low = texts.Count(t => Px(t) < MinPx);
                 below += low;
-                log.AppendLine($"  글자 크기 [{scene}] {texts.Count}개, {MinPx}px 미만 {low}개");
-                foreach (var t in texts) log.AppendLine($"    {(Px(t) < MinPx ? "미만 " : "")}{t.transform.parent.name}/{t.name} {Px(t)}px \"{t.text.Replace("\n", " / ")}\"");
+                int cut = texts.Count(Cut);
+                cutAll += cut;
+                log.AppendLine($"  글자 크기 [{scene}] {texts.Count}개, {MinPx}px 미만 {low}개, 잘림 {cut}개");
+                foreach (var t in texts) log.AppendLine($"    {(Px(t) < MinPx ? "미만 " : "")}{(Cut(t) ? "잘림 " : "")}{t.transform.parent.name}/{t.name} {Px(t)}px \"{t.text.Replace("\n", " / ")}\"");
+            }
+            // C201: 칸 밖 넘침 = 줄인 크기로 다시 잰 글자 높이가 칸 높이보다 큼 (자동 맞춤 글자만, DbTabCheckRun의 Cut과 같은 식)
+            static bool Cut(Text t)
+            {
+                if (!t.resizeTextForBestFit) return false;
+                var r = t.rectTransform.rect;
+                var set = t.GetGenerationSettings(r.size);
+                set.resizeTextForBestFit = false;
+                float scale = t.pixelsPerUnit > 0 ? t.pixelsPerUnit : 1f;
+                set.fontSize = t.cachedTextGenerator.fontSizeUsedForBestFit > 0 ? Mathf.RoundToInt(t.cachedTextGenerator.fontSizeUsedForBestFit / scale) : t.fontSize;
+                return t.cachedTextGeneratorForLayout.GetPreferredHeight(t.text, set) / scale > r.height + 0.5f; // C201: 0.5px만 봐줌 (2px 봐주면 (준비 중) 한 줄이 통째로 안 보여도 안 잡힘)
             }
             bool HasStampArt(Transform root) => root != null && root.GetComponentsInChildren<RectTransform>().Any(r => r.name == "StampArt");
             int argDay = ArgInt("-day", 0), argVisitor = ArgInt("-visitor", 0);
@@ -6464,7 +6626,7 @@ namespace ProtocolSeoul.Game
                     Expect(smallArt == passStamp && passArt == passStamp && certArt == certStamp && smallCover == (v.Cert != null && !certStamp), $"도장 {tag}: 도장 있으면 도장 이미지 보임, 없으면 안 보임 (버그 2)");
                 }
             }
-            log.AppendLine($"글자 {MinPx}px 미만 합계 {below}개");
+            log.AppendLine($"글자 {MinPx}px 미만 합계 {below}개 · 잘림 합계 {cutAll}개");
             log.AppendLine($"실패 {fails}건");
             File.WriteAllText(Path.Combine(dir, "judgecheck_log.txt"), log.ToString());
             if (stay) yield break;
@@ -6960,7 +7122,7 @@ namespace ProtocolSeoul.Game
                         string pickLine = _inspectLine.text;
                         string key = v.Reason + when;
                         bool shoot = one || !shotKeys.Contains(key);
-                        if (shoot && !fontsDone) Fonts($"{d}일차 매뉴얼 (항목 고름) · 테이블 덮개 · 안내 줄", _termContent, _contrastCatch.transform, _inspectLine.transform);
+                        if (shoot && !fontsDone) { yield return null; Fonts($"{d}일차 매뉴얼 (항목 고름) · 테이블 덮개 · 안내 줄", _termContent, _contrastCatch.transform, _inspectLine.transform); } // 한 프레임 기다림: RebuildTerminal이 지운 DB 칸(프레임 끝에 사라짐)을 재지 않게
                         _contrastCatch.GetComponent<Button>().onClick.Invoke();
                         string line = _inspectLine.text, note = Note();
                         bool ok = picked && exp.Found && Rules.Item(exp.Reason) == Rules.Item(v.Reason)
@@ -7131,14 +7293,17 @@ namespace ProtocolSeoul.Game
                 yield return Shot("esc_menu");
                 if (stay) { File.WriteAllText(logPath, log.ToString()); yield break; }
 
+                // C196: 저장 → 칸 고르기 → 칸 1 (빈 칸 → 바로 저장) → 뒤로 → 처음으로
                 Press(_pause, "Save");
-                var saved = SaveData.Load(_savePath);
+                Press(_slotRoot, "Slot1");
+                var saved = LoadSlot(1);
                 Expect(saved != null && saved.DayIndex == _dayIndex && saved.InDay && saved.VisitorIndex == _vi && saved.Seed == _seed,
-                    $"저장 → 파일 {SaveDataText(saved)}");
-                log.AppendLine("  저장 문구: " + _pauseMsg?.text);
-                if (File.Exists(_savePath)) log.AppendLine("  저장 파일: " + File.ReadAllText(_savePath).Replace("\n", " "));
-                Fonts("ESC 메뉴 (저장 뒤)", _pause);
+                    $"저장 → 칸 1 파일 {SaveDataText(saved)}");
+                log.AppendLine("  저장 문구: " + _slotMsg?.text);
+                if (File.Exists(SlotPath(1))) log.AppendLine("  저장 파일: " + File.ReadAllText(SlotPath(1)).Replace("\n", " "));
+                Fonts("ESC 메뉴 (저장 뒤 칸 목록)", _pause);
                 yield return Shot("esc_saved");
+                Press(_slotRoot, "Back");
 
                 Press(_pause, "Home");
                 yield return null;
@@ -7191,6 +7356,267 @@ namespace ProtocolSeoul.Game
         }
 
         static string SaveDataText(SaveData s) => s == null ? "없음" : $"{SaveWhere(s)} · seed {s.Seed} · 저장 {s.SavedAt}";
+
+        // ───────────── C196 저장 칸 여러 개 · 불러오기 확인 (-slotcheck <폴더>) ─────────────
+        // 같은 폴더로 두 번 실행 (저장 파일 <폴더>/save.json · save_slot1~3.json). 폴더에 저장 칸 파일이 없으면 실행 1, 있으면 실행 2
+        //   1번: 메인 메뉴(4버튼) → 새 게임 → N일차 K번째 방문자 → Esc → 저장 → 칸 1 → 방문자 처리(자동 저장) → 칸 1 그대로?
+        //        → K2번째 방문자 → 저장 → 칸 2 → 칸 1 덮어쓰기 확인 → 취소 → 방문자 처리(자동 저장) → 칸 1 · 2 그대로?
+        //        → Esc → 불러오기 → 칸 1 (같은 일차 · 방문자 번호 · 순서) → Esc → 불러오기 → 칸 2 (다른 지점) → 처음으로
+        //        → 메인 메뉴 이어 하기 = 가장 최근(자동 저장) → 메인 메뉴 불러오기 → 칸 2 → Esc → 나가기
+        //   2번: 다시 켬 → 메인 메뉴 불러오기 → 칸 1 · 칸 2 각각 저장 때와 같은 지점인지
+        // 한 장면 (E9): -day N -visitor K -visitor2 K2 (기본 2일차 2번째 · 4번째). -stay: 실행 1에서 저장 칸 고르기 화면을 연 채 멈춤
+        // 글자 크기 목록 (X23, 기준 20px): 메인 메뉴 · 불러오기 칸 목록 · ESC 메뉴 · 저장 칸 고르기 · 덮어쓰기 확인
+        IEnumerator SlotCheckRun(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            int fails = 0, below = 0;
+            const int MinPx = 20;
+            int argDay = Mathf.Clamp(ArgInt("-day", 2), 1, _days.Count);
+            int k1 = Mathf.Max(1, ArgInt("-visitor", 2));
+            int k2 = Mathf.Max(k1 + 1, ArgInt("-visitor2", k1 + 2));
+            bool stay = Array.IndexOf(Environment.GetCommandLineArgs(), "-stay") >= 0;
+            string statePath = Path.Combine(dir, "slotcheck_state.txt");
+            string logPath = Path.Combine(dir, "slotcheck_log.txt");
+            bool second = LoadSlot(1) != null || LoadSlot(2) != null;
+            string tag = second ? "2" : "1";
+            int n = 0;
+            IEnumerator Shot(string name, float wait = 0.4f)
+            {
+                yield return new WaitForSecondsRealtime(wait);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"run{tag}_{++n:00}_{name}.png"));
+                log.AppendLine($"  shot run{tag}_{n:00}_{name}");
+                yield return null;
+            }
+            void Expect(bool ok, string what) { if (!ok) fails++; log.AppendLine($"  {(ok ? "통과" : "실패")} — {what}"); }
+            static int Px(Text t) => Mathf.RoundToInt((t.resizeTextForBestFit ? t.cachedTextGenerator.fontSizeUsedForBestFit / (t.pixelsPerUnit > 0 ? t.pixelsPerUnit : 1f) : t.fontSize) * t.transform.lossyScale.y);
+            void Fonts(string scene, Transform root)
+            {
+                Canvas.ForceUpdateCanvases();
+                if (root == null) { log.AppendLine($"  글자 크기 [{scene}] 화면 없음"); return; }
+                var texts = root.GetComponentsInChildren<Text>().Where(t => !string.IsNullOrEmpty(t.text)).ToList();
+                int low = texts.Count(t => Px(t) < MinPx);
+                below += low;
+                log.AppendLine($"  글자 크기 [{scene}] {texts.Count}개, {MinPx}px 미만 {low}개");
+                foreach (var t in texts) log.AppendLine($"    {(Px(t) < MinPx ? "미만 " : "")}{t.transform.parent.name}/{t.name} {Px(t)}px \"{t.text.Replace("\n", " / ")}\"");
+            }
+            Button Find(Transform root, string name) => root == null ? null : root.GetComponentsInChildren<Button>().FirstOrDefault(b => b.name == name);
+            string Buttons(Transform root) => root == null ? "" : string.Join(", ", root.GetComponentsInChildren<Button>().Select(b => $"{b.name}=\"{b.GetComponentInChildren<Text>()?.text}\"{(b.interactable ? "" : "(꺼짐)")}"));
+            void Press(Transform root, string name)
+            {
+                var b = Find(root, name);
+                log.AppendLine($"  누름 {name}{(b == null ? " (버튼 없음)" : b.interactable ? "" : " (꺼짐)")}");
+                if (b != null && b.interactable) b.onClick.Invoke();
+            }
+            string Order() => _visitors == null ? "" : string.Join(" | ", _visitors.Select((v, i) => $"{i + 1}:{Who(v)}:{Name(v.Correct)}"));
+            string Point() => $"{_dayIndex}|{_vi}|{_seed}|{_ledger.CorrectCount}|{_ledger.Mistakes}";
+            string PointText(string p) { var a = p.Split('|'); return a.Length < 5 ? p : $"{Fmt.DayName(int.Parse(a[0]) + 1)} {int.Parse(a[1]) + 1}번째 방문자 · seed {a[2]} · 정답 {a[3]} 실수 {a[4]}"; }
+            string File1() => File.Exists(SlotPath(1)) ? File.ReadAllText(SlotPath(1)) : "";
+            string File2() => File.Exists(SlotPath(2)) ? File.ReadAllText(SlotPath(2)) : "";
+            IEnumerator EscKey(bool down)
+            {
+                var kb = Keyboard.current;
+                if (kb == null) yield break;
+                InputSystem.QueueStateEvent(kb, down ? new UnityEngine.InputSystem.LowLevel.KeyboardState(Key.Escape) : new UnityEngine.InputSystem.LowLevel.KeyboardState());
+                yield return null; yield return null;
+            }
+            // 실제 Esc 키로 ESC 메뉴 열기 (안 먹으면 함수로 열고 기록)
+            IEnumerator OpenEsc()
+            {
+                yield return EscKey(true); yield return EscKey(false);
+                if (_pause == null) { log.AppendLine("  Esc 키 입력이 안 먹음 → ESC 메뉴를 함수로 엶"); OpenPause(); }
+            }
+            // 실제 Esc 키로 ESC 메뉴 닫기 (칸 고르기면 메뉴로 → 한 번 더)
+            IEnumerator CloseEsc()
+            {
+                for (int i = 0; i < 2 && _pause != null; i++) { yield return EscKey(true); yield return EscKey(false); }
+                if (_pause != null) { log.AppendLine("  Esc 키 입력이 안 먹음 → ESC 메뉴를 함수로 닫음"); ClosePause(); }
+            }
+            // 방문자를 정답으로 처리하며 target번째(0부터) 방문자까지 (대사는 넘김). 처리할 때마다 자동 저장됨
+            IEnumerator GoTo(int target)
+            {
+                for (int guard = 0; guard < 3000 && _overlay == null && _vi < target && _vi < _visitors.Count - 1; guard++)
+                {
+                    if (_talking) { _talkSkip = true; yield return null; continue; }
+                    if (!_decided) Decide(V.Correct);
+                    Next();
+                    yield return null;
+                }
+            }
+            IEnumerator LoadSlotFromEsc(int k)
+            {
+                yield return OpenEsc();
+                Press(_pause, "Load");
+                Expect(_pauseSub && Find(_slotRoot, "SlotAuto") != null && Find(_slotRoot, $"Slot{k}") is { interactable: true }, $"ESC 메뉴 불러오기 → 칸 목록 (자동 저장 · 칸 1~3), 칸 {k} 켜짐");
+                Press(_slotRoot, $"Slot{k}");
+                yield return null;
+            }
+
+            yield return null; yield return null;
+            log.AppendLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] 실행 {tag} / 화면 {Screen.width}x{Screen.height} / 자동 저장 {_savePath} / 목표 {argDay}일차 칸 1 = {k1}번째 · 칸 2 = {k2}번째 방문자");
+            log.AppendLine("  메인 메뉴 버튼: " + Buttons(_overlay));
+            Expect(new[] { "NewGame", "Continue", "Load", "Quit" }.All(b => Find(_overlay, b) != null) && _overlay.GetComponentsInChildren<Button>().Length == 4,
+                "메인 메뉴 4버튼 (새 게임 · 이어 하기 · 불러오기 · 종료)");
+
+            if (!second)
+            {
+                Expect(Find(_overlay, "Load") is { interactable: false } && Find(_overlay, "Continue") is { interactable: false }, "저장 없음 → 이어 하기 · 불러오기 꺼짐");
+                Fonts("메인 메뉴 (저장 없음)", _overlay);
+                yield return Shot("main_menu_no_save");
+                Press(_overlay, "NewGame");
+                Press(_overlay, $"Day{argDay}");
+                Press(_overlay, "Start");
+                yield return GoTo(k1 - 1);
+                Expect(_overlay == null && _vi == k1 - 1, $"{argDay}일차 {k1}번째 방문자 도착 (지금 {_vi + 1}번째)");
+                string order = Order(), p1 = Point();
+                log.AppendLine("  방문자 순서: " + order);
+                yield return Shot("slot1_point", DropTime + DropStagger * 3 + 0.3f);
+
+                // ESC 메뉴 (4버튼) → 저장 → 칸 고르기 → 칸 1
+                yield return OpenEsc();
+                log.AppendLine("  ESC 메뉴 버튼: " + Buttons(_pause));
+                Expect(_pause != null && Time.timeScale == 0f && new[] { "Save", "Load", "Home", "Quit" }.All(b => Find(_pause, b) != null) && _pause.GetComponentsInChildren<Button>().Length == 4,
+                    "Esc → ESC 메뉴 4버튼 (저장 · 불러오기 · 처음으로 · 나가기) · 시간 멈춤");
+                Fonts("ESC 메뉴", _pause);
+                yield return Shot("esc_menu");
+                Press(_pause, "Save");
+                log.AppendLine("  저장 칸 고르기 버튼: " + Buttons(_slotRoot));
+                Expect(_pauseSub && Find(_slotRoot, "Slot1") != null && Find(_slotRoot, "Slot3") != null && Find(_slotRoot, "SlotAuto") == null, "저장 → 칸 고르기 (칸 1~3, 자동 저장 칸 없음)");
+                Fonts("저장 칸 고르기 (빈 칸)", _pause);
+                yield return Shot("save_slot_pick");
+                if (stay) { File.WriteAllText(logPath, log.ToString()); yield break; }
+                Press(_slotRoot, "Slot1");
+                var s1 = LoadSlot(1);
+                Expect(s1 != null && s1.DayIndex == _dayIndex && s1.InDay && s1.VisitorIndex == k1 - 1 && s1.Seed == _seed, $"칸 1 저장 → {SaveDataText(s1)}");
+                log.AppendLine("  저장 문구: " + _slotMsg?.text);
+                Fonts("저장 칸 고르기 (칸 1 저장 뒤)", _pause);
+                yield return Shot("slot1_saved");
+                string f1 = File1();
+                var autoBefore = LoadSlot(0);
+
+                // 방문자 처리 → 자동 저장 → 칸 1 그대로
+                yield return CloseEsc();
+                Expect(_pause == null && Time.timeScale == 1f, "Esc 두 번 → 칸 고르기 → 메뉴 → 닫힘");
+                yield return GoTo(k1);
+                var auto1 = LoadSlot(0);
+                Expect(auto1 != null && auto1.InDay && auto1.VisitorIndex == k1 && auto1.DayIndex == argDay - 1, $"방문자 처리 → 자동 저장 발생 (자동 저장 {SaveDataText(autoBefore)} → {SaveDataText(auto1)})");
+                Expect(File1() == f1, "자동 저장 뒤 칸 1 내용 그대로");
+
+                // K2번째 방문자 → 칸 2
+                yield return GoTo(k2 - 1);
+                Expect(_overlay == null && _vi == k2 - 1, $"{argDay}일차 {k2}번째 방문자 도착 (지금 {_vi + 1}번째)");
+                string order2 = Order(), p2 = Point();
+                yield return OpenEsc();
+                Press(_pause, "Save");
+                Press(_slotRoot, "Slot2");
+                var s2 = LoadSlot(2);
+                Expect(s2 != null && s2.VisitorIndex == k2 - 1 && s2.DayIndex == _dayIndex, $"칸 2 저장 → {SaveDataText(s2)}");
+                Expect(File1() == f1, "칸 2 저장 뒤 칸 1 내용 그대로");
+                string f2 = File2();
+                // 차 있는 칸 1 → 덮어쓰기 확인 → 취소
+                Press(_slotRoot, "Slot1");
+                Expect(Find(_slotRoot, "Yes") != null && Find(_slotRoot, "No") != null, "차 있는 칸 1 → 덮어쓰기 확인 (덮어쓰기 · 취소)");
+                Fonts("덮어쓰기 확인", _pause);
+                yield return Shot("overwrite_confirm");
+                Press(_slotRoot, "No");
+                Expect(File1() == f1 && Find(_slotRoot, "Slot1") != null, "취소 → 칸 1 그대로 · 칸 고르기로 돌아옴");
+                Fonts("저장 칸 고르기 (칸 1 · 2 찬 뒤)", _pause);
+                yield return Shot("save_slot_pick_filled");
+                yield return CloseEsc();
+
+                // 방문자 처리 → 자동 저장 → 칸 1 · 2 그대로
+                yield return GoTo(k2);
+                var auto2 = LoadSlot(0);
+                Expect(auto2 != null && auto2.VisitorIndex == k2, $"방문자 처리 → 자동 저장 발생 ({SaveDataText(auto2)})");
+                Expect(File1() == f1 && File2() == f2, "자동 저장 뒤 칸 1 · 칸 2 내용 그대로");
+                log.AppendLine("  칸 1 파일: " + f1.Replace("\n", " "));
+                log.AppendLine("  칸 2 파일: " + f2.Replace("\n", " "));
+
+                // 게임 중 ESC 메뉴 불러오기 → 칸 1
+                yield return OpenEsc();
+                Press(_pause, "Load");
+                Fonts("불러오기 칸 목록 (게임 중)", _pause);
+                yield return Shot("esc_load_list");
+                Press(_slotRoot, "Slot1");
+                yield return null;
+                Expect(_pause == null && _overlay == null && Time.timeScale == 1f, "칸 1 불러오기 → ESC 메뉴 닫힘 · 게임 화면");
+                Expect(Point() == p1, $"칸 1 불러오기 → 같은 일차 · 방문자 번호 · 판정 수 (저장 {PointText(p1)} / 지금 {PointText(Point())})");
+                Expect(Order() == order, "칸 1 불러오기 → 같은 방문자 순서");
+                yield return Shot("after_load_slot1", DropTime + DropStagger * 3 + 0.3f);
+
+                // 칸 2 → 다른 지점
+                yield return LoadSlotFromEsc(2);
+                Expect(Point() == p2 && Order() == order2, $"칸 2 불러오기 → 칸 2 지점 (저장 {PointText(p2)} / 지금 {PointText(Point())})");
+                Expect(p1 != p2, $"칸 1 · 칸 2 서로 다른 지점 ({PointText(p1)} ≠ {PointText(p2)})");
+                yield return Shot("after_load_slot2", DropTime + DropStagger * 3 + 0.3f);
+                Expect(File1() == f1 && File2() == f2, "불러오기 뒤 칸 1 · 칸 2 내용 그대로");
+
+                // 처음으로 → 메인 메뉴 이어 하기 = 가장 최근 저장 (자동 저장)
+                yield return OpenEsc();
+                Press(_pause, "Home");
+                yield return null;
+                int latest = LatestSlot();
+                var where = _overlay?.GetComponentsInChildren<Text>().FirstOrDefault(t => t.name == "Where")?.text ?? "";
+                log.AppendLine($"  메인 메뉴 이어 하기 글: \"{where.Replace("\n", " / ")}\" / 가장 최근 {SlotName(latest)}");
+                Expect(latest == 0 && where.Contains("자동 저장") && Find(_overlay, "Continue") is { interactable: true } && Find(_overlay, "Load") is { interactable: true },
+                    "메인 메뉴: 이어 하기 = 가장 최근 (자동 저장) · 불러오기 켜짐");
+                Fonts("메인 메뉴 (저장 있음)", _overlay);
+                yield return Shot("main_menu_saved");
+                Press(_overlay, "Load");
+                log.AppendLine("  불러오기 칸 목록: " + Buttons(_slotRoot));
+                Expect(Find(_slotRoot, "SlotAuto") is { interactable: true } && Find(_slotRoot, "Slot1") is { interactable: true } && Find(_slotRoot, "Slot2") is { interactable: true } && Find(_slotRoot, "Slot3") is { interactable: false },
+                    "메인 메뉴 불러오기 → 칸 목록 (자동 · 칸 1 · 칸 2 켜짐, 빈 칸 3 꺼짐 \"비어 있음\")");
+                Fonts("불러오기 칸 목록 (메인 메뉴)", _overlay);
+                yield return Shot("main_load_list");
+                Press(_slotRoot, "Back");
+                Expect(Find(_overlay, "NewGame") != null, "칸 목록 뒤로 → 메인 메뉴");
+                Press(_overlay, "Load");
+                Press(_slotRoot, "Slot2");
+                yield return null;
+                Expect(_overlay == null && Point() == p2 && Order() == order2, $"메인 메뉴 불러오기 칸 2 → {PointText(Point())}");
+
+                File.WriteAllText(statePath, $"{p1}\n{order}\n{p2}\n{order2}\n");
+                yield return OpenEsc();
+                log.AppendLine($"  나가기 누름 → 게임 종료 (다음 실행 2에서 칸 1 · 2 다시 확인) / 실패 {fails}건 / 글자 {MinPx}px 미만 {below}개");
+                File.WriteAllText(logPath, log.ToString());
+                Press(_pause, "Quit");
+                yield break;
+            }
+
+            // ── 실행 2: 다시 켬 → 메인 메뉴 불러오기 → 칸 1 · 칸 2 ──
+            string[] prev = File.Exists(statePath) ? File.ReadAllLines(statePath) : Array.Empty<string>();
+            Expect(prev.Length >= 4, "slotcheck_state.txt 있음 (실행 1을 같은 폴더로 먼저)");
+            Fonts("메인 메뉴 (다시 켬)", _overlay);
+            yield return Shot("restart_main_menu");
+            Press(_overlay, "Load");
+            Fonts("불러오기 칸 목록 (다시 켬)", _overlay);
+            yield return Shot("restart_load_list");
+            Press(_slotRoot, "Slot1");
+            yield return null;
+            if (prev.Length >= 4)
+                Expect(Point() == prev[0] && Order() == prev[1], $"다시 켬 → 칸 1 불러오기 → 같은 지점 (저장 {PointText(prev[0])} / 지금 {PointText(Point())}) · 같은 순서");
+            yield return Shot("restart_slot1", DropTime + DropStagger * 3 + 0.3f);
+            yield return LoadSlotFromEsc(2);
+            if (prev.Length >= 4)
+                Expect(Point() == prev[2] && Order() == prev[3], $"칸 2 불러오기 → 같은 지점 (저장 {PointText(prev[2])} / 지금 {PointText(Point())}) · 같은 순서");
+            yield return Shot("restart_slot2", DropTime + DropStagger * 3 + 0.3f);
+            // 차 있는 칸 1에 칸 2 지점을 덮어쓰기 (확인 → 덮어쓰기)
+            yield return OpenEsc();
+            Press(_pause, "Save");
+            Press(_slotRoot, "Slot1");
+            Press(_slotRoot, "Yes");
+            var over = LoadSlot(1);
+            Expect(prev.Length >= 4 && over != null && over.VisitorIndex.ToString() == prev[2].Split('|')[1] && _slotMsg != null && _slotMsg.text.StartsWith("칸 1에 저장됨"),
+                $"칸 1 덮어쓰기 확인 → 덮어쓰기 → 칸 1 = {SaveDataText(over)}");
+            yield return Shot("restart_overwrite_slot1");
+            Press(_slotRoot, "Back");
+            Press(_pause, "Home");
+            yield return null;
+            log.AppendLine($"  메인 메뉴 종료 누름 / 실패 {fails}건 / 글자 {MinPx}px 미만 {below}개");
+            File.AppendAllText(logPath, log.ToString());
+            Press(_overlay, "Quit");
+        }
 
         static string ArgStr(string key)
         {
