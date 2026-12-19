@@ -43,8 +43,12 @@ namespace ProtocolSeoul
         public bool HasPermit => Has(ErrorKind.EntryMissing) || Has(ErrorKind.EntryNameMismatch) || Has(ErrorKind.EntryReasonDenied) || Has(ErrorKind.EntryDestMismatch);
         // 위조 판별: 5일차~
         public bool HasForgery => Has(ErrorKind.ForgedStamp) || Has(ErrorKind.CertStampForged);
-        // 2주차 (C146) — 검역소견서(간이) 체온 · 맥박 · 혈압 칸: 6일차~
-        public bool HasVitals => Has(ErrorKind.TempFever) || Has(ErrorKind.TempKill) || Has(ErrorKind.PulseDeny) || Has(ErrorKind.PulseKill) || Has(ErrorKind.BpDeny) || Has(ErrorKind.BpKill);
+        // 2주차 — 검역소견서(간이) 검사. C207 (윤신재 확정 초안 6-1): 체온 7일차~ · 맥박 9일차~ · 혈압 10일차~ (전에는 6일차에 셋 다)
+        public bool HasTemp => Has(ErrorKind.TempFever) || Has(ErrorKind.TempKill);
+        public bool HasPulse => Has(ErrorKind.PulseDeny) || Has(ErrorKind.PulseKill);
+        public bool HasBp => Has(ErrorKind.BpDeny) || Has(ErrorKind.BpKill);
+        // 간이 검사 칸이 열린 날 (체온 · 맥박 · 혈압 중 하나라도)
+        public bool HasVitals => HasTemp || HasPulse || HasBp;
         // 검역소견서 검사날짜가 오늘이어야 함: 2일차~ (회신 261202, C178)
         public bool CertToday => Has(ErrorKind.CertNotToday);
         // 범죄DB (죄명 · 처분 결과 표시, 폭력 → 사살): 9일차~
@@ -52,37 +56,52 @@ namespace ProtocolSeoul
         // 정밀 검역소견서 (서울지역 외 사람): 10일차~
         public bool HasDetail => Has(ErrorKind.DetailMissing) || Has(ErrorKind.DetailNameMismatch) || Has(ErrorKind.DetailNotToday) || Has(ErrorKind.LungNoise);
 
-        // 임시통행증 글줄. 생년월일은 모든 일차 (C060 가정: 2일차~ 목록에 없는 것을 뺀 근거로 보지 않음). 범죄기록은 2일차~ (스토리 261122)
-        public Field[] PassFields => HasDatabase
+        // 임시통행증 글줄. 생년월일은 모든 일차 (C060 가정: 2일차~ 목록에 없는 것을 뺀 근거로 보지 않음).
+        // 범죄기록은 범죄 이력 거부가 켜진 날~ (C207 초안 6-1 "4일 범죄 이력 거부 (DB 범죄기록 칸)". 전에는 2일차~, 스토리 261122)
+        public Field[] PassFields => Has(ErrorKind.CriminalRecord)
             ? new[] { Field.Name, Field.ResidentId, Field.BirthDate, Field.Address, Field.CriminalRecord, Field.IssueDate }
             : new[] { Field.Name, Field.ResidentId, Field.BirthDate, Field.Address, Field.IssueDate };
 
-        // 기본 5일 (에셋이 없을 때·테스트용). 규칙이 하루에 하나씩 늘어남 (페이퍼 플리즈 방식, 보고서 "날짜별 규칙 추가")
-        // 5일차 안내 글: 스토리 261122 5일차 글머리 그대로 + 마지막 줄은 3·4일차와 같은 가정 줄
-        public const string Day5Briefing = "위조서류를 발견한 정부는 DB에 위조문서 규칙을 추가\n신고 버튼 활성화 (문서위조는 범죄)\n임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n입성 사유서 (이름, 사유)\n3일차 입성사유 허용 : 공격적이지 않으면 허용\n위조문서 판별\n검역 소견서 필수 (이름이 DB와 일치 · 검사일 오늘) · DB에 범죄 이력이 있으면 거부";
+        // 기본 10일 (Resources/Days/Day1~10.asset이 없을 때 · ProjectSetup.ResetDays가 에셋에 다시 씀). 규칙이 하루에 하나씩 늘어남 (페이퍼 플리즈 방식)
+        // C207: 윤신재 확정 초안 4차 과제 6-1 "요소 분배" (2026-12-19, 12/02 답 · 전 빌드 규칙보다 우선)
+        //   1주차 1일 임시통행증 · 얼굴, 서울 사람만 / 2일 주민등록 DB, 모든 도시 / 3일 입성 사유서 / 4일 범죄 이력 거부 / 5일 위조문서 · 신고
+        //   2주차 1일 검역 소견서 서류 확인 (있는가 · 이름 · 검사일) / 2일 체온 / 3일 온도계 / 4일 맥박 / 5일 혈압
+        // 입성 사유 허용 5개 (초안 6-2)
+        public const string ReasonLine = "입성 사유 허용: 가족 합류 · 의료 치료 · 배정 근무 · 거주지 귀환 · 배급품 수령";
+        // 검역 소견서 일차 안내 (초안 6-3 "일차 안내" 수정 문구 그대로)
+        public const string CertBriefLine = "검역 소견서 필수 (오늘 검사한 것만)";
+        // 체온 기준 (초안 6-3 "규칙 및 매뉴얼" 수정 문구 그대로. 저체온 구간은 초안에 없어 방문자에게 심지 않음, C207 가정)
+        public const string TempLine = "체온 36.0 ~ 37.0 통과 / 37.1 ~ 39.9 거부 / 40.0 이상 사살";
+        public const string PulseLine = "맥박: 60 ~ 100 통과 · 40 ~ 59, 101 ~ 140 거부 · 39 이하, 141 이상 사살";
+        public const string BpLine = "혈압 (앞 숫자): 90 ~ 139 통과 · 70 ~ 89, 140 ~ 179 거부 · 69 이하, 180 이상 사살";
+        // C213: 매뉴얼 표 줄 (부분 · 설명 · 판단 중 설명 칸). 위 기준 줄 값 그대로, 괄호 없이 거부 줄 · 사살 줄로 나눔
+        public const string TempDenyRow = "체온 37.1 ~ 39.9", TempKillRow = "체온 40.0 이상";
+        public const string PulseDenyRow = "맥박 40 ~ 59, 101 ~ 140", PulseKillRow = "맥박 39 이하, 141 이상";
+        public const string BpDenyRow = "혈압 앞 숫자 70 ~ 89, 140 ~ 179", BpKillRow = "혈압 앞 숫자 69 이하, 180 이상";
+        // 5일차 안내 글: 스토리 261122 5일차 글머리 + 초안 6-1 분배 (검역 소견서는 2주차 1일~ 이라 뺌)
+        public const string Day5Briefing = "위조서류를 발견한 정부는 DB에 위조문서 규칙을 추가\n신고 버튼 활성화 (문서위조는 범죄)\n임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n입성 사유서 (이름, 사유)\n" + ReasonLine + "\n위조문서 판별 (선별소 도장)\nDB에 범죄 이력이 있으면 거부";
 
         public static List<DayConfig> Defaults()
         {
-            // Resources/Days/Day1~5.asset과 같은 규칙 (1주차 스토리 261122 "일차별 확인 항목과 판정")
             var d1 = new[] { ErrorKind.OutsiderAppearance, ErrorKind.PassMissing, ErrorKind.PassDateWrong, ErrorKind.AgeMismatch, ErrorKind.PhotoMismatch, ErrorKind.SpokenNameMismatch, ErrorKind.NotSeoul };
-            // 검역 소견서는 2일차부터 (3차 회의록 261117 "2일차부터 검역 소견서 추가", C060)
-            // 1주차 검역 소견서는 서류 확인만: 있는가 · 이름이 DB와 같은가 · 검사날짜가 오늘인가 (윤신재 회신 261202, C178. 전에는 검사일 3일 이내)
-            var d2 = new List<ErrorKind> { ErrorKind.NotInDatabase, ErrorKind.IdDigitMismatch, ErrorKind.AddressMismatch, ErrorKind.OutsiderAppearance, ErrorKind.PassMissing, ErrorKind.PassDateWrong, ErrorKind.QuarantineMissing, ErrorKind.CertNameMismatch, ErrorKind.CertNotToday };
-            var d3 = new List<ErrorKind>(d2) { ErrorKind.CriminalRecord, ErrorKind.EntryMissing, ErrorKind.EntryNameMismatch, ErrorKind.EntryReasonDenied, ErrorKind.EntryDestMismatch };
-            var d5 = new List<ErrorKind>(d3) { ErrorKind.ForgedStamp, ErrorKind.CertStampForged };
+            // 2일차: DB 복구 · 모든 도시. 검역 소견서는 2주차 1일(6일차)로 옮김 (C207. 전에는 2일차~, 3차 회의록 261117)
+            var d2 = new List<ErrorKind> { ErrorKind.NotInDatabase, ErrorKind.IdDigitMismatch, ErrorKind.AddressMismatch, ErrorKind.OutsiderAppearance, ErrorKind.PassMissing, ErrorKind.PassDateWrong };
+            var d3 = new List<ErrorKind>(d2) { ErrorKind.EntryMissing, ErrorKind.EntryNameMismatch, ErrorKind.EntryReasonDenied, ErrorKind.EntryDestMismatch };
+            // 4일차: 범죄 이력 거부 (C207. 전에는 3일차~)
+            var d4 = new List<ErrorKind>(d3) { ErrorKind.CriminalRecord };
+            // 5일차: 위조문서 판별은 선별소 도장만 (검역 소견서가 아직 없음). 검역 소견서 도장 위조는 소견서가 나오는 6일차~ (C207 가정)
+            var d5 = new List<ErrorKind>(d4) { ErrorKind.ForgedStamp };
             var days = new List<DayConfig>
             {
-                Make(1, 6, 0.4f, "얼굴 · 임시통행증 확인 (주민등록 DB 없음)",
+                Make(1, 6, 0.4f, "얼굴 · 임시통행증 확인",
                     "통과, 거부, 사살 버튼 활성화\n주민등록 DB 없음\n얼굴과 임시통행증을 보고 판단", d1),
-                Make(2, 7, 0.45f, "+ DB 대조 (주민번호 · 이름 · 주소) · 모든 도시 사람 · 검역 소견서",
-                    "주민등록 DB 복구\n임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\nDB복구로 모든 도시 사람 받을 수 있음.\n검역 소견서 필수 (이름이 DB와 일치 · 검사일 오늘)", d2.ToArray()),
-                Make(3, 8, 0.5f, "+ 입성 사유서 · 범죄 이력 거부",
-                    "주민등록 DB 정상 가동\n임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n입성 사유서 (이름, 사유)\n3일차 입성사유 허용 : 공격적이지 않으면 허용\n검역 소견서 필수 (이름이 DB와 일치 · 검사일 오늘) · DB에 범죄 이력이 있으면 거부", d3.ToArray()),
-                // 4일차: 확인 항목은 3일차와 같음 (스토리 261122 "일차별 확인 항목과 판정" 표 4일차 열). 인원·오류 비율은 3일차와 같게 (가정)
-                Make(4, 8, 0.5f, "3일차와 같음 (입성 사유서 · 범죄 이력 거부)",
-                    "주민등록 DB 정상 가동\n임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n입성 사유서 (이름, 사유)\n3일차 입성사유 허용 : 공격적이지 않으면 허용\n검역 소견서 필수 (이름이 DB와 일치 · 검사일 오늘) · DB에 범죄 이력이 있으면 거부", d3.ToArray()),
-                // 5일차: 4일차 + 위조문서 판별 (선별소 도장 · 검역소견서 도장 → 신고), 신고 버튼 활성화 (스토리 261122 5일차 · 위조문서 판별 표). 인원·오류 비율은 4일차와 같게 (가정)
-                Make(5, 8, 0.5f, "+ 위조문서 판별 (선별소 · 검역소견서 도장) → 신고",
+                Make(2, 7, 0.45f, "+ DB 대조 · 모든 도시 사람",
+                    "주민등록 DB 복구\n임시통행증 (이름, 얼굴, 주민번호, 주소)\nDB복구로 모든 도시 사람 받을 수 있음.", d2.ToArray()),
+                Make(3, 8, 0.5f, "+ 입성 사유서",
+                    "주민등록 DB 정상 가동\n임시통행증 (이름, 얼굴, 주민번호, 주소)\n입성 사유서 (이름, 사유)\n" + ReasonLine, d3.ToArray()),
+                Make(4, 8, 0.5f, "+ 범죄DB: 범죄 이력 거부",
+                    "주민등록 DB 정상 가동\n임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n입성 사유서 (이름, 사유)\n" + ReasonLine + "\nDB에 범죄 이력이 있으면 거부", d4.ToArray()),
+                Make(5, 8, 0.5f, "+ 위조문서 판별 → 신고",
                     Day5Briefing, d5.ToArray()),
             };
             days[2].ScriptedVisitors = new List<string> { "kang", "jin" };
@@ -91,35 +110,36 @@ namespace ProtocolSeoul
             return days;
         }
 
-        // 2주차 6~10일차 (2주차 기획 원문 261130, C145 1절 규칙표, C146). 인원 · 오류 비율은 Week2Temp (임시값)
-        // 6일차: 5일차 + 검역소견서(간이) 이름 · 검사날짜 오늘 · 체온. 검사일 "3일 이내"는 원문 "오늘"로 바뀜 (QuarantineExpired 뺌)
-        // 7·8일차: + 온도계 / 9일차: + 범죄DB (폭력 → 사살) / 10일차: 9일차와 같음, 방문자 10명 (정밀 검역소견서 · 청진기는 3주차 이후, C188)
-        // 범죄이력 거부(3일차~)는 6~8일차에도 그대로 둠 (원문 6~8일차에 범죄 항목 없음 — 9일차 "모든 시민 거부"와 같은 판정이라 이어 둠, C145 X9 가정)
-        public const string Day6Briefing = "임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n입성 사유서 (이름, 사유)\n3일차 입성사유 허용 : 공격적이지 않으면 허용\n검역소견서 (간이) — 이름이 DB와 일치하는가? · 검사날짜가 오늘인가?\n체온: 36.0 ~ 37.0 통과 · 35.0 ~ 35.9, 37.1 ~ 39.9 거부 · 34.9 이하, 40.0 이상 사살\n맥박: 60 ~ 100 통과 · 40 ~ 59, 101 ~ 140 거부 · 39 이하, 141 이상 사살\n혈압 (앞 숫자): 90 ~ 139 통과 · 70 ~ 89, 140 ~ 179 거부 · 69 이하, 180 이상 사살\n사살이 하나라도 있으면 사살 · 거부가 하나라도 있으면 거부";
-        public const string Day7Briefing = "임시통행증 · 입성 사유서 · 검역소견서 (간이): 6일차와 같음\n온도계 (방문자 1명당 1회)\n체온이 37.1 ~ 39.9도 일때만 다시 검사하여 판별 가능.\n다시 검사하는 경우 정상온도로 되거나 - 통과 / 그대로이거나 - 거부 / 40.0 이상 - 사살";
-        public const string Day9Briefing = "임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n범죄DB 추가\n죄명과 처분 결과 표시 · 범죄이력이 있는 모든 시민 거부\n만약 폭력적인 행동을 할 경우 - 사살\n입성 사유서 · 검역소견서 (간이) · 온도계: 7일차와 같음";
+        // 2주차 6~10일차 (C207 초안 6-1). 인원 · 오류 비율은 Week2Temp (임시값)
+        // 6일차: 검역 소견서 서류 확인 (있는가 · 이름이 DB와 같은가 · 검사일 오늘) + 검역 소견서 도장 위조 / 7일차: + 체온 / 8일차: + 온도계
+        // 9일차: + 맥박 · 범죄DB (폭력 → 사살, 초안에 없어 전 규칙 그대로 둠) / 10일차: + 혈압 (정밀 검역소견서 · 청진기는 3주차 이후, C188)
+        public const string Day6Briefing = "임시통행증 · 입성 사유서: 5일차와 같음\n" + CertBriefLine + "\n검역 소견서 이름이 DB와 일치하는가?\n위조문서 판별에 검역 소견서 도장 추가";
+        public const string Day7Briefing = "임시통행증 · 입성 사유서 · 검역 소견서: 6일차와 같음\n검역 소견서 (간이) 체온 확인\n" + TempLine;
+        public const string Day8Briefing = "임시통행증 · 입성 사유서 · 검역 소견서 · 체온: 7일차와 같음\n온도계 (방문자 1명당 1회)\n체온이 37.1 ~ 39.9도 일때만 다시 검사하여 판별 가능.\n다시 검사하는 경우 정상온도로 되거나 - 통과 / 그대로이거나 - 거부 / 40.0 이상 - 사살";
+        public const string Day9Briefing = "검역 소견서 (간이) 맥박 확인\n" + PulseLine + "\n범죄DB 추가 · 죄명과 처분 결과 표시 · 범죄이력이 있는 모든 시민 거부\n만약 폭력적인 행동을 할 경우 - 사살\n입성 사유서 · 검역 소견서 · 체온 · 온도계: 8일차와 같음";
         // C188 (4차 회의 261201 버그 6): 정밀 검역소견서 · 청진기는 10일차에 넣지 않음 (윤신재 회신 261202 "정밀 · 심층 검사는 3주차 이후"). 정밀 서류 코드는 남겨 둠 (3주차에 규칙만 켬)
-        public const string Day10Briefing = "임시통행증 (범죄DB 포함) · 입성 사유서 · 검역소견서 (간이) · 온도계: 9일차와 같음";
+        public const string Day10Briefing = "검역 소견서 (간이) 혈압 확인\n" + BpLine + "\n임시통행증 (범죄DB 포함) · 입성 사유서 · 검역 소견서 · 체온 · 온도계 · 맥박: 9일차와 같음";
 
         static List<DayConfig> Week2(List<ErrorKind> d5)
         {
-            // 6일차: 간이 검사 체온 · 맥박 · 혈압 (회신 261202 "2주차 1일차", C178). 소견서 이름 · 검사날짜 오늘은 2일차부터 이미 있음
-            var d6 = new List<ErrorKind>(d5) { ErrorKind.TempFever, ErrorKind.TempKill, ErrorKind.PulseDeny, ErrorKind.PulseKill, ErrorKind.BpDeny, ErrorKind.BpKill };
-            var d9 = new List<ErrorKind>(d6) { ErrorKind.CriminalViolent };
-            var d10 = new List<ErrorKind>(d9); // C188: 정밀 검역소견서 규칙 4개(DetailMissing · DetailNameMismatch · DetailNotToday · LungNoise)는 3주차 이후
+            var d6 = new List<ErrorKind>(d5) { ErrorKind.QuarantineMissing, ErrorKind.CertNameMismatch, ErrorKind.CertNotToday, ErrorKind.CertStampForged };
+            var d7 = new List<ErrorKind>(d6) { ErrorKind.TempFever, ErrorKind.TempKill };
+            var d8 = new List<ErrorKind>(d7);
+            var d9 = new List<ErrorKind>(d8) { ErrorKind.PulseDeny, ErrorKind.PulseKill, ErrorKind.CriminalViolent };
+            var d10 = new List<ErrorKind>(d9) { ErrorKind.BpDeny, ErrorKind.BpKill }; // C188: 정밀 검역소견서 규칙 4개(DetailMissing · DetailNameMismatch · DetailNotToday · LungNoise)는 3주차 이후
             int N(int day) => Week2Temp.VisitorCount[day - 6];
             float R(int day) => Week2Temp.ErrorRate[day - 6];
             var list = new List<DayConfig>
             {
-                Make(6, N(6), R(6), "+ 검역소견서(간이): 체온 · 맥박 · 혈압", Day6Briefing, d6.ToArray()),
-                Make(7, N(7), R(7), "+ 온도계: 체온 37.1~39.9 다시 재기 (1명당 1회)", Day7Briefing, d6.ToArray()),
-                Make(8, N(8), R(8), "7일차와 같음 (온도계)", Day7Briefing, d6.ToArray()),
-                Make(9, N(9), R(9), "+ 범죄DB: 죄명 · 처분 결과, 범죄이력 거부, 폭력 → 사살", Day9Briefing, d9.ToArray()),
-                Make(10, N(10), R(10), "9일차와 같음", Day10Briefing, d10.ToArray()),
+                Make(6, N(6), R(6), "+ 검역 소견서 서류 확인", Day6Briefing, d6.ToArray()),
+                Make(7, N(7), R(7), "+ 검역 소견서: 체온", Day7Briefing, d7.ToArray()),
+                Make(8, N(8), R(8), "+ 온도계: 체온 37.1~39.9 다시 재기", Day8Briefing, d8.ToArray()),
+                Make(9, N(9), R(9), "+ 맥박 · 범죄DB: 죄명 · 처분 결과, 폭력 → 사살", Day9Briefing, d9.ToArray()),
+                Make(10, N(10), R(10), "+ 혈압", Day10Briefing, d10.ToArray()),
             };
-            for (int i = 1; i < list.Count; i++) list[i].Thermometer = true; // 7일차~
+            for (int i = 2; i < list.Count; i++) list[i].Thermometer = true; // 온도계: 8일차~ (C207. 전에는 7일차~)
             // 청진기: 정밀 검역소견서와 함께 3주차 이후 (C188). 전에는 10일차~
-            // 스토리 인물 (C147): 6 한00 · 7 김00 · 8 박00 · 9 한00 · 10 정부여자
+            // 스토리 인물 (C147, 초안 6-1 스토리 열과 같음): 6 한00 · 7 김00 · 8 박00 · 9 한00 · 10 정부여자
             for (int i = 0; i < list.Count; i++) list[i].ScriptedVisitors = new List<string> { Week2Story.Ids[i] };
             return list;
         }

@@ -44,6 +44,7 @@ namespace ProtocolSeoul
                         Field.Name => c.Name,
                         Field.TestDate => Fmt.Date(c.TestDate),
                         Field.TestResult => c.Result,
+                        Field.BirthDate => Fmt.Date(v.Pass.BirthDate), // C212: 03 양식 생년월일 줄 = 방문자 신원(통행증)의 생년월일 (가정)
                         Field.Stamp => c.Stamp,
                         Field.Temp => Fmt.Temp(c.TempX10),
                         Field.Pulse => Fmt.Pulse(c.Pulse),
@@ -58,6 +59,7 @@ namespace ProtocolSeoul
                         Field.Name => d.Name,
                         Field.TestDate => Fmt.Date(d.TestDate),
                         Field.Blood => d.Blood,
+                        Field.BirthDate => Fmt.Date(v.Pass.BirthDate), // C212: 같은 03 양식 (가정)
                         Field.Lung => d.Lung,
                         Field.Stamp => d.Stamp,
                         _ => null,

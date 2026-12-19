@@ -99,17 +99,18 @@ namespace ProtocolSeoul.Tests
         }
 
         [Test]
-        public void Day1_HasNoQuarantineCert_Day3_HasIt()
+        public void Day1to5_HasNoQuarantineCert_Day6_HasIt()
         {
             var db = Db();
             var gen = new VisitorGenerator(db, 1);
             Assert.IsNull(gen.Generate(Day(1), ErrorKind.None).Cert);
-            Assert.IsNotNull(gen.Generate(Day(2), ErrorKind.None).Cert); // C060: 2일차부터 (3차 회의록)
-            Assert.IsNotNull(gen.Generate(Day(3), ErrorKind.None).Cert);
-            Assert.IsNull(gen.Generate(Day(3), ErrorKind.QuarantineMissing).Cert);
+            Assert.IsNull(gen.Generate(Day(2), ErrorKind.None).Cert); // C207 초안 6-1: 2주차 1일(6일차)부터 (전에는 2일차부터)
+            Assert.IsNull(gen.Generate(Day(5), ErrorKind.None).Cert);
+            Assert.IsNotNull(gen.Generate(Day(6), ErrorKind.None).Cert);
+            Assert.IsNull(gen.Generate(Day(6), ErrorKind.QuarantineMissing).Cert);
         }
 
-        // C060: 임시통행증 생년월일 칸은 모든 일차. 범죄기록 칸은 2일차~ (DB 복구 뒤)
+        // C060: 임시통행증 생년월일 칸은 모든 일차. 범죄기록 칸은 4일차~ (C207 초안 6-1 범죄 이력 거부와 함께. 전에는 2일차~)
         [Test]
         public void PassFields_HaveBirthDate_EveryDay()
         {
@@ -117,7 +118,7 @@ namespace ProtocolSeoul.Tests
             {
                 CollectionAssert.Contains(day.PassFields, Field.BirthDate, $"{day.Day}일차 통행증에 생년월일 칸 없음");
                 CollectionAssert.Contains(day.PassFields, Field.IssueDate, $"{day.Day}일차 통행증에 발급일 칸 없음");
-                Assert.AreEqual(day.Day >= 2, day.PassFields.Contains(Field.CriminalRecord), $"{day.Day}일차 범죄기록 칸");
+                Assert.AreEqual(day.Day >= 4, day.PassFields.Contains(Field.CriminalRecord), $"{day.Day}일차 범죄기록 칸");
             }
         }
 
@@ -185,7 +186,7 @@ namespace ProtocolSeoul.Tests
         public void DocsPerDay_MatchC058Table()
         {
             var db = Db();
-            var want = new[] { (db: false, cert: false, permit: false), (db: true, cert: true, permit: false), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true) };
+            var want = new[] { (db: false, cert: false, permit: false), (db: true, cert: false, permit: false), (db: true, cert: false, permit: true), (db: true, cert: false, permit: true), (db: true, cert: false, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true) };
             foreach (var day in DayConfig.Defaults())
             {
                 var w = want[day.Day - 1];
@@ -327,12 +328,13 @@ namespace ProtocolSeoul.Tests
             Assert.AreEqual(CompareResult.Unrelated, Inspector.Compare(miss, null, Source.Log, Field.Name, Source.TravelPass, Field.Name));
         }
 
-        // C061: 4일차 = 3일차와 같은 확인 항목. 강00은 3일차 진00을 통과시켰을 때만 위조 서류로 옴 (분기 B·C), 진00 거부면 안 옴 (분기 A)
+        // C061: 4일차 = 3일차 + 범죄 이력 거부 (C207). 강00은 3일차 진00을 통과시켰을 때만 위조 서류로 옴 (분기 B·C), 진00 거부면 안 옴 (분기 A)
         [Test]
         public void Day4_KangComesOnlyIfJinPassed()
         {
             var db = Db();
-            CollectionAssert.AreEqual(Day(3).Rules, Day(4).Rules);
+            CollectionAssert.IsSubsetOf(Day(3).Rules, Day(4).Rules);
+            CollectionAssert.AreEqual(new[] { ErrorKind.CriminalRecord }, Day(4).Rules.Except(Day(3).Rules).ToList(), "4일차에 새로 켜지는 규칙 = 범죄 이력 (C207)");
             Assert.AreEqual("2050-03-04", Day(4).Date);
             var day3Kang = new VisitorGenerator(db, 2).GenerateDay(Day(3)).Single(v => v.Story == "kang");
             for (int seed = 0; seed < 20; seed++)
@@ -472,7 +474,8 @@ namespace ProtocolSeoul.Tests
             });
         }
 
-        // C115: 빈 목록이면 후보가 예약 기능 전과 같음 (모든 나이·성별에서 allowReserved 여부와 무관)
+        // C115: 빈 목록이면 후보가 예약 기능 전과 같음 (allowReserved 여부와 무관).
+        //   C207: 일반 방문자 후보에서 아이 초상 4장을 뺌 → 아이 초상이 가장 가까울 수 있는 15세 이하는 비교하지 않고, 대신 아이 초상 0을 확인
         [Test]
         public void ReservedPortrait_EmptyList_SameCandidates()
         {
@@ -480,10 +483,40 @@ namespace ProtocolSeoul.Tests
             {
                 for (int age = 0; age <= 100; age++)
                     foreach (bool male in new[] { true, false })
+                    {
+                        Assert.IsFalse(Portraits.Candidates(age, male).Any(e => Portraits.IsKid(e.Id)), $"{age} {male} 일반 후보에 아이 초상");
+                        if (age < 16) continue;
                         CollectionAssert.AreEqual(
                             Portraits.Candidates(age, male, true).Select(e => e.Id).ToList(),
                             Portraits.Candidates(age, male).Select(e => e.Id).ToList(), $"{age} {male}");
+                    }
             });
+        }
+
+        // C207 (윤신재 확정 초안 6-2 · 건의): 입성 사유 허용 5 · 불허 6 (사유서는 방문자 말투 문구), 일반 방문자 13~100세 · 아이 초상 4장 안 씀
+        [Test]
+        public void C207_Reasons_Ages_KidPortraits()
+        {
+            CollectionAssert.AreEqual(new[] { "가족 합류", "의료 치료", "배정 근무", "거주지 귀환", "배급품 수령" }, Rules.AllowedReasons);
+            Assert.AreEqual(6, Rules.DeniedKinds.Length);
+            Assert.AreEqual(6, Rules.DeniedReasons.Length);
+            foreach (var r in Rules.DeniedReasons) Assert.IsFalse(Rules.ReasonAllowed(r), r);
+            var db = Db();
+            var gen = new VisitorGenerator(db, 207);
+            var denied = Enumerable.Range(0, 200).Select(_ => gen.Generate(Day(3), ErrorKind.EntryReasonDenied)).ToList();
+            Assert.IsTrue(denied.All(v => Rules.DeniedKind(v.Permit.Reason) != null && v.Correct == Verdict.Deny && v.Reason == ErrorKind.EntryReasonDenied));
+            Assert.AreEqual(6, denied.Select(v => v.Permit.Reason).Distinct().Count(), "불허 문구 6개 모두 나옴");
+            var ok = Enumerable.Range(0, 200).Select(_ => gen.Generate(Day(3), ErrorKind.None)).ToList();
+            Assert.AreEqual(5, ok.Select(v => v.Permit.Reason).Distinct().Count(), "허용 사유 5개 모두 나옴");
+            foreach (var r in db.All.Where(x => x.Name != ResidentDatabase.KangName && x.Name != ResidentDatabase.JinName))
+            {
+                Assert.GreaterOrEqual(Portraits.Age(r.BirthDate), 13, r.Name);
+                Assert.IsFalse(Portraits.IsKid(r.Face.Portrait), $"{r.Name} p{r.Face.Portrait}");
+            }
+            var all = GeneralVisitors(db);
+            Assert.GreaterOrEqual(all.Count, 1000);
+            Assert.IsTrue(all.All(v => Portraits.Age(v.Pass.BirthDate) >= 13 && !Portraits.IsKid(v.Face.Portrait) && !Portraits.IsKid(v.Pass.Photo.Portrait)));
+            Assert.IsTrue(new[] { 20, 22, 23, 29 }.All(Portraits.IsKid) && !Portraits.IsKid(Week2Temp.KimPortrait), "아이 초상 4장 · 김00 초상은 아님");
         }
 
         // C049: 5일차 = 4일차 확인 항목(DB 대조 포함) + 위조문서 판별. 선별소 도장 · 검역소견서 도장이 모양이 다르거나 없으면 신고. 1~4일차엔 도장 판정 없음
@@ -500,11 +533,11 @@ namespace ProtocolSeoul.Tests
                 v.Pass.Stamp = stamp;
                 Assert.AreEqual((Verdict.Report, ErrorKind.ForgedStamp), Rules.Judge(v, Day(5), db), $"통행증 도장 \"{stamp}\"");
                 v.Pass.IssueDate = Day(4).Today; // 4일차 날짜로 바꿔 날짜 판정을 피함
-                if (v.Cert != null) v.Cert.TestDate = Day(4).Today; // C178: 소견서 검사일도 오늘이어야 함 (2일차~)
+                Assert.IsNull(v.Cert, "5일차 검역 소견서 없음 (C207)");
                 Assert.AreEqual(Verdict.Pass, Rules.Judge(v, Day(4), db).verdict, "4일차엔 도장 판정 없음");
-                var c = gen.Generate(Day(5), ErrorKind.None);
+                var c = gen.Generate(Day(6), ErrorKind.None); // C207: 검역 소견서 도장 위조는 소견서가 나오는 6일차~
                 c.Cert.Stamp = stamp;
-                Assert.AreEqual((Verdict.Report, ErrorKind.CertStampForged), Rules.Judge(c, Day(5), db), $"소견서 도장 \"{stamp}\"");
+                Assert.AreEqual((Verdict.Report, ErrorKind.CertStampForged), Rules.Judge(c, Day(6), db), $"소견서 도장 \"{stamp}\"");
             }
             // 5일차 DB 대조 (주민번호 · 이름 · 주소)
             foreach (var k in new[] { ErrorKind.NotInDatabase, ErrorKind.IdDigitMismatch, ErrorKind.AddressMismatch })
@@ -550,7 +583,7 @@ namespace ProtocolSeoul.Tests
         public void QuarantineCriteria_Boundaries_Order_Week1()
         {
             var db = Db();
-            var d6 = Day(6);
+            var d6 = Day(10); // C207: 체온 · 맥박 · 혈압이 모두 켜진 날 = 10일차 (변수 이름은 전과 같음)
             var r = db.Clean.First();
             Visitor V(int t, int p, int sys, DayConfig on = null) { var day = on ?? d6; return new Visitor
             {
@@ -571,7 +604,7 @@ namespace ProtocolSeoul.Tests
             Assert.AreEqual(Verdict.Kill, J(V(365, 30, 150), d6));
             Assert.AreEqual(Verdict.Deny, J(V(355, 50, 150), d6));
             // 7일차 온도계: 37.1~39.9만. 다시 잰 값 정상 → 통과, 그대로 → 거부, 40.0 이상 → 사살. 저체온은 다시 재지 않음
-            var d7 = Day(7);
+            var d7 = Day(8); // C207: 온도계 8일차~
             var f = V(380, 80, 120, d7); f.BodyTempX10 = 365; Assert.AreEqual(Verdict.Pass, J(f, d7));
             f.BodyTempX10 = 380; Assert.AreEqual(Verdict.Deny, J(f, d7));
             f.BodyTempX10 = 400; Assert.AreEqual((Verdict.Kill, ErrorKind.TempRecheckKill), Rules.Judge(f, d7, db));
@@ -579,9 +612,14 @@ namespace ProtocolSeoul.Tests
             Assert.IsFalse(Rules.ThermometerUsable(low, d7));
             Assert.IsFalse(Rules.ThermometerUsable(V(400, 80, 120, d7), d7));
             Assert.IsTrue(Rules.ThermometerUsable(V(371, 80, 120, d7), d7));
-            Assert.IsFalse(Rules.ThermometerUsable(V(380, 80, 120), d6));
-            // 1주차 (2~5일차): 소견서 없음 · 이름 다름 · 날짜 다름 → 거부. 체온 · 맥박 · 혈압은 판정 안 함
-            for (int n = 2; n <= 5; n++)
+            Assert.IsFalse(Rules.ThermometerUsable(V(380, 80, 120, Day(7)), Day(7)), "7일차 온도계 없음 (C207)");
+            Assert.IsTrue(Day(7).HasTemp && !Day(7).HasPulse && !Day(7).HasBp, "7일차 체온만");
+            Assert.IsTrue(Day(9).HasPulse && !Day(9).HasBp && Day(9).Thermometer, "9일차 맥박 · 온도계, 혈압 없음");
+            Assert.AreEqual(Verdict.Pass, J(V(365, 0, 0, Day(7)), Day(7)), "7일차 맥박 · 혈압 판정 없음");
+            Assert.AreEqual(Verdict.Deny, J(V(365, 120, 0, Day(9)), Day(9)), "9일차 맥박 120 거부 · 혈압 판정 없음");
+            // C207: 1~5일차 소견서 규칙 없음. 6일차 (2주차 1일): 소견서 없음 · 이름 다름 · 날짜 다름 → 거부. 체온 · 맥박 · 혈압은 판정 안 함
+            for (int n = 1; n <= 5; n++) Assert.IsFalse(Day(n).HasCert, $"{n}일차 검역 소견서 규칙 없음");
+            for (int n = 6; n <= 6; n++)
             {
                 var d = Day(n);
                 Assert.IsTrue(d.Has(ErrorKind.CertNameMismatch) && d.Has(ErrorKind.CertNotToday) && !d.Has(ErrorKind.QuarantineExpired), $"{n}일차 규칙");
@@ -688,8 +726,9 @@ namespace ProtocolSeoul.Tests
             for (int d = 2; d <= 10; d++)
             {
                 var day = Day(d);
-                Assert.IsTrue(day.CertToday && !day.Has(ErrorKind.QuarantineExpired), $"{d}일차 검사일 오늘 규칙");
-                foreach (int off in new[] { -3, -2, -1, 0, 1 })
+                Assert.AreEqual(d >= 6, day.CertToday, $"{d}일차 검사일 오늘 규칙 (C207: 검역 소견서 6일차~)");
+                Assert.IsFalse(day.Has(ErrorKind.QuarantineExpired));
+                foreach (int off in d >= 6 ? new[] { -3, -2, -1, 0, 1 } : new int[0])
                 {
                     var v = gen.Generate(day, ErrorKind.None);
                     v.Cert.TestDate = day.Today.AddDays(off);

@@ -109,8 +109,11 @@ namespace ProtocolSeoul
             {
                 string name = Surnames[rng.Next(Surnames.Length)] + Given[rng.Next(Given.Length)];
                 if (db.Contains(name)) continue;
-                // 출생 1950~2046년 (나이 4~100세). 윤신재 회신 261202 Q1: 초상 30장(아이·노인 포함) 모두 사용, 19~60세 제한 없음 (C177)
-                var birth = new DateTime(rng.Next(BirthMinYear, BirthMaxYear + 1), rng.Next(1, 13), rng.Next(1, 29));
+                // 출생 1950~2037년 (나이 13~100세). C207: 윤신재 확정 초안 건의 "일반 방문자 13~100세" (전에는 1950~2046년 · 4~100세, C177)
+                //   난수는 전처럼 1950~2046에서 뽑고, 2038~2046(12세 이하)만 9년 당겨 2029~2037(13~21세)로 → 13세 이상 주민의 DB 내용은 그대로
+                int year = rng.Next(BirthMinYear, OldBirthMaxYear + 1);
+                if (year > BirthMaxYear) year -= OldBirthMaxYear - BirthMaxYear;
+                var birth = new DateTime(year, rng.Next(1, 13), rng.Next(1, 29));
                 var r = new Resident
                 {
                     Name = name,
@@ -130,7 +133,8 @@ namespace ProtocolSeoul
             {
                 moved = false;
                 var used = db._byName.Values.GroupBy(x => x.Face.Portrait).ToDictionary(g => g.Key, g => g.Count());
-                foreach (var e in Portraits.All.Where(e => !Portraits.IsReserved(e.Id) && !used.ContainsKey(e.Id)))
+                // C207: 12세 이하 초상(Portraits.IsKid)은 일반 방문자에게 안 씀 → 옮길 대상에서 뺌
+                foreach (var e in Portraits.All.Where(e => !Portraits.IsReserved(e.Id) && !Portraits.IsKid(e.Id) && !used.ContainsKey(e.Id)))
                 {
                     var who = db._byName.Values.FirstOrDefault(x => used[x.Face.Portrait] > 1
                         && Portraits.Candidates(Portraits.Age(x.BirthDate), Portraits.IsMale(x.ResidentId)).Any(c => c.Id == e.Id));
@@ -168,7 +172,9 @@ namespace ProtocolSeoul
             return db;
         }
 
-        public const int BirthMinYear = 1950, BirthMaxYear = 2046; // 방문자(주민 DB) 출생 연도 범위 (C177)
+        public const int BirthMinYear = 1950, BirthMaxYear = 2037; // 방문자(주민 DB) 출생 연도 범위 = 나이 13~100세 (C207. 전에는 2046, C177)
+        const int OldBirthMaxYear = 2046;                            // 전 범위 (난수 순서 유지용)
+        public const int MinAge = Portraits.GameYear - BirthMaxYear; // 13
         public const string JinName = "진00", KangName = "강00";
         public static readonly DateTime KangBirth = new(1994, 11, 2); // 2050 − 1994 = 56세 (C082)
         public const string KangId = "941102-1530271";

@@ -75,14 +75,18 @@ namespace ProtocolSeoul
 
         public static bool IsReserved(int id) => Reserved.Contains(id);
 
+        // 12세 이하 아이 초상 (p20 6살 · p22 9살 · p23 11살 · p29 4살). C207 윤신재 확정 초안 건의: 일반 방문자로 쓰지 않음
+        public const int KidMaxAge = 12;
+        public static bool IsKid(int id) { var e = Get(id); return e.Id != 0 && e.MaxAge <= KidMaxAge; }
+
         // 나이·성별이 맞는 초상 후보 (없으면 같은 성별에서 나이가 가장 가까운 것)
-        // allowReserved = false: 일반 입성자용. 예약 초상을 뺀 뒤 고름 (다 빠지면 예약 포함 원래 후보)
+        // allowReserved = false: 일반 입성자용. 예약 초상 · 아이 초상을 뺀 뒤 고름 (다 빠지면 원래 후보). 13~15세는 나이가 가장 가까운 초상 (전과 같은 방식)
         public static List<Entry> Candidates(int age, bool male, bool allowReserved = false)
         {
             var sex = All.Where(e => e.Male == null || e.Male == male).ToList();
-            if (!allowReserved && Reserved.Count > 0)
+            if (!allowReserved)
             {
-                var open = sex.Where(e => !Reserved.Contains(e.Id)).ToList();
+                var open = sex.Where(e => !Reserved.Contains(e.Id) && !IsKid(e.Id)).ToList();
                 if (open.Count > 0) sex = open;
             }
             var fit = sex.Where(e => age >= e.MinAge && age <= e.MaxAge).ToList();

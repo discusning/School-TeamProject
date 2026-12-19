@@ -1,0 +1,31 @@
+using UnityEngine;
+
+namespace ProtocolSeoul.Game
+{
+    // C211 (12/20 UI 재배치, 노션 배치안 261220 = 결과\이미지\261220_노션배치안\1_메인화면_배치안.png) NPC 영역(화면 왼쪽 0~0.4 · 아래 0~0.95) 안 자리 값.
+    //   배치가 바뀌면 이 파일 숫자만 고침. 값은 모두 비율 (x: 왼쪽 0 → 오른쪽 1, y: 아래 0 → 위 1)
+    public static class NpcLayout
+    {
+        // 테이블 (07 그림): 아래 0 ~ TableTop, 가로 전체
+        public const float TableTop = 0.21f;
+
+        // 테이블 위 물건 자리 (테이블 칸 기준 x0, y0, x1, y1. y가 1을 넘으면 테이블 위로 솟음). 물건이 늘면 자리만 더함
+        //   0 소품 상자 (왼쪽) · 1 빈 자리 (나중 물건) · 2 대화 로그 책 (오른쪽)
+        public static readonly Vector4[] TableSlots = { new(0.03f, 0.25f, 0.32f, 1.1f), new(0.36f, 0.25f, 0.68f, 1.1f), new(0.72f, 0.12f, 0.94f, 1.2f) };
+
+        // 대화창 · 판정 결과 띠 (같은 자리, 인물 창 아래)
+        public const float BubbleX0 = 0.02f, BubbleX1 = 0.98f, BubbleBottom = 0.22f, BubbleTop = 0.395f;
+
+        // 인물 창 (01 그림, 틀을 늘려 씀)
+        public const float WinX0 = 0.01f, WinX1 = 0.99f, WinBottom = 0.4f, WinTop = 0.995f;
+        // 사람(초상 칸) = 인물 창 안 비율 (x0, y0, x1, y1). 폭을 줄이면 사람이 작아짐
+        //   C216: 노션 배치안 그림 비율대로 창 폭의 52% (전 66%). 확인 실행 기준 50~55%
+        public static readonly Vector4 WinFace = new(0.24f, 0.08f, 0.76f, 0.7f);
+
+        // 벽시계 (05 그림): 날짜 칸 바로 아래, 인물 창 왼쪽 위 모서리에 겹침
+        public const float ClockX0 = 0.01f, ClockX1 = 0.3f, ClockBottom = 0.875f, ClockTop = 0.993f;
+
+        // 펼친 대화 로그: 테이블 위 ~ NPC 영역 맨 위 (아래 끝 = TableTop)
+        // 펼친 소품 상자: 대화창 위 ~ NPC 영역 맨 위 (아래 끝 = BubbleTop. C216 상자 글자가 대화창 글자와 겹치지 않게)
+    }
+}

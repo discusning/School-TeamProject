@@ -16,7 +16,9 @@ MonoBehaviour:
   Date: 2050-03-02
   VisitorCount: 7
   ErrorRate: 0.45
-  Rules: 010000000200000004000000060000000a0000000b000000080000001500000016000000
-  Briefing: "주민등록 DB 복구\n임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\nDB복구로 모든 도시 사람 받을 수 있음.\n검역 소견서 필수 (이름이 DB와 일치 · 검사일 오늘)"
-  RuleShort: "+ DB 대조 (주민번호 · 이름 · 주소) · 모든 도시 사람 · 검역 소견서"
+  Rules: 010000000200000004000000060000000a0000000b000000i
+  Briefing: "\uC8FC\uBBFC\uB4F1\uB85D DB \uBCF5\uAD6C\n\uC784\uC2DC\uD1B5\uD589\uC99D (\uC774\uB984, \uC5BC\uAD74, \uC8FC\uBBFC\uBC88\uD638, \uC8FC\uC18C)\nDB\uBCF5\uAD6C\uB85C \uBAA8\uB4E0 \uB3C4\uC2DC \uC0AC\uB78C \uBC1B\uC744 \uC218 \uC788\uC74C."
+  RuleShort: "+ DB 대조 · 모든 도시 사람"
   ScriptedVisitors: []
+  Thermometer: 0
+  Stethoscope: 0

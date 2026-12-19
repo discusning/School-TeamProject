@@ -16,7 +16,9 @@ MonoBehaviour:
   Date: 2050-03-01
   VisitorCount: 6
   ErrorRate: 0.4
-  Rules: 060000000a0000000b0000000c0000000d0000000e0000000f000000
-  Briefing: "통과, 거부, 사살 버튼 활성화\n주민등록 DB 없음\n얼굴과 임시통행증을 보고 판단"
-  RuleShort: "얼굴 · 임시통행증 확인 (주민등록 DB 없음)"
+  Rules: 060000000a0000000b0000000c0000000d0000000e0000000f000000i
+  Briefing: "\uD1B5\uACFC, \uAC70\uBD80, \uC0AC\uC0B4 \uBC84\uD2BC \uD65C\uC131\uD654\n\uC8FC\uBBFC\uB4F1\uB85D DB \uC5C6\uC74C\n\uC5BC\uAD74\uACFC \uC784\uC2DC\uD1B5\uD589\uC99D\uC744 \uBCF4\uACE0 \uD310\uB2E8"
+  RuleShort: "얼굴 · 임시통행증 확인"
   ScriptedVisitors: []
+  Thermometer: 0
+  Stethoscope: 0

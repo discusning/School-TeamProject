@@ -16,8 +16,10 @@ MonoBehaviour:
   Date: 2050-03-04
   VisitorCount: 8
   ErrorRate: 0.5
-  Rules: 010000000200000004000000060000000a0000000b0000000800000015000000160000000700000010000000110000001200000013000000
-  Briefing: "주민등록 DB 정상 가동\n임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n입성 사유서 (이름, 사유)\n3일차 입성사유 허용 : 공격적이지 않으면 허용\n검역 소견서 필수 (이름이 DB와 일치 · 검사일 오늘) · DB에 범죄 이력이 있으면 거부"
-  RuleShort: "3일차와 같음 (입성 사유서 · 범죄 이력 거부)"
+  Rules: 010000000200000004000000060000000a0000000b0000001000000011000000120000001300000007000000i
+  Briefing: "\uC8FC\uBBFC\uB4F1\uB85D DB \uC815\uC0C1 \uAC00\uB3D9\n\uC784\uC2DC\uD1B5\uD589\uC99D (\uC774\uB984, \uC5BC\uAD74, \uC8FC\uBBFC\uBC88\uD638, \uC8FC\uC18C, \uBC94\uC8C4\uAE30\uB85D)\n\uC785\uC131 \uC0AC\uC720\uC11C (\uC774\uB984, \uC0AC\uC720)\n\uC785\uC131 \uC0AC\uC720 \uD5C8\uC6A9: \uAC00\uC871 \uD569\uB958 \xB7 \uC758\uB8CC \uCE58\uB8CC \xB7 \uBC30\uC815 \uADFC\uBB34 \xB7 \uAC70\uC8FC\uC9C0 \uADC0\uD658 \xB7 \uBC30\uAE09\uD488 \uC218\uB839\nDB\uC5D0 \uBC94\uC8C4 \uC774\uB825\uC774 \uC788\uC73C\uBA74 \uAC70\uBD80"
+  RuleShort: "+ 범죄DB: 범죄 이력 거부"
   ScriptedVisitors:
   - kang_forged
+  Thermometer: 0
+  Stethoscope: 0

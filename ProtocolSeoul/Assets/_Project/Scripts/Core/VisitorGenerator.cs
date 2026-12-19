@@ -243,10 +243,10 @@ namespace ProtocolSeoul
                 case ErrorKind.PassDateWrong: // 발급일이 오늘이 아님: 1~3일 전 또는 1~2일 뒤 (범위는 가정)
                     p.IssueDate = _rng.Next(3) < 2 ? day.Today.AddDays(-(1 + _rng.Next(3))) : day.Today.AddDays(1 + _rng.Next(2));
                     break;
-                case ErrorKind.AgeMismatch: // 말한 나이가 2~6살 다름. 줄이면 1살 아래로 가는 경우(아이)는 늘림 (C177, 출생 범위 4~100세)
+                case ErrorKind.AgeMismatch: // 말한 나이가 2~6살 다름. 줄이면 13살 아래로 가는 경우는 늘림 (C207 건의: 방문자 13~100세. 전에는 1살, C177)
                 {
                     bool down = _rng.Next(2) == 0; int gap = 2 + _rng.Next(5); // 난수 순서는 전과 같음
-                    v.SaidAge = down && v.SaidAge - gap >= 1 ? v.SaidAge - gap : v.SaidAge + gap;
+                    v.SaidAge = down && v.SaidAge - gap >= ResidentDatabase.MinAge ? v.SaidAge - gap : v.SaidAge + gap;
                 }
                     if (v.SaidAge == Portraits.Age(p.BirthDate)) v.SaidAge += 3;
                     break;
@@ -283,10 +283,11 @@ namespace ProtocolSeoul
                 case ErrorKind.CertNotToday: // 1~3일 전 (범위는 가정)
                     if (v.Cert != null) v.Cert.TestDate = day.Today.AddDays(-(1 + _rng.Next(3)));
                     break;
-                case ErrorKind.TempFever: // 35.0~35.9 (저체온) 또는 37.1~39.9 (발열). 발열은 온도계로 다시 재면 정상 · 40.0 이상 · 그대로 (Week2Temp 비율)
+                case ErrorKind.TempFever: // 37.1~39.9 (발열). 발열은 온도계로 다시 재면 정상 · 40.0 이상 · 그대로 (Week2Temp 비율)
+                    // C207: 매뉴얼 체온 줄이 초안 6-3 문구("36.0 ~ 37.0 통과 / 37.1 ~ 39.9 거부 / 40.0 이상 사살")라 저체온(35.0~35.9)은 심지 않음 (판정 규칙은 그대로)
                     if (v.Cert != null)
                     {
-                        int low = Week2Temp.NormalMin - Week2Temp.LowMin, high = Week2Temp.FeverMax - Week2Temp.NormalMax;
+                        int low = 0, high = Week2Temp.FeverMax - Week2Temp.NormalMax;
                         int i = _rng.Next(low + high);
                         v.Cert.TempX10 = i < low ? Week2Temp.LowMin + i : Week2Temp.NormalMax + 1 + (i - low);
                         double d = _rng.NextDouble();
@@ -296,10 +297,10 @@ namespace ProtocolSeoul
                             : v.Cert.TempX10;
                     }
                     break;
-                case ErrorKind.TempKill: // 40.0~41.5 또는 33.0~34.9. 온도계 못 씀 (37.1~39.9만)
+                case ErrorKind.TempKill: // 40.0~41.5. 온도계 못 씀 (37.1~39.9만). C207: 34.9 이하는 매뉴얼에 없어 심지 않음
                     if (v.Cert != null)
                     {
-                        int high = Week2Temp.KillMax - Week2Temp.KillFrom + 1, low = Week2Temp.LowMin - Week2Temp.LowKillMin;
+                        int high = Week2Temp.KillMax - Week2Temp.KillFrom + 1, low = 0;
                         int i = _rng.Next(high + low);
                         v.Cert.TempX10 = i < high ? Week2Temp.KillFrom + i : Week2Temp.LowKillMin + (i - high);
                         v.BodyTempX10 = v.Cert.TempX10;

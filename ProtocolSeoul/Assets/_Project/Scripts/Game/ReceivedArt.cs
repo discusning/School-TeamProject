@@ -36,6 +36,30 @@ namespace ProtocolSeoul.Game
         public static readonly Vector4 DbInner = new(70, 60, 70, 56); // 빈 틀 안쪽 여백 (왼·위·오른·아래 px). 범죄 DB 글줄 자리
         // 그림 px 칸 → 그림 기준 비율 (x0, y0, x1, y1. y는 아래가 0)
         public static Vector4 DbBox(Vector4 px) => new(px.x / DbW, 1f - px.w / DbH, px.z / DbW, 1f - px.y / DbH);
+        // C212 (사용자 12/20 "주민등록DB에서 범죄 이력 칸 제거, 창 크기 키움"): 주민등록 DB 화면은 그림의 범죄 이력 칸 띠(y 770~1002)를 잘라 낸 짧은 그림으로 씀.
+        //   띠 3개 = 위 0~60 · 가운데 60~770 (검색 칸 · 사진 · 글줄 4개) · 아래 1002~1086 (맨 아래 틀). 높이 1086 → 854 → 같은 단말기 칸에서 그림이 약 1.27배 커짐
+        //   짧은 그림 기준 y = 원본 y (770 이하) 또는 원본 y - 232 (1002 이상). 범죄 DB 탭 빈 틀은 원래 띠(DbBands) 그대로
+        public const float DbCutY0 = 770f, DbCutY1 = 1002f, DbHC = DbH - (DbCutY1 - DbCutY0);
+        public static readonly Vector4[] DbBandsC = { new(0, 60, 118, 1330), new(60, DbCutY0, 56, 1392), new(DbCutY1, 1086, 118, 1330) };
+        // 짧은 그림 기준 칸 (y는 짧은 그림 px): "no result" 아래 안내 · 맨 아래 안내 (틀 선 y 813 위)
+        public static readonly Vector4 DbNoneC = new(100, 590, 1348, 765), DbFootC = new(40, 742, 1408, 808);
+        public static Vector4 DbBoxC(Vector4 px) => new(px.x / DbW, 1f - px.w / DbHC, px.z / DbW, 1f - px.y / DbHC);
+
+        // ───── 03 검역 소견서 양식 (C212, 12/19 받은 그림. 보라 단색 배경 투명 처리 · 잘라 냄 → cert_form 1018×1446, 세로) ─────
+        // 칸 자리 (원본 왼쪽 위 기준 px, 실측): 사진 칸 · 제목 막대 · 도장 원 · 도장 덮개용 빈 종이 · 표 줄 경계 (줄 i = RowY[i]~RowY[i+1], 선 두께 제외)
+        public const string CertForm = "cert_form";
+        public const float CertFormW = 1018f, CertFormH = 1446f;
+        public static readonly Vector4 CertFormPhoto = new(76, 130, 347, 438), CertFormTitle = new(363, 323, 913, 392), CertFormStamp = new(735, 100, 945, 305), CertFormBlank = new(420, 105, 630, 310);
+        public static readonly float[] CertFormRowY0 = { 471, 563, 657, 750, 836, 923, 1015 }, CertFormRowY1 = { 558, 651, 745, 830, 918, 1010, 1161 };
+        public const float CertFormLabelX0 = 89, CertFormLabelX1 = 344, CertFormValueX0 = 349, CertFormValueX1 = 930;
+        // 이름 칸 어두운 막대 (x 120~307, 줄마다 가운데 ±21) · 혈압 줄 두 막대 (x 388~590 / 659~818, 가운데 / 617~626) · 결과 줄 네모 2개 (x 384~442 / 658~715, y 1056~1114) 와 옆 글줄 (x 456~610 / 730~890)
+        public static readonly Vector4 CertFormLabelBar = new(120, 0, 307, 0);
+        public static readonly Vector2 CertFormBp1 = new(388, 600), CertFormBp2 = new(645, 830);
+        public static readonly Vector4 CertFormCheck1 = new(384, 1056, 442, 1114), CertFormCheck2 = new(658, 1056, 715, 1114);
+        public static readonly Vector2 CertFormCheckText1 = new(452, 650), CertFormCheckText2 = new(726, 925);
+        // 서명줄 (x 469~891, y 1296~1304) 위 = 검사일 값, 줄 왼쪽 = "검사일" 이름
+        public static readonly Vector4 CertFormSign = new(300, 1200, 900, 1294); // 위 = 표 아래 빈 종이 (24px 글자 줄 높이 자리)
+        public static Vector4 CertFormBox(Vector4 px) => new(px.x / CertFormW, 1f - px.w / CertFormH, px.z / CertFormW, 1f - px.y / CertFormH);
 
         // ───── 한 장에 여러 칸이 있는 그림의 칸 자리 (원본 왼쪽 위 기준 px, 알파 실측) ─────
         // 02-04 위쪽 바 (2172×724): 날짜 · 방문자 번호 · 오늘의 규칙 칸 3개가 붙어 있음 → 칸마다 잘라 각 글자 자리에 둠

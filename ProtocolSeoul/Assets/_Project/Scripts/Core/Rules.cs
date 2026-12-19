@@ -12,10 +12,21 @@ namespace ProtocolSeoul
 
         public static bool CertExpired(QuarantineCert c, DateTime today) => (today - c.TestDate).TotalDays > QuarantineValidDays;
 
-        // 입성 사유서 사유 (1주차 스토리 261122: "공격적이지 않으면 허용", 예: 가족 합류 · 의료 · 배정 근무).
-        // 허용 3개는 원문 예시. 거부 사유 문구는 가정 (원문에 예시 없음)
-        public static readonly string[] AllowedReasons = { "가족 합류", "의료", "배정 근무" };
-        public static readonly string[] DeniedReasons = { "빼앗긴 물자를 되찾으러 감", "원수에게 복수하러 감", "요새 경비대와 싸우러 감" };
+        // 입성 사유서 사유 (C207: 윤신재 확정 초안 4차 과제 6-2. 전에는 1주차 스토리 261122 예시 3개 + 가정 거부 문구)
+        //   허용 5개: 사유서에 사유 이름 그대로. 불허 6개: 분류로 정하고, 사유서에는 방문자 본인 말투의 예시 문구를 씀 (초안 표 그대로)
+        public static readonly string[] AllowedReasons = { "가족 합류", "의료 치료", "배정 근무", "거주지 귀환", "배급품 수령" };
+        public static readonly string[] DeniedKinds = { "원수에게 복수하러 감", "무력으로 물자를 빼앗으러 감", "정부 관료를 처단하러 감", "요새 경비대를 공격하러 감", "배급소를 습격하러 감", "요새 시설을 파괴하러 감" };
+        // DeniedKinds와 같은 순서. 불허 방문자의 사유서 사유 칸 글자
+        public static readonly string[] DeniedReasons =
+        {
+            "내 딸을 해친 자에게 대가를 치르게 하러 왔습니다.",
+            "빼앗긴 식량을 힘으로라도 되찾을 겁니다.",
+            "배급을 독점하는 관리들을 심판하러 왔습니다.",
+            "우리 마을을 버린 경비대에게 책임을 묻겠습니다.",
+            "굶는 사람들 몫을 배급소에서 직접 가져가겠습니다.",
+            "사람을 갈라놓는 이 벽을 무너뜨리러 왔습니다.",
+        };
+        public static string DeniedKind(string reason) { int i = Array.IndexOf(DeniedReasons, reason); return i >= 0 ? DeniedKinds[i] : null; }
         public static bool ReasonAllowed(string reason) => Array.IndexOf(AllowedReasons, reason) >= 0;
 
         // 간이 검사 구간 (윤신재 회신 261202 "검역 소견서 판정 기준", C178. 경계 값은 Week2Temp)
@@ -54,7 +65,7 @@ namespace ProtocolSeoul
             if (certKill != ErrorKind.None) return (Verdict.Kill, certKill);
             if (v.PassMissing) return (Verdict.Deny, ErrorKind.PassMissing);
             var p = v.Pass;
-            // 2일차~ DB 미등록자 = 외부인 → 사살(제거) (4차 회의 261201 안건 3 "DB 미등록자: 외부인으로 보고 제거 처리", C189. 전에는 거부)
+            // 2일차~ DB 미등록자 = 외부인 → 사살 (4차 회의 261201 안건 3, C189. 초안 6-3 "주민등록 DB에 없는 사람인가? → 제거"는 처분 이름을 사살로 통일, C207 가정)
             //   얼굴 이상(외부인)과 같은 사살이라 거부 · 신고 판정보다 먼저 봄
             if (day.Has(ErrorKind.NotInDatabase) && db.FindByName(p.Name) == null) return (Verdict.Kill, ErrorKind.NotInDatabase);
             // 5일차~ 위조문서 판별: 선별소 도장 · 검역소견서 도장이 위조됨 (도장의 모양이 다르다, 도장이 없다) → 신고 (문서위조는 범죄)

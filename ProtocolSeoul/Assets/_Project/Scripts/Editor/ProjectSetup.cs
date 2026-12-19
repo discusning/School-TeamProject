@@ -63,5 +63,31 @@ namespace ProtocolSeoul.EditorTools
             Setup();
             BuildWindows();
         }
+
+        // C207: 기획 확정으로 일차 규칙이 바뀌었을 때 Resources/Days/Day1~10.asset을 DayConfig.Defaults() 값으로 덮어씀 (에셋 파일 이름 · guid 그대로)
+        // 메뉴: Protocol Seoul > Reset Days From Code / 배치: -executeMethod ProtocolSeoul.EditorTools.ProjectSetup.ResetDaysAndBuild
+        [MenuItem("Protocol Seoul/Reset Days From Code")]
+        public static void ResetDays()
+        {
+            Directory.CreateDirectory(DaysDir);
+            foreach (var day in DayConfig.Defaults())
+            {
+                string path = $"{DaysDir}/Day{day.Day}.asset";
+                var old = AssetDatabase.LoadAssetAtPath<DayConfig>(path);
+                if (old == null) { AssetDatabase.CreateAsset(day, path); continue; }
+                string keep = old.name;
+                EditorUtility.CopySerialized(day, old);
+                old.name = keep;
+                EditorUtility.SetDirty(old);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ProjectSetup] 하루 설정 에셋을 코드 기본값으로 덮어씀 (C207)");
+        }
+
+        public static void ResetDaysAndBuild()
+        {
+            ResetDays();
+            BuildWindows();
+        }
     }
 }

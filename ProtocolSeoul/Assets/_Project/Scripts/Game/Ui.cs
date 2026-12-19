@@ -85,50 +85,61 @@ namespace ProtocolSeoul.Game
             return b;
         }
 
+        // 가로 슬라이더 0~1 (C214 설정 창 음량). 바탕 · 채움 · 손잡이는 색 상자
+        public static Slider Slider(Transform parent, string name, float x0, float y0, float x1, float y1, float value, Color fill, Action<float> onChange)
+        {
+            var root = Rect(parent, name, x0, y0, x1, y1);
+            var bg = Box(root, "Background", 0f, 0.35f, 1f, 0.65f, new Color(0.08f, 0.09f, 0.1f));
+            var fillArea = Rect(root, "Fill Area", 0f, 0.35f, 1f, 0.65f);
+            var fillImg = Box(fillArea, "Fill", 0f, 0f, 0f, 1f, fill);
+            fillImg.raycastTarget = false;
+            var handleArea = Rect(root, "Handle Slide Area", 0f, 0f, 1f, 1f);
+            var handle = Box(handleArea, "Handle", 0f, 0f, 0f, 1f, Light);
+            handle.rectTransform.sizeDelta = new Vector2(24f, 0f);
+            var s = root.gameObject.AddComponent<Slider>();
+            s.fillRect = fillImg.rectTransform;
+            s.handleRect = handle.rectTransform;
+            s.targetGraphic = handle;
+            s.direction = UnityEngine.UI.Slider.Direction.LeftToRight;
+            s.minValue = 0f; s.maxValue = 1f;
+            s.SetValueWithoutNotify(value);
+            bg.raycastTarget = true;
+            if (onChange != null) s.onValueChanged.AddListener(v => onChange(v));
+            return s;
+        }
+
         // ───── 받은 UI 그림 (Art/UI/Resources/UI, C037) ─────
         static readonly System.Collections.Generic.Dictionary<string, Sprite> _art = new();
 
-        // 그림 불러오기. border > 0 이면 테두리를 지키며 늘어나는(9칸) 그림. 파일이 없으면 null → 부르는 쪽이 색 상자로 대신함.
-        public static Sprite Art(string name, float border = 0f)
+        // 한 번 만든 그림은 key로 다시 씀. 파일이 없으면 null도 기억 (C218: Art · ArtPart · ArtPartSliced에 같은 코드가 3번 있던 것을 모음)
+        static Sprite Cached(string key, string name, System.Func<Texture2D, Sprite> make)
         {
-            string key = name + "|" + border;
             if (_art.TryGetValue(key, out var s)) return s;
             var tex = Resources.Load<Texture2D>("UI/" + name);
-            if (tex != null)
-                s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(border, border, border, border));
+            if (tex != null) s = make(tex);
             _art[key] = s;
             return s;
         }
+
+        // 그림 불러오기. border > 0 이면 테두리를 지키며 늘어나는(9칸) 그림. 파일이 없으면 null → 부르는 쪽이 색 상자로 대신함.
+        public static Sprite Art(string name, float border = 0f) => Cached(name + "|" + border, name,
+            tex => Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(border, border, border, border)));
 
         // 여러 칸이 한 장에 그려진 그림에서 한 칸만 잘라 씀 (C123). x·y는 원본 왼쪽 위 기준 px. 원본 파일은 그대로. 파일이 없으면 null
-        public static Sprite ArtPart(string name, int x, int y, int w, int h)
+        public static Sprite ArtPart(string name, int x, int y, int w, int h) => Cached($"{name}|{x},{y},{w},{h}", name, tex =>
         {
-            string key = $"{name}|{x},{y},{w},{h}";
-            if (_art.TryGetValue(key, out var s)) return s;
-            var tex = Resources.Load<Texture2D>("UI/" + name);
-            if (tex != null)
-            {
-                s = Sprite.Create(tex, new Rect(x, tex.height - y - h, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
-                s.name = $"{name}_{x}_{y}";
-            }
-            _art[key] = s;
+            var s = Sprite.Create(tex, new Rect(x, tex.height - y - h, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            s.name = $"{name}_{x}_{y}";
             return s;
-        }
+        });
 
         // ArtPart와 같되 테두리(왼·아래·오른·위 px)를 지키고 가운데만 늘어나는 그림 (C149). Sliced와 함께 씀
-        public static Sprite ArtPartSliced(string name, int x, int y, int w, int h, Vector4 border)
+        public static Sprite ArtPartSliced(string name, int x, int y, int w, int h, Vector4 border) => Cached($"{name}|{x},{y},{w},{h}|{border}", name, tex =>
         {
-            string key = $"{name}|{x},{y},{w},{h}|{border}";
-            if (_art.TryGetValue(key, out var s)) return s;
-            var tex = Resources.Load<Texture2D>("UI/" + name);
-            if (tex != null)
-            {
-                s = Sprite.Create(tex, new Rect(x, tex.height - y - h, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
-                s.name = $"{name}_{x}_{y}_sliced";
-            }
-            _art[key] = s;
+            var s = Sprite.Create(tex, new Rect(x, tex.height - y - h, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
+            s.name = $"{name}_{x}_{y}_sliced";
             return s;
-        }
+        });
 
         // 한 장 안의 상태 칸들 (rects: x, y, w, h). 하나라도 없으면 null
         public static Sprite[] ArtParts(string name, params RectInt[] rects)
@@ -214,6 +225,27 @@ namespace ProtocolSeoul.Game
         public static void Clear(Transform t)
         {
             for (int i = t.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(t.GetChild(i).gameObject);
+        }
+
+        // 둥근 모서리 칸 (9칸, 모서리 반지름 10px). Image.type = Sliced와 함께 씀 (C213 매뉴얼 표)
+        static Sprite _round;
+        public static Sprite RoundSprite()
+        {
+            if (_round != null) return _round;
+            const int n = 32, r = 10;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float cx = Mathf.Clamp(x + 0.5f, r, n - r), cy = Mathf.Clamp(y + 0.5f, r, n - r);
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(r - d + 0.5f) * 255));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            _round = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(r, r, r, r));
+            return _round;
         }
 
         static Sprite CircleSprite()
