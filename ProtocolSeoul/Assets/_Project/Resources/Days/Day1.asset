@@ -18,7 +18,7 @@ MonoBehaviour:
   ErrorRate: 0.4
   Rules: 060000000a0000000b0000000c0000000d0000000e0000000f000000i
   Briefing: "\uD1B5\uACFC, \uAC70\uBD80, \uC0AC\uC0B4 \uBC84\uD2BC \uD65C\uC131\uD654\n\uC8FC\uBBFC\uB4F1\uB85D DB \uC5C6\uC74C\n\uC5BC\uAD74\uACFC \uC784\uC2DC\uD1B5\uD589\uC99D\uC744 \uBCF4\uACE0 \uD310\uB2E8"
-  RuleShort: "얼굴 · 임시통행증 확인"
+  RuleShort: "\uC5BC\uAD74 \xB7 \uC784\uC2DC\uD1B5\uD589\uC99D \uD655\uC778"
   ScriptedVisitors: []
   Thermometer: 0
   Stethoscope: 0

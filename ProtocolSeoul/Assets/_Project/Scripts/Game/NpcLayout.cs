@@ -18,6 +18,8 @@ namespace ProtocolSeoul.Game
 
         // 인물 창 (01 그림, 틀을 늘려 씀)
         public const float WinX0 = 0.01f, WinX1 = 0.99f, WinBottom = 0.4f, WinTop = 0.995f;
+        // 검사 안내 줄 (09 그림): 인물 창 아래쪽 WinBottom ~ InspectTop
+        public const float InspectTop = WinBottom + 0.072f;
         // 사람(초상 칸) = 인물 창 안 비율 (x0, y0, x1, y1). 폭을 줄이면 사람이 작아짐
         //   C216: 노션 배치안 그림 비율대로 창 폭의 52% (전 66%). 확인 실행 기준 50~55%
         public static readonly Vector4 WinFace = new(0.24f, 0.08f, 0.76f, 0.7f);
@@ -26,6 +28,6 @@ namespace ProtocolSeoul.Game
         public const float ClockX0 = 0.01f, ClockX1 = 0.3f, ClockBottom = 0.875f, ClockTop = 0.993f;
 
         // 펼친 대화 로그: 테이블 위 ~ NPC 영역 맨 위 (아래 끝 = TableTop)
-        // 펼친 소품 상자: 대화창 위 ~ NPC 영역 맨 위 (아래 끝 = BubbleTop. C216 상자 글자가 대화창 글자와 겹치지 않게)
+        // 펼친 소품 상자: 안내 줄 위 ~ NPC 영역 맨 위 (아래 끝 = InspectTop. C216 대화창 글자, C220 안내 줄과 겹치지 않게)
     }
 }

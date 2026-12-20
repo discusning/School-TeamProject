@@ -68,18 +68,18 @@ namespace ProtocolSeoul
         //   2주차 1일 검역 소견서 서류 확인 (있는가 · 이름 · 검사일) / 2일 체온 / 3일 온도계 / 4일 맥박 / 5일 혈압
         // 입성 사유 허용 5개 (초안 6-2)
         public const string ReasonLine = "입성 사유 허용: 가족 합류 · 의료 치료 · 배정 근무 · 거주지 귀환 · 배급품 수령";
-        // 검역 소견서 일차 안내 (초안 6-3 "일차 안내" 수정 문구 그대로)
-        public const string CertBriefLine = "검역 소견서 필수 (오늘 검사한 것만)";
+        // 검역 소견서 일차 안내 (초안 6-3 "일차 안내" 수정 문구). C221: 하루 시작 창 일차 안내 글 괄호 없음 (사용자 2026-12-20) — 괄호 안 설명은 ":" · " · "로 이음
+        public const string CertBriefLine = "검역 소견서 필수: 오늘 검사한 것만";
         // 체온 기준 (초안 6-3 "규칙 및 매뉴얼" 수정 문구 그대로. 저체온 구간은 초안에 없어 방문자에게 심지 않음, C207 가정)
         public const string TempLine = "체온 36.0 ~ 37.0 통과 / 37.1 ~ 39.9 거부 / 40.0 이상 사살";
         public const string PulseLine = "맥박: 60 ~ 100 통과 · 40 ~ 59, 101 ~ 140 거부 · 39 이하, 141 이상 사살";
-        public const string BpLine = "혈압 (앞 숫자): 90 ~ 139 통과 · 70 ~ 89, 140 ~ 179 거부 · 69 이하, 180 이상 사살";
+        public const string BpLine = "혈압 앞 숫자: 90 ~ 139 통과 · 70 ~ 89, 140 ~ 179 거부 · 69 이하, 180 이상 사살";
         // C213: 매뉴얼 표 줄 (부분 · 설명 · 판단 중 설명 칸). 위 기준 줄 값 그대로, 괄호 없이 거부 줄 · 사살 줄로 나눔
         public const string TempDenyRow = "체온 37.1 ~ 39.9", TempKillRow = "체온 40.0 이상";
         public const string PulseDenyRow = "맥박 40 ~ 59, 101 ~ 140", PulseKillRow = "맥박 39 이하, 141 이상";
         public const string BpDenyRow = "혈압 앞 숫자 70 ~ 89, 140 ~ 179", BpKillRow = "혈압 앞 숫자 69 이하, 180 이상";
         // 5일차 안내 글: 스토리 261122 5일차 글머리 + 초안 6-1 분배 (검역 소견서는 2주차 1일~ 이라 뺌)
-        public const string Day5Briefing = "위조서류를 발견한 정부는 DB에 위조문서 규칙을 추가\n신고 버튼 활성화 (문서위조는 범죄)\n임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n입성 사유서 (이름, 사유)\n" + ReasonLine + "\n위조문서 판별 (선별소 도장)\nDB에 범죄 이력이 있으면 거부";
+        public const string Day5Briefing = "위조서류를 발견한 정부는 DB에 위조문서 규칙을 추가\n신고 버튼 활성화 · 문서위조는 범죄\n임시통행증: 이름, 얼굴, 주민번호, 주소, 범죄기록\n입성 사유서: 이름, 사유\n" + ReasonLine + "\n위조문서 판별: 선별소 도장\nDB에 범죄 이력이 있으면 거부";
 
         public static List<DayConfig> Defaults()
         {
@@ -96,11 +96,11 @@ namespace ProtocolSeoul
                 Make(1, 6, 0.4f, "얼굴 · 임시통행증 확인",
                     "통과, 거부, 사살 버튼 활성화\n주민등록 DB 없음\n얼굴과 임시통행증을 보고 판단", d1),
                 Make(2, 7, 0.45f, "+ DB 대조 · 모든 도시 사람",
-                    "주민등록 DB 복구\n임시통행증 (이름, 얼굴, 주민번호, 주소)\nDB복구로 모든 도시 사람 받을 수 있음.", d2.ToArray()),
+                    "주민등록 DB 복구\n임시통행증: 이름, 얼굴, 주민번호, 주소\nDB복구로 모든 도시 사람 받을 수 있음.", d2.ToArray()),
                 Make(3, 8, 0.5f, "+ 입성 사유서",
-                    "주민등록 DB 정상 가동\n임시통행증 (이름, 얼굴, 주민번호, 주소)\n입성 사유서 (이름, 사유)\n" + ReasonLine, d3.ToArray()),
+                    "주민등록 DB 정상 가동\n임시통행증: 이름, 얼굴, 주민번호, 주소\n입성 사유서: 이름, 사유\n" + ReasonLine, d3.ToArray()),
                 Make(4, 8, 0.5f, "+ 범죄DB: 범죄 이력 거부",
-                    "주민등록 DB 정상 가동\n임시통행증 (이름, 얼굴, 주민번호, 주소, 범죄기록)\n입성 사유서 (이름, 사유)\n" + ReasonLine + "\nDB에 범죄 이력이 있으면 거부", d4.ToArray()),
+                    "주민등록 DB 정상 가동\n임시통행증: 이름, 얼굴, 주민번호, 주소, 범죄기록\n입성 사유서: 이름, 사유\n" + ReasonLine + "\nDB에 범죄 이력이 있으면 거부", d4.ToArray()),
                 Make(5, 8, 0.5f, "+ 위조문서 판별 → 신고",
                     Day5Briefing, d5.ToArray()),
             };
@@ -114,11 +114,11 @@ namespace ProtocolSeoul
         // 6일차: 검역 소견서 서류 확인 (있는가 · 이름이 DB와 같은가 · 검사일 오늘) + 검역 소견서 도장 위조 / 7일차: + 체온 / 8일차: + 온도계
         // 9일차: + 맥박 · 범죄DB (폭력 → 사살, 초안에 없어 전 규칙 그대로 둠) / 10일차: + 혈압 (정밀 검역소견서 · 청진기는 3주차 이후, C188)
         public const string Day6Briefing = "임시통행증 · 입성 사유서: 5일차와 같음\n" + CertBriefLine + "\n검역 소견서 이름이 DB와 일치하는가?\n위조문서 판별에 검역 소견서 도장 추가";
-        public const string Day7Briefing = "임시통행증 · 입성 사유서 · 검역 소견서: 6일차와 같음\n검역 소견서 (간이) 체온 확인\n" + TempLine;
-        public const string Day8Briefing = "임시통행증 · 입성 사유서 · 검역 소견서 · 체온: 7일차와 같음\n온도계 (방문자 1명당 1회)\n체온이 37.1 ~ 39.9도 일때만 다시 검사하여 판별 가능.\n다시 검사하는 경우 정상온도로 되거나 - 통과 / 그대로이거나 - 거부 / 40.0 이상 - 사살";
-        public const string Day9Briefing = "검역 소견서 (간이) 맥박 확인\n" + PulseLine + "\n범죄DB 추가 · 죄명과 처분 결과 표시 · 범죄이력이 있는 모든 시민 거부\n만약 폭력적인 행동을 할 경우 - 사살\n입성 사유서 · 검역 소견서 · 체온 · 온도계: 8일차와 같음";
+        public const string Day7Briefing = "임시통행증 · 입성 사유서 · 검역 소견서: 6일차와 같음\n검역 소견서 간이 검사: 체온 확인\n" + TempLine;
+        public const string Day8Briefing = "임시통행증 · 입성 사유서 · 검역 소견서 · 체온: 7일차와 같음\n온도계: 방문자 1명당 1회\n체온이 37.1 ~ 39.9도 일때만 다시 검사하여 판별 가능.\n다시 검사하는 경우 정상온도로 되거나 - 통과 / 그대로이거나 - 거부 / 40.0 이상 - 사살";
+        public const string Day9Briefing = "검역 소견서 간이 검사: 맥박 확인\n" + PulseLine + "\n범죄DB 추가 · 죄명과 처분 결과 표시 · 범죄이력이 있는 모든 시민 거부\n만약 폭력적인 행동을 할 경우 - 사살\n입성 사유서 · 검역 소견서 · 체온 · 온도계: 8일차와 같음";
         // C188 (4차 회의 261201 버그 6): 정밀 검역소견서 · 청진기는 10일차에 넣지 않음 (윤신재 회신 261202 "정밀 · 심층 검사는 3주차 이후"). 정밀 서류 코드는 남겨 둠 (3주차에 규칙만 켬)
-        public const string Day10Briefing = "검역 소견서 (간이) 혈압 확인\n" + BpLine + "\n임시통행증 (범죄DB 포함) · 입성 사유서 · 검역 소견서 · 체온 · 온도계 · 맥박: 9일차와 같음";
+        public const string Day10Briefing = "검역 소견서 간이 검사: 혈압 확인\n" + BpLine + "\n임시통행증 · 범죄DB · 입성 사유서 · 검역 소견서 · 체온 · 온도계 · 맥박: 9일차와 같음";
 
         static List<DayConfig> Week2(List<ErrorKind> d5)
         {

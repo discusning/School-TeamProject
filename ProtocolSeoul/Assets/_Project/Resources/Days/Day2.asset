@@ -17,8 +17,8 @@ MonoBehaviour:
   VisitorCount: 7
   ErrorRate: 0.45
   Rules: 010000000200000004000000060000000a0000000b000000i
-  Briefing: "\uC8FC\uBBFC\uB4F1\uB85D DB \uBCF5\uAD6C\n\uC784\uC2DC\uD1B5\uD589\uC99D (\uC774\uB984, \uC5BC\uAD74, \uC8FC\uBBFC\uBC88\uD638, \uC8FC\uC18C)\nDB\uBCF5\uAD6C\uB85C \uBAA8\uB4E0 \uB3C4\uC2DC \uC0AC\uB78C \uBC1B\uC744 \uC218 \uC788\uC74C."
-  RuleShort: "+ DB 대조 · 모든 도시 사람"
+  Briefing: "\uC8FC\uBBFC\uB4F1\uB85D DB \uBCF5\uAD6C\n\uC784\uC2DC\uD1B5\uD589\uC99D: \uC774\uB984, \uC5BC\uAD74, \uC8FC\uBBFC\uBC88\uD638, \uC8FC\uC18C\nDB\uBCF5\uAD6C\uB85C \uBAA8\uB4E0 \uB3C4\uC2DC \uC0AC\uB78C \uBC1B\uC744 \uC218 \uC788\uC74C."
+  RuleShort: "+ DB \uB300\uC870 \xB7 \uBAA8\uB4E0 \uB3C4\uC2DC \uC0AC\uB78C"
   ScriptedVisitors: []
   Thermometer: 0
   Stethoscope: 0

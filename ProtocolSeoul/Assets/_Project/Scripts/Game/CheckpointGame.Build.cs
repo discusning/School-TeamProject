@@ -221,14 +221,14 @@ namespace ProtocolSeoul.Game
             Ui.Label(logBtn.transform, "Key", 0.12f, 0.18f, 0.9f, 0.4f, "[Tab]", 20, Ui.Light, TextAnchor.MiddleCenter);
             var logTop = _table;
             // 소품 상자 (02, C211): 테이블 위 왼쪽 자리. 온도계 · 청진기가 있는 날만 보임. 누르면 열린 상자가 테이블 위에 크게 펼쳐짐 (BuildToolBox)
-            BuildToolBox(npc, BubbleTop); // C216: 펼친 상자는 대화창 위에서 시작 (전: 테이블 위 → 상자 앞판 글자가 대화창 글자와 겹침)
+            BuildToolBox(npc, NpcLayout.InspectTop); // C216: 펼친 상자는 대화창 위에서 시작 (전: 테이블 위 → 상자 앞판 글자가 대화창 글자와 겹침). C220: 안내 줄 위에서 시작 (전: 대화창 위 → "(1회 사용함)" 라벨이 안내 줄을 덮음)
             // 검사 모드 안내 줄: 인물 창 아래쪽(창 아래 종이 틈 자리)에 겹쳐 띄움 (기획 원문에 자리 없음 — 가정)
             // 안내 줄 그림 (09번, C123): 같은 자리에 그림 비율대로 띠를 깔고 글자는 그림의 글줄 칸 (x 267~2018 / 2081 기준)에 씀
             var lineArt = InspectLineArtSet;
             Transform lineBox = null;
             if (lineArt != null)
             {
-                var lineFit = Ui.Fit(npc, "InspectArea", 0.02f, WinBottom, 0.98f, WinBottom + 0.072f, lineArt[0].rect.width / lineArt[0].rect.height);
+                var lineFit = Ui.Fit(npc, "InspectArea", 0.02f, WinBottom, 0.98f, NpcLayout.InspectTop, lineArt[0].rect.width / lineArt[0].rect.height);
                 lineBox = lineFit.parent;
                 var band = lineFit.gameObject.AddComponent<Image>();
                 band.sprite = lineArt[0];

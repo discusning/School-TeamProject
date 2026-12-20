@@ -1390,7 +1390,7 @@ namespace ProtocolSeoul.Game
                 yield return Manual("day7_manual_63");
                 var mc = ManualChecks();
                 string f7 = Find(_termContent.parent, "Forge"), q7 = Find(_termContent.parent, "Quar");
-                ck.Expect(_days[5].Briefing.Contains("검역 소견서 필수 (오늘 검사한 것만)"), "일차 안내 \"검역 소견서 필수 (오늘 검사한 것만)\" (2주차 1일)");
+                ck.Expect(_days[5].Briefing.Contains(DayConfig.CertBriefLine), $"일차 안내 \"{DayConfig.CertBriefLine}\" (2주차 1일)");
                 // C213: 3칸 표 · 괄호 없음 · 잠금 줄 글자 없음
                 ck.Expect(mc.Contains(MRow("검역소견서", "검역 소견서 검사일이 오늘인가?", "거부")), "매뉴얼 \"검역소견서 | 검역 소견서 검사일이 오늘인가? | 거부\"");
                 ck.Expect(q7 == null && mc.Contains(MRow("검역소견서", DayConfig.TempDenyRow, "거부")) && mc.Contains(MRow("검역소견서", DayConfig.TempKillRow, "사살")), $"매뉴얼 체온 표 줄 2개, 잠금 줄 글자 \"{q7}\"");
@@ -1552,6 +1552,16 @@ namespace ProtocolSeoul.Game
                         var hits = _toolBox.GetComponentsInChildren<Text>().Where(t => !string.IsNullOrEmpty(t.text) && Scr(t.rectTransform).Overlaps(speechR)).Select(t => $"{t.name} \"{t.text.Replace("\n", " / ")}\"").ToList();
                         ck.Expect(_speech.gameObject.activeInHierarchy && hits.Count == 0 && popR.yMin >= Scr((RectTransform)_bubble.transform).yMax - 1f,
                             $"[{scene}] 상자 글자 · 대화창 글자 겹침 {hits.Count}개 (펼친 상자 {R(popR)} · 대화창 글자 칸 {R(speechR)} \"{_speech.text}\") {string.Join(" ", hits)}");
+                        // C220: 상자 글자 ("(1회 사용함)" 라벨 등) · 상자 그림과 안내 줄 겹침 0, 안내 줄 글자 다 보임
+                        var lineR = Scr(_lineArt != null ? (RectTransform)_lineArt.transform : _inspectLine.rectTransform);
+                        var lineHits = _toolBox.GetComponentsInChildren<Text>().Where(t => !string.IsNullOrEmpty(t.text) && Scr(t.rectTransform).Overlaps(lineR)).Select(t => $"{t.name} \"{t.text.Replace("\n", " / ")}\"").ToList();
+                        ck.Expect(lineHits.Count == 0 && popR.yMin >= lineR.yMax - 1f,
+                            $"[{scene}] 상자 글자 · 안내 줄 겹침 {lineHits.Count}개 (펼친 상자 {R(popR)} · 안내 줄 {R(lineR)} \"{_inspectLine.text}\") {string.Join(" ", lineHits)}");
+                        if (!string.IsNullOrEmpty(_inspectLine.text))
+                        {
+                            int shownChars = _inspectLine.cachedTextGenerator.characterCountVisible, need = _inspectLine.text.Length;
+                            ck.Expect(shownChars >= need, $"[{scene}] 안내 줄 글자 다 보임 {shownChars}/{need}자 {Px(_inspectLine)}px \"{_inspectLine.text}\"");
+                        }
                     }
                     NoOverlap($"{d}일차 펼친 상자");
                     var cases = new (string name, Func<Visitor, bool> want, string art, string tag)[]
@@ -1576,7 +1586,7 @@ namespace ProtocolSeoul.Game
                             ck.Expect(_thermoText.text.Contains(cases[c].tag) && shown == cases[c].art, $"온도계 {cases[c].name} → {cases[c].art} 그림 · \"{cases[c].tag}\"");
                             ck.Expect(!_thermoBtn.interactable && ToolTitle(_thermoBtn) == "온도계\n(1회 사용함)", "온도계 1회 사용 뒤 못 누름");
                             yield return ck.Shot($"{tag}_thermo_{cases[c].art}");
-                            if (c == 0) Fonts($"{d}일차 온도계 결과", _toolBox);
+                            Fonts($"{d}일차 온도계 결과 {cases[c].name}", _toolBox, _lineArt != null ? _lineArt.transform : _inspectLine.transform); // C220: 3색 모두 · 안내 줄 포함
                             NoOverlap($"{d}일차 온도계 {cases[c].name}");
                         }
                     // 상자 밖(어두운 곳) 클릭 → 닫힘
@@ -1600,13 +1610,25 @@ namespace ProtocolSeoul.Game
         //   ③ 잠금 줄(그림 y 805 아래) 글자 0개
         //   ④ 그날 추가된 줄 = 강조 칸 (1일차 0줄, 2일차~ 1줄 이상), 강조 안 된 줄은 전날에도 있던 줄
         //   ⑤ 매뉴얼 글자 크기 목록 (X23 · E15, 1920x1080 기준 20px)
+        //   ⑥ C221: 하루 시작 창 일차 안내 글 "(" ")" 0개 · 하루 시작 창 글자 크기 목록 · 칸 밖 넘침 0
         IEnumerator ManualCheckRun(string dir)
         {
             Directory.CreateDirectory(dir);
             var ck = new CheckLog(dir);
             var log = ck.Log;
-            int parens = 0, lockTexts = 0;
+            int parens = 0, lockTexts = 0, briefParens = 0, introCuts = 0;
             ck.ShotStyle(indent: "  ");
+            // C221: 칸 밖 넘침 = 줄인 크기로 다시 잰 글자 높이가 칸 높이보다 큼 (자동 맞춤 글자만, JudgeCheckRun의 Cut과 같은 식)
+            static bool IntroCut(Text t)
+            {
+                if (!t.resizeTextForBestFit) return false;
+                var r = t.rectTransform.rect;
+                var set = t.GetGenerationSettings(r.size);
+                set.resizeTextForBestFit = false;
+                float scale = t.pixelsPerUnit > 0 ? t.pixelsPerUnit : 1f;
+                set.fontSize = t.cachedTextGenerator.fontSizeUsedForBestFit > 0 ? Mathf.RoundToInt(t.cachedTextGenerator.fontSizeUsedForBestFit / scale) : t.fontSize;
+                return t.cachedTextGeneratorForLayout.GetPreferredHeight(t.text, set) / scale > r.height + 0.5f;
+            }
             int Paren(string s) => s == null ? 0 : s.Count(ch => ch == '(' || ch == ')' || ch == '（' || ch == '）');
             int argDay = ArgInt("-day", 0);
             bool stay = HasArg("-stay");
@@ -1621,6 +1643,15 @@ namespace ProtocolSeoul.Game
                 log.AppendLine($"── {Day.DayLabel} ({d}일차)");
                 yield return ck.Shot($"day{d}_intro", 0.4f);
                 var introRule = _overlay != null ? _overlay.GetComponentsInChildren<Text>(true).Where(t => t.name == "Rule").Select(t => t.text).ToList() : new List<string>();
+                // ⑥ C221: 하루 시작 창 일차 안내 글 괄호 0 · 글자 크기 · 칸 밖 넘침
+                var introTexts = _overlay != null ? _overlay.GetComponentsInChildren<Text>(true).Where(t => !string.IsNullOrEmpty(t.text)).ToList() : new List<Text>();
+                var brief = introTexts.FirstOrDefault(t => t.name == "Brief");
+                int bp = Paren(brief?.text), introCut = introTexts.Count(IntroCut);
+                briefParens += bp; introCuts += introCut;
+                log.AppendLine($"  일차 안내 글: \"{brief?.text.Replace("\n", " / ")}\"");
+                ck.Expect(brief != null && bp == 0, $"{d}일차 하루 시작 창 일차 안내 글 괄호 {bp}개");
+                ck.Expect(introCut == 0, $"{d}일차 하루 시작 창 칸 밖 넘침 {introCut}개{string.Concat(introTexts.Where(IntroCut).Select(t => " " + t.name))}");
+                ck.Fonts($"{d}일차 하루 시작 창", _overlay);
                 StartDay(); StopTalk();
                 _termTab = 1; RebuildTerminal(); // 규칙 및 매뉴얼 탭
                 yield return null;
@@ -1678,6 +1709,7 @@ namespace ProtocolSeoul.Game
                 table.AppendLine($"| {Day.DayName} | {Day.RuleText} | {rows.Count} | {(fresh.Count == 0 ? "-" : string.Join(" / ", fresh))} | {p} | {lk} |");
                 _termTab = 0; RebuildTerminal();
             }
+            log.AppendLine($"하루 시작 창 일차 안내 글 괄호 합계 {briefParens}개 / 하루 시작 창 칸 밖 넘침 합계 {introCuts}개 (C221)");
             log.AppendLine($"괄호 합계 {parens}개 / 잠금 줄 글자 합계 {lockTexts}개 / 글자 {MinPx}px 미만 합계 {ck.Below}개 / 실패 {ck.Fails}건");
             File.WriteAllText(Path.Combine(dir, "manualcheck_table.txt"), table.ToString());
             yield return EndCheck(dir, "manualcheck_log.txt", log, stay);
