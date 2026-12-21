@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>프로토콜 QA 보고서 (받은 것)</title>
+<script>
+  // 받은 보고서 틀. qa_report2.html 과 같은 칸·순서. ?v=버전&r=received/데이터파일.js
+  // 확인 항목 이름은 versions/{버전}.js, 적힌 내용은 received/{버전}_{이름}.js (window.QAR)
+  var P = new URLSearchParams(location.search), V = P.get("v") || "261222", R = P.get("r") || ("received/" + V + "_윤신재.js");
+  document.write('<script src="versions/' + V + '.js"><\/script>');
+  document.write('<script src="' + R + '"><\/script>');
+</script>
+<link rel="stylesheet" href="qa_style.css">
+<style>
+.page{height:auto;overflow:visible;page-break-after:auto}
+body{font-size:11.5px;line-height:1.35}
+.sec{break-inside:avoid;page-break-inside:avoid;margin-top:13px}
+h2{margin-bottom:5px;font-size:14px;break-after:avoid;page-break-after:avoid}
+h3{font-size:12.5px;margin:0 0 3px;padding-left:6px;border-left:4px solid #2e5e3a;break-after:avoid;page-break-after:avoid}
+th,td{padding:3px 7px;font-size:11px}
+tr{break-inside:avoid;page-break-inside:avoid}
+.blk{break-inside:avoid;page-break-inside:avoid;margin-top:9px}
+.rec td{background:#fff8e6}
+.num{text-align:center;font-weight:bold}
+.sum td{height:30px}
+.bug th,.bug td{font-size:10.5px;padding:4px 5px}
+.small{font-size:10px;color:#6a7078}
+.by{font-size:14px;font-weight:bold;color:#2e5e3a;margin-top:4px}
+.fail td{background:#fdeceb}
+.dec{break-inside:avoid;page-break-inside:avoid;margin-top:8px}
+.dec ul,.sec ul{margin:2px 0 0;padding-left:18px}
+.imgs td{font-size:10.5px}
+.imgs img{max-width:100%;max-height:220px;display:block;margin-top:4px;border:1px solid #b9bfc5}
+</style></head><body>
+<div class="page">
+  <div class="sec" style="margin-top:0"><h1>프로토콜 게임 QA 보고서 <span id="ver"></span></h1>
+    <div class="by" id="by"></div></div>
+  <div class="sec"><h2>테스트 정보</h2>
+    <table><colgroup><col style="width:18%"><col style="width:32%"><col style="width:18%"><col></colgroup>
+      <tr><td class="k">테스트한 사람</td><td id="who"></td><td class="k">보고서 작성일</td><td id="when"></td></tr>
+      <tr><td class="k">게임 버전</td><td id="ver2"></td><td class="k">해 본 시간</td><td class="c" id="min"></td></tr></table></div>
+  <div class="sec"><h2>결과 요약</h2>
+    <table class="sum"><colgroup><col style="width:30%"><col style="width:20%"><col style="width:30%"><col></colgroup>
+      <tr><td class="k">통과</td><td class="c" id="t1"></td><td class="k">실패</td><td class="c" id="t2"></td></tr>
+      <tr><td class="k">확인 불가</td><td class="c" id="t3"></td><td class="k">즉시 수정으로 적은 것</td><td class="c" id="t5"></td></tr>
+      <tr><td class="k">게임이 멈춘 적</td><td class="c" id="froze"></td><td class="k">[기록] 항목 칸 채움</td><td class="c" id="t4"></td></tr></table></div>
+  <div class="sec" style="break-inside:auto"><h2>확인 항목</h2>
+    <p style="margin:0" class="small">번호는 안내서와 같음. 노란 줄 [기록]은 지금 보인 것을 적음.</p></div>
+  <div id="checks"></div>
+  <div class="sec" style="break-inside:auto"><h2>이상했던 것 (실패한 것)</h2>
+    <table class="bug">
+      <colgroup><col style="width:5%"><col style="width:17%"><col style="width:15%"><col style="width:41%"><col style="width:10%"><col style="width:12%"></colgroup>
+      <thead><tr><th class="c">번호</th><th>문제</th><th>일차·방문자</th><th>내용 · 고칠 것</th><th class="c">캡처 이미지</th><th class="c">고칠 때</th></tr></thead>
+      <tbody id="bugs"></tbody></table></div>
+  <div class="sec" style="break-inside:auto" id="decsec"><h2>기획 결정 필요</h2><div id="decs"></div></div>
+  <div class="sec" id="txtsec"><h2>같이 정리하면 좋은 글자</h2><ul id="texts"></ul></div>
+  <div class="sec" style="break-inside:auto" id="imgsec"><h2>이미지 모음 (캡처 · 이유)</h2>
+    <p style="margin:0 0 4px" class="small" id="imgnote"></p>
+    <table class="imgs"><colgroup><col style="width:7%"><col></colgroup><tbody id="imgs"></tbody></table></div>
+</div>
+<script>
+(function () {
+  var q = window.QA, r = window.QAR, $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  if (!q || !r) { document.body.innerHTML = "<h1>versions/" + V + ".js 또는 " + R + " 가 없습니다.</h1>"; return; }
+  $("ver").textContent = "· " + q.version;
+  $("by").textContent = "작성: " + r.author + " · " + r.date;
+  $("who").textContent = r.author; $("when").textContent = r.date; $("ver2").textContent = q.version;
+  $("min").textContent = r.minutes ? r.minutes + "분" : ""; $("froze").textContent = r.froze || "";
+  var res = r.results || {}, n = 0, nrec = 0, cp = 0, cf = 0, cu = 0, cr = 0, html = "";
+  q.checks.forEach(function (g) {
+    var rows = "";
+    g.items.forEach(function (it) {
+      n++;
+      var x = res[n] || ["", ""], v = x[0], note = esc(x[1]);
+      if (it.rec) { nrec++; if (v) cr++; rows += '<tr class="rec"><td class="num">' + n + "</td><td>" + it.n + '</td><td colspan="3"><span class="small">기록:</span> ' + note + "</td></tr>"; }
+      else {
+        if (v === "○") cp++; else if (v === "×") cf++; else if (v === "?") cu++;
+        rows += '<tr' + (v === "×" ? ' class="fail"' : "") + '><td class="num">' + n + "</td><td>" + it.n + (note ? '<div class="small">' + note + "</div>" : "") + '</td><td class="c">' + (v === "○" ? "○" : "") + '</td><td class="c">' + (v === "×" ? "×" : "") + '</td><td class="c">' + (v === "?" ? "○" : "") + "</td></tr>";
+      }
+    });
+    html += '<div class="blk"><h3>' + g.area + '</h3><table><colgroup><col style="width:6%"><col><col style="width:9%"><col style="width:9%"><col style="width:11%"></colgroup>' +
+      '<thead><tr><th class="c">번호</th><th>확인 항목 · 비고</th><th class="c">통과</th><th class="c">실패</th><th class="c">확인 불가</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+  });
+  $("checks").innerHTML = html;
+  var m = n - nrec, bugs = r.bugs || [], now = bugs.filter(function (b) { return b.when === "즉시"; }).length;
+  $("t1").textContent = cp + " / " + m; $("t2").textContent = cf + " / " + m; $("t3").textContent = cu + " / " + m;
+  $("t4").textContent = cr + " / " + nrec; $("t5").textContent = now + "개";
+  var b = "";
+  bugs.forEach(function (x, i) {
+    b += '<tr><td class="c">' + (i + 1) + "</td><td>" + esc(x.t) + "</td><td>" + esc(x.where) + "</td><td>" + esc(x.body) + '</td><td class="c">' + esc(x.img || "-") + '</td><td class="c">' + esc(x.when) + "</td></tr>";
+  });
+  if (!bugs.length) b = '<tr><td class="c">1</td><td></td><td></td><td></td><td></td><td></td></tr>';
+  $("bugs").innerHTML = b;
+  var d = "";
+  (r.decisions || []).forEach(function (x, i) {
+    d += '<div class="dec"><h3>결정 ' + (i + 1) + ". " + esc(x.t) + "</h3><ul>" + x.lines.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul>" +
+      (x.img ? '<div class="small" style="margin-top:2px">이미지: ' + esc(x.img.replace(/^이미지\s*/, "")) + "</div>" : "") + "</div>";
+  });
+  if (!(r.decisions || []).length) $("decsec").style.display = "none"; else $("decs").innerHTML = d;
+  if (!(r.texts || []).length) $("txtsec").style.display = "none"; else $("texts").innerHTML = r.texts.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("");
+  var imgs = r.images || [], files = r.imageFiles || [], base = "../" + q.version + "/받은 보고서/QA_" + q.version + "_" + r.author + "_";
+  if (!imgs.length) $("imgsec").style.display = "none";
+  else {
+    $("imgnote").textContent = "캡처 파일: " + (files.length ? files.map(function (f) { return f + "번"; }).join(", ") : "없음") + " (QA_" + q.version + "_" + r.author + "_번호.png). 나머지는 파일 없음";
+    $("imgs").innerHTML = imgs.map(function (t, i) {
+      var has = files.indexOf(i + 1) >= 0;
+      return '<tr><td class="num">' + (i + 1) + "</td><td>" + esc(t) + (has ? '<img src="' + base + (i + 1) + '.png" onerror="this.style.display=\'none\'">' : "") + "</td></tr>";
+    }).join("");
+  }
+})();
+</script>
+</body></html>
