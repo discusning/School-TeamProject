@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>프로토콜 QA 보고서</title>
+<script>
+  // 보고서 (쪽 수 제한 없는 틀, versions/{버전}.js 에 flow: true). 항목 번호는 안내서와 같음
+  var V = new URLSearchParams(location.search).get("v") || "example";
+  document.write('<script src="versions/' + V + '.js"><\/script>');
+</script>
+<link rel="stylesheet" href="qa_style.css">
+<style>
+.page{height:auto;overflow:visible;page-break-after:auto}
+body{font-size:11.5px;line-height:1.35}
+.sec{break-inside:avoid;page-break-inside:avoid;margin-top:13px}
+h2{margin-bottom:5px;font-size:14px;break-after:avoid;page-break-after:avoid}
+h3{font-size:12.5px;margin:0 0 3px;padding-left:6px;border-left:4px solid #2e5e3a;break-after:avoid;page-break-after:avoid}
+th,td{padding:3px 7px;font-size:11px}
+tr{break-inside:avoid;page-break-inside:avoid}
+.blk{break-inside:avoid;page-break-inside:avoid;margin-top:9px}
+.chk td{height:26px}
+.rec td{background:#fff8e6}
+.num{text-align:center;font-weight:bold}
+.sum td{height:34px}
+.bug th,.bug td{font-size:10.5px;padding:4px 5px}
+.bug .blank td{height:56px}
+.box td{height:64px;vertical-align:top}
+.small{font-size:10px;color:#6a7078}
+</style></head><body>
+<div class="page">
+  <div class="sec" style="margin-top:0"><h1>프로토콜 게임 QA 보고서 <span id="ver"></span></h1></div>
+  <div class="sec"><h2>테스트 정보</h2>
+    <table><colgroup><col style="width:18%"><col style="width:32%"><col style="width:18%"><col></colgroup>
+      <tr><td class="k">테스트한 사람</td><td></td><td class="k">날짜</td><td></td></tr>
+      <tr><td class="k">게임 버전</td><td id="ver2"></td><td class="k">해 본 시간</td><td class="c">분</td></tr></table></div>
+  <div class="sec"><h2>결과 요약</h2>
+    <table class="sum"><colgroup><col style="width:30%"><col style="width:20%"><col style="width:30%"><col></colgroup>
+      <tr><td class="k">통과</td><td class="c" id="t1"></td><td class="k">실패</td><td class="c" id="t2"></td></tr>
+      <tr><td class="k">확인 불가</td><td class="c" id="t3"></td><td class="k">즉시 수정으로 적은 것</td><td class="c">개</td></tr>
+      <tr><td class="k">게임이 멈춘 적</td><td class="c">있음 / 없음</td><td class="k">[기록] 항목 칸 채움</td><td class="c" id="t4"></td></tr></table></div>
+  <div class="sec" style="break-inside:auto"><h2>확인 항목</h2>
+    <p style="margin:0" class="small">번호는 안내서와 같음. 통과·실패·확인 불가 중 하나에 ○. 실패는 아래 "이상했던 것"에 같은 항목 번호로 적음. 노란 줄 [기록]은 지금 보인 것을 칸에 적음.</p></div>
+  <div id="checks"></div>
+  <div class="sec" style="break-inside:auto"><h2>이상했던 것 (실패한 것)</h2>
+    <table class="bug">
+      <colgroup><col style="width:5%"><col style="width:7%"><col style="width:13%"><col style="width:25%"><col style="width:22%"><col style="width:15%"><col style="width:13%"></colgroup>
+      <thead><tr><th class="c">번호</th><th class="c">항목<br>번호</th><th>일차·방문자</th><th>재현 순서</th><th>생긴 일 · 원래 나와야 할 것</th><th>캡처 파일</th><th class="c">고칠 때</th></tr></thead>
+      <tbody id="bugs"></tbody></table></div>
+  <div class="sec"><h2>해 보고 느낀 것</h2>
+    <table class="box"><colgroup><col style="width:30%"><col></colgroup>
+      <tr><td class="k">헷갈렸던 버튼이나 화면</td><td></td></tr>
+      <tr><td class="k">기획이 이상하다고 느낀 것</td><td></td></tr>
+      <tr><td class="k">제일 먼저 고쳤으면 하는 것 1개</td><td></td></tr></table></div>
+</div>
+<script>
+(function () {
+  var q = window.QA, $ = function (id) { return document.getElementById(id); };
+  if (!q) { document.body.innerHTML = "<h1>versions/" + V + ".js 가 없습니다.</h1>"; return; }
+  $("ver").textContent = "· " + q.version; $("ver2").textContent = q.version;
+  var n = 0, nrec = 0, html = "";
+  q.checks.forEach(function (g) {
+    var rows = "";
+    g.items.forEach(function (it) {
+      n++;
+      if (it.rec) { nrec++; rows += '<tr class="rec"><td class="num">' + n + "</td><td>" + it.n + '</td><td colspan="3" class="small">기록:</td></tr>'; }
+      else rows += '<tr><td class="num">' + n + "</td><td>" + it.n + "</td><td></td><td></td><td></td></tr>";
+    });
+    html += '<div class="blk chk"><h3>' + g.area + '</h3><table><colgroup><col style="width:6%"><col><col style="width:9%"><col style="width:9%"><col style="width:11%"></colgroup>' +
+      '<thead><tr><th class="c">번호</th><th>확인 항목</th><th class="c">통과</th><th class="c">실패</th><th class="c">확인 불가</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+  });
+  $("checks").innerHTML = html;
+  var m = n - nrec;
+  $("t1").textContent = "/ " + m; $("t2").textContent = "/ " + m; $("t3").textContent = "/ " + m; $("t4").textContent = "/ " + nrec;
+  var b = "";
+  for (var i = 1; i <= (q.bugRows || 8); i++) b += '<tr class="blank"><td class="c">' + i + '</td><td></td><td></td><td></td><td></td><td></td><td class="c" style="line-height:1.5">즉시<br>나중</td></tr>';
+  $("bugs").innerHTML = b;
+})();
+</script>
+</body></html>

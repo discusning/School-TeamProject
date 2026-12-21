@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>프로토콜 QA 안내서</title>
+<script>
+  // 안내서 (쪽 수 제한 없는 틀, versions/{버전}.js 에 flow: true). 덩어리(.blk)는 쪽 사이에서 안 잘림
+  var V = new URLSearchParams(location.search).get("v") || "example";
+  document.write('<script src="versions/' + V + '.js"><\/script>');
+</script>
+<link rel="stylesheet" href="qa_style.css">
+<style>
+.page{height:auto;overflow:visible;page-break-after:auto}
+body{font-size:11.5px;line-height:1.4}
+.sec{break-inside:avoid;page-break-inside:avoid;margin-top:12px}
+h2{margin-bottom:5px;font-size:14px;break-after:avoid;page-break-after:avoid}
+h3{font-size:12.5px;margin:0 0 3px;padding-left:6px;border-left:4px solid #2e5e3a;break-after:avoid;page-break-after:avoid}
+th,td{padding:3px 8px;font-size:11px}
+tr{break-inside:avoid;page-break-inside:avoid}
+.goal{border:1px solid #b9cbbd;background:#f5f9f6;padding:5px 14px}
+.goal ul{margin:0;padding-left:18px}
+.blk{break-inside:avoid;page-break-inside:avoid;margin-top:9px}
+.rec td{background:#fff8e6}
+.num{text-align:center;font-weight:bold}
+.tag{display:inline-block;padding:0 4px;border:1px solid #a15c00;color:#a15c00;font-size:10px;margin-right:3px}
+</style></head><body>
+<div class="page">
+  <div class="sec" style="margin-top:0"><h1>프로토콜 게임 QA 안내서 <span id="ver"></span></h1></div>
+  <div class="sec"><h2>이번 테스트 목적</h2><div class="goal"><ul id="goals"></ul></div></div>
+  <div class="sec"><h2>게임 받는 곳과 켜는 법</h2>
+    <table><colgroup><col style="width:16%"><col></colgroup><tbody id="build"></tbody></table></div>
+  <div class="sec"><h2>원하는 일차로 가는 법</h2>
+    <table><colgroup><col style="width:16%"><col></colgroup><tbody id="goto"></tbody></table></div>
+  <div class="sec"><h2>일차별 새로 나오는 것과 확인 항목 번호</h2>
+    <table><colgroup><col style="width:13%"><col style="width:47%"><col></colgroup>
+    <thead><tr><th>일차</th><th>새로 나오는 것</th><th>확인 항목 번호</th></tr></thead><tbody id="days"></tbody></table></div>
+  <div class="sec"><h2>확인 방법</h2><div class="goal"><ul id="method"></ul></div></div>
+  <div class="sec"><h2>쓰는 순서</h2>
+    <table><colgroup><col style="width:7%"><col></colgroup>
+      <tr><td class="c k">1</td><td>게임을 켜고, 아래 "확인 항목"을 번호 순서대로 해 봄. 같은 일차에 몰린 항목은 묶어서 해도 됨.</td></tr>
+      <tr><td class="c k">2</td><td>보고서의 같은 번호 칸에 통과·실패·확인 불가 중 하나에 ○. [기록] 항목은 칸에 보인 것을 적음.</td></tr>
+      <tr><td class="c k">3</td><td>실패면 바로 화면을 찍음 (Win + Shift + S). 보고서 "이상했던 것"에 한 줄 적음.</td></tr>
+      <tr><td class="c k">4</td><td>다 끝나면 "결과 요약"과 "해 보고 느낀 것"을 채움.</td></tr>
+    </table></div>
+  <div class="sec" style="break-inside:auto"><h2>확인 항목</h2>
+    <p style="margin:0;color:#5a6068">항목 한 줄 = 어디서 · 하는 것 · 통과 조건. <span class="tag">기록</span>은 회의 결정 전이라 통과·실패 대신 지금 동작을 적음.</p></div>
+  <div id="checks"></div>
+  <div class="sec"><h2>"이상했던 것" 칸마다 적는 것</h2>
+    <table><colgroup><col style="width:20%"><col style="width:48%"><col></colgroup>
+      <tr><th>칸</th><th>적는 것</th><th>예</th></tr>
+      <tr><td class="k">항목 번호</td><td>실패한 확인 항목 번호. 항목에 없는 문제면 비움</td><td id="ex0"></td></tr>
+      <tr><td class="k">일차·방문자</td><td>며칠째, 몇 번째 사람인지</td><td id="ex1"></td></tr>
+      <tr><td class="k">재현 순서</td><td>그 직전에 누른 것을 순서대로. 다시 해도 되는지 ○ ×</td><td id="ex2"></td></tr>
+      <tr><td class="k">생긴 일</td><td>화면에서 본 것. 원래 나와야 한다고 생각한 것도 한 줄</td><td id="ex3"></td></tr>
+      <tr><td class="k">캡처 파일</td><td>찍은 파일 이름. 없으면 비움</td><td id="ex4"></td></tr>
+      <tr><td class="k">고칠 때</td><td>즉시 수정 · 나중 수정 중 하나에 ○</td><td>즉시 수정</td></tr>
+    </table></div>
+  <div class="sec"><h2>고칠 때 고르는 법</h2>
+    <table><colgroup><col style="width:14%"><col style="width:40%"><col></colgroup>
+      <tr><th class="c">고칠 때</th><th>언제</th><th>예</th></tr><tbody id="fix"></tbody></table>
+    <p style="margin:5px 0 0;color:#5a6068">헷갈리면 "즉시 수정"으로 적음.</p></div>
+  <div class="sec"><h2>파일 이름과 내는 곳</h2>
+    <table><colgroup><col style="width:20%"><col></colgroup>
+      <tr><td class="k">보고서</td><td id="nameReport"></td></tr>
+      <tr><td class="k">캡처</td><td id="nameShot"></td></tr>
+      <tr><td class="k">내는 곳</td><td>팀장에게 보고서와 캡처를 함께 보냄.</td></tr>
+    </table></div>
+</div>
+<script>
+(function () {
+  var q = window.QA, $ = function (id) { return document.getElementById(id); };
+  if (!q) { document.body.innerHTML = "<h1>versions/" + V + ".js 가 없습니다.</h1>"; return; }
+  $("ver").textContent = "· " + q.version;
+  $("goals").innerHTML = q.goals.map(function (g) { return "<li>" + g + "</li>"; }).join("");
+  $("method").innerHTML = q.method.map(function (m) { return "<li>" + m + "</li>"; }).join("");
+  $("build").innerHTML = q.buildSteps.map(function (r) { return '<tr><td class="k">' + r[0] + "</td><td>" + r[1] + "</td></tr>"; }).join("");
+  $("goto").innerHTML = q.gotoSteps.map(function (r) { return '<tr><td class="k">' + r[0] + "</td><td>" + r[1] + "</td></tr>"; }).join("");
+  $("fix").innerHTML = q.fixWhen.map(function (f) { return '<tr><td class="c k">' + f[0] + "</td><td>" + f[1] + "</td><td>" + f[2] + "</td></tr>"; }).join("");
+  $("nameReport").innerHTML = "<b>QA_" + q.version + "_이름.pdf</b> &nbsp; 예: QA_" + q.version + "_윤신재.pdf";
+  $("nameShot").innerHTML = "<b>QA_" + q.version + "_이름_번호.png</b> &nbsp; 번호는 항목 번호와 같게";
+  var ex = q.bugExample || []; ex.forEach(function (t, i) { $("ex" + i).textContent = t; });
+
+  var n = 0, num = {}, html = "";
+  q.checks.forEach(function (g) {
+    var rows = "";
+    g.items.forEach(function (it) {
+      n++; num[it.k] = n;
+      rows += '<tr' + (it.rec ? ' class="rec"' : "") + '><td class="num">' + n + "</td><td>" + (it.rec ? '<span class="tag">기록</span>' : "") + it.n.replace("[기록] ", "") +
+        "</td><td>" + it.w + "</td><td>" + it.d + "</td><td>" + it.p + "</td></tr>";
+    });
+    html += '<div class="blk"><h3>' + g.area + '</h3><table><colgroup><col style="width:5%"><col style="width:16%"><col style="width:20%"><col style="width:24%"><col></colgroup>' +
+      '<thead><tr><th class="c">번호</th><th>항목</th><th>어디서</th><th>하는 것</th><th>통과 조건</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+  });
+  $("checks").innerHTML = html;
+  $("days").innerHTML = q.dayTable.map(function (r) {
+    var seen = {}, ids = r[2].map(function (k) { return num[k]; }).filter(function (x) { if (!x || seen[x]) return false; seen[x] = 1; return true; }).sort(function (a, b) { return a - b; });
+    return '<tr><td class="k">' + r[0] + "</td><td>" + r[1] + "</td><td>" + ids.join(" · ") + "</td></tr>";
+  }).join("");
+})();
+</script>
+</body></html>
