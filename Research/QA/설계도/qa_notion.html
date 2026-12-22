@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>노션 붙여넣기용 QA 보고서 양식 (마크다운 생성)</title>
+<script>
+  // make_notion.sh 가 크롬으로 열어 아래 out 칸 내용을 꺼내 .md 로 저장함. versions/{버전}.js 만 읽음
+  var V = new URLSearchParams(location.search).get("v") || "261222";
+  document.write('<script src="versions/' + V + '.js"><\/script>');
+</script></head><body><pre id="out"></pre>
+<script>
+(function () {
+  var q = window.QA, L = [];
+  if (!q) { document.getElementById("out").textContent = "ERROR versions/" + V + ".js 없음"; return; }
+  var n = 0, nrec = 0;
+  q.checks.forEach(function (g) { g.items.forEach(function (it) { n++; if (it.rec) nrec++; }); });
+  var m = n - nrec;
+  L.push("# 프로토콜 게임 QA 보고서 · " + q.version);
+  L.push("");
+  L.push("> 쓰는 법: 이 페이지 오른쪽 위의 '복제(Duplicate)'로 내 노션에 가져옴.");
+  L.push("> 칸을 채움. 확인 항목의 결과 칸에는 ○(통과) · ×(실패) · ?(확인 불가) 중 하나만 적음. 사진은 이상했던 것 아래에 붙여넣음.");
+  L.push("> 다 채우면 우측 위 공유 → 웹 게시(Publish)를 켜고 링크를 팀장에게 보냄.");
+  L.push("");
+  L.push("## 테스트 정보");
+  L.push("");
+  L.push("| 칸 | 적는 곳 |");
+  L.push("|---|---|");
+  L.push("| 테스트한 사람 |  |");
+  L.push("| 날짜 |  |");
+  L.push("| 게임 버전 | " + q.version + " |");
+  L.push("| 해 본 시간 | 분 |");
+  L.push("");
+  L.push("## 결과 요약");
+  L.push("");
+  L.push("| 칸 | 적는 곳 |");
+  L.push("|---|---|");
+  L.push("| 통과 | / " + m + " |");
+  L.push("| 실패 | / " + m + " |");
+  L.push("| 확인 불가 | / " + m + " |");
+  L.push("| 즉시 수정으로 적은 것 | 개 |");
+  L.push("| 게임이 멈춘 적 | 있음 / 없음 |");
+  L.push("| [기록] 항목 칸 채움 | / " + nrec + " |");
+  L.push("");
+  L.push("## 확인 항목");
+  L.push("");
+  L.push("번호는 안내서와 같음. 결과 칸에 ○ · × · ? 중 하나. 실패(×)는 아래 '이상했던 것'에 같은 항목 번호로 적음. [기록] 줄은 결과 칸에 '기록'이 적혀 있고, 지금 보인 것을 메모 칸에 적음.");
+  L.push("");
+  var k = 0;
+  q.checks.forEach(function (g) {
+    L.push("### " + g.area);
+    L.push("");
+    L.push("| 번호 | 확인 항목 | 결과 | 메모 |");
+    L.push("|---|---|---|---|");
+    g.items.forEach(function (it) {
+      k++;
+      L.push("| " + k + " | " + it.n + " | " + (it.rec ? "기록" : "") + " | " + (it.rec ? "기록: " : "") + " |");
+    });
+    L.push("");
+  });
+  L.push("## 이상했던 것 (실패한 것)");
+  L.push("");
+  L.push("칸이 모자라면 한 덩어리를 복사해 붙임. 사진은 해당 덩어리 아래에 붙여넣음.");
+  L.push("");
+  for (var i = 1; i <= (q.bugRows || 8); i++) {
+    L.push("### 이상했던 것 " + i);
+    L.push("");
+    L.push("- 항목 번호: ");
+    L.push("- 일차·방문자: ");
+    L.push("- 재현 순서: ");
+    L.push("- 생긴 일: ");
+    L.push("- 원래 나와야 할 것: ");
+    L.push("- 캡처 파일: ");
+    L.push("- 고칠 때: 즉시 / 나중");
+    L.push("");
+  }
+  L.push("## 해 보고 느낀 것");
+  L.push("");
+  L.push("| 칸 | 적는 곳 |");
+  L.push("|---|---|");
+  L.push("| 헷갈렸던 버튼이나 화면 |  |");
+  L.push("| 기획이 이상하다고 느낀 것 |  |");
+  L.push("| 제일 먼저 고쳤으면 하는 것 1개 |  |");
+  L.push("");
+  document.getElementById("out").textContent = L.join("\n");
+})();
+</script></body></html>
