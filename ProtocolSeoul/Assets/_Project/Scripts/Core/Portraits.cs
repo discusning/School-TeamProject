@@ -6,6 +6,8 @@ namespace ProtocolSeoul
 {
     // 방문자 초상 30장 목록 (디자인 노션 「방문자 npc」 캡션 기준). 그림 파일: Art/Portraits/Resources/Portraits/pNN.png
     // 주민은 나이(2050 − 출생 연도)·성별(주민번호 뒷자리 첫 숫자: 홀수 남, 짝수 여)이 맞는 초상을 받는다.
+    // C229 (받은 QA 261213 김도경 4): Unity 6.7 경고 UAL0010 · UAL0013 없앰. 정적 값은 지금처럼 남김 (자동 정리 안 함, 동작 그대로)
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class Portraits
     {
         public const int GameYear = 2050;

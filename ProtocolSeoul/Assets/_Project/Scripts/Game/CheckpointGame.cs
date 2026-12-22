@@ -176,6 +176,8 @@ namespace ProtocolSeoul.Game
         FieldCell _pickA;
         readonly List<FieldCell> _cells = new();
         FieldCell _boothCell;
+        FieldCell _todayCell; // C235 위쪽 날짜 칸 (오늘 날짜)
+        IEnumerable<FieldCell> AllCells => _cells.Append(_boothCell).Append(_todayCell); // 검사 모드 칸 전체 (서류 · DB · 로그 + 부스 초상 + 날짜 칸)
         int _tab, _termTab;
 
         Text _header, _counter, _rule, _speech, _inspectLine, _inspectBtnText, _verdictText, _verdictWhy;
@@ -192,7 +194,7 @@ namespace ProtocolSeoul.Game
         {
             _verdictBand.gameObject.SetActive(on);
             if (_bandOk == null) return;
-            _bubble.SetActive(!on);
+            _bubble.SetActive(!on && !_speechGone); // C235: 시간이 지나 사라진 첫마디는 띠를 내려도 다시 안 뜸
             _who.gameObject.SetActive(!on);
         }
 
@@ -269,6 +271,31 @@ namespace ProtocolSeoul.Game
             foreach (var g in _talkGroups) if (g != null) g.interactable = !on;
         }
 
+        // C235 (12/22 사용자): 검문소 일반 방문자의 첫마디 말풍선은 대사 길이에 맞춘 몇 초 뒤 사라짐 (대화 로그에는 남음).
+        //   걸어 들어오는 동안은 세지 않음. 스토리 장면 대사(StoryTalk, 클릭 진행)는 그대로. 설정 창 대사 속도(TalkScale)를 따름
+        const float SpeechPerChar = 0.12f, SpeechMin = 3f, SpeechMax = 8f;
+        Coroutine _speechCo;
+        bool _speechGone;
+        public static float SpeechHold(string line) => Mathf.Clamp((line ?? "").Length * SpeechPerChar, SpeechMin, SpeechMax) * GameSettings.TalkScale;
+
+        IEnumerator HideSpeechLater(string line)
+        {
+            while (_entering) yield return null;
+            float wait = SpeechHold(line);
+            for (float t = 0f; t < wait; t += Time.deltaTime) yield return null;
+            _speechCo = null;
+            if (_speech.text != line || _talking) yield break;
+            _speechGone = true;
+            _bubble.SetActive(false);
+        }
+
+        void StopSpeechTimer()
+        {
+            if (_speechCo != null) StopCoroutine(_speechCo);
+            _speechCo = null;
+            _speechGone = false;
+        }
+
         void StopTalk()
         {
             if (_talkCo != null) StopCoroutine(_talkCo);
@@ -318,7 +345,7 @@ namespace ProtocolSeoul.Game
         IEnumerator StoryTalk(List<(bool player, string text)> lines)
         {
             SetTalking(true);
-            string who = V.PassMissing && !IsWeek2(V) ? "방문자" : V.Pass.Name;
+            string who = V.Pass.Name; // C226 (받은 QA 261222 버그 5): 통행증을 안 낸 인물도 이름 (전에는 "방문자")
             _speech.text = "";
             IEnumerator Say(List<(bool player, string text)> say)
             {
@@ -370,13 +397,14 @@ namespace ProtocolSeoul.Game
                 ReadyNext();
                 yield break;
             }
+            while (_entering) yield return null; // C229: 대사를 넘겨도 걸어 들어오는 동안은 판정 잠금
             _talkCo = null;
             SetTalking(false);
             _inspectLine.text = "";
             // 스토리 인물은 올바르게 들어온 사람인지만 판단: 통과 · 거부 (제거 · 신고는 누를 수 없음)
             _passBtn.interactable = _denyBtn.interactable = true;
         }
-        static string Who(Visitor v) => v.PassMissing ? "(통행증 없음)" : v.Pass.Name;
+        static string Who(Visitor v) => v.Pass.Name; // C226 (받은 QA 261222): 통행증 없는 방문자도 이름 (전에는 "(통행증 없음)" 괄호 글. 이유 칸에 "임시통행증이 없음"이 나옴)
 
         // 서류 연출 (3차 회의 261117): 작은 서류가 위에서 내려오고, 클릭하면 서류 검토 영역 가득 확대
         RectTransform _desk, _tray, _docView;
@@ -397,10 +425,17 @@ namespace ProtocolSeoul.Game
         Coroutine _walkCo;
         bool _walkOn = true; // 예전 확인 실행(-shots·-uicheck 등)은 초상이 늘 보이는 화면 기준이라 끔. -walkcheck는 켬
 
+        // C229 (받은 QA 261213 김도경 7): 걸어 들어오는 동안(얼굴 · 첫 대사 전) 판정 버튼이 눌려 바로 처분됨 →
+        //   입장 움직임이 끝날 때까지 판정 잠금 (_entering). 끝나면 일반 방문자는 판정 버튼 켬, 스토리 인물은 대사 잠금(SetTalking)이 이어서 막음.
+        //   -noenterlock 으로 켜면 수정 전처럼 잠그지 않음 (확인 실행 비교용)
+        bool _entering;
+        bool _enterLock = true; // Start에서 -noenterlock 이면 false
+
         void StopWalk()
         {
             if (_walkCo != null) StopCoroutine(_walkCo);
             _walkCo = null;
+            _entering = false;
         }
 
         void StartEnter()
@@ -409,7 +444,17 @@ namespace ProtocolSeoul.Game
             if (!_walkOn || FaceView.LastTop == null) return;
             FaceView.LastTopImage.color = VisitorWalk.EnterColor(0f);
             FaceView.LastTop.anchoredPosition = new Vector2(_boothFace.rect.width, 0f);
-            _walkCo = StartCoroutine(VisitorWalk.Enter(FaceView.LastTop, FaceView.LastTopImage, _boothFace.rect.width));
+            _entering = _enterLock;
+            _walkCo = StartCoroutine(EnterThenUnlock());
+        }
+
+        IEnumerator EnterThenUnlock()
+        {
+            yield return VisitorWalk.Enter(FaceView.LastTop, FaceView.LastTopImage, _boothFace.rect.width);
+            _walkCo = null;
+            if (!_entering) yield break;
+            _entering = false;
+            if (_vi < _visitors.Count && !IsStory(V) && !_decided && _overlay == null) SetVerdictButtons(true);
         }
 
         IEnumerator ExitWalk(bool kill) => VisitorWalk.Exit(FaceView.LastTop, FaceView.LastTopImage, _boothFace.rect.width, kill, () => Play(_gunshot));
@@ -434,7 +479,7 @@ namespace ProtocolSeoul.Game
 
         void Awake()
         {
-            Ui.Font = Resources.Load<Font>("Fonts/NotoSansKR");
+            Ui.Font = Ui.LoadFont(); // C234: 글꼴 지정은 Ui.FontPath 한 곳
             _days = Resources.LoadAll<DayConfig>("Days").OrderBy(d => d.Day).ToList();
             if (_days.Count == 0) _days = DayConfig.Defaults();
             _db = ResidentDatabase.Generate(seed: 2050);
@@ -442,6 +487,9 @@ namespace ProtocolSeoul.Game
             // C214: ESC 설정 창 값 (음량 · 대사 속도 · 화면 모드 · 해상도)을 불러와 씀. 확인 실행은 -settingskey로 다른 키
             GameSettings.Prefix = ArgStr("-settingskey") ?? (ArgStr("-settingscheck") != null ? "settingscheck." : "settings.");
             GameSettings.Load();
+            // C229 (2026-12-22 사용자): 테스트 게임은 소리 끔. -mute 또는 확인 실행 인자(-...check)면 전체 소리 0.
+            //   소리 확인(-settingscheck 음량 확인)은 예외. 설정 창 음량 저장값은 그대로 (ApplyAudio에서만 0)
+            GameSettings.Mute = HasArg("-mute") || Environment.GetCommandLineArgs().Any(a => a.StartsWith("-") && a.EndsWith("check") && a != "-settingscheck");
             // 화면: 설정 창의 화면 모드 · 해상도로 시작 (기본 = 모니터 크기 전체 화면, 예전 시연용 시작과 같음).
             // 자동 스크린샷(-shots)이나 -window 로 켜면 명령줄 크기를 그대로 쓴다 (설정 창에서 바꿔도 값만 저장)
             _screenLocked = ArgStr("-shots") != null || HasArg("-window");
@@ -483,6 +531,11 @@ namespace ProtocolSeoul.Game
             ("-tablecheck", TableCheckRun, 0, false),    // C211 12/20 UI 재배치 (인물 창 · 테이블 · 소품 상자 · 로그 아이콘 · 탭 순서 · 시계). -day N -visitor K (-stay) 로 한 장면만
             ("-manualcheck", ManualCheckRun, 0, false),  // C213 규칙 · 매뉴얼 3칸 표 · 괄호 0 · 잠금 줄 글자 0 · 추가 규칙 강조. -day N (-stay) 로 한 일차만
             ("-settingscheck", SettingsCheckRun, 1, false), // C214 ESC 설정 창 (음량 3종 · 대사 속도 · 화면 모드 · 해상도 · 껐다 켜도 유지 · Esc 순서 · 시간 멈춤). -day N -visitor K (-stay) 로 그 장면에서
+            ("-qafixcheck", QaFixCheckRun, 0, false),     // C226 받은 QA 261222 바로 수정 (사유서 이름 줄 · 강00 대사 · 로그 이름 · 하루 시작 문구 · 새 게임 비움 · 소품 상자 · 소견서 · 괄호). -day N -visitor K (-stay) 로 한 일차만
+            ("-qa261213check", Qa261213CheckRun, 2, false), // C229 받은 QA 261213 김도경 (입장 중 판정 잠금 · 바로 들어온 날 하루 시작 창 규칙 전체 · 창 크기). -scene enter|intro|window -day N -visitor K (-noenterlock 수정 전 비교 · -stay)
+            ("-c235check", C235CheckRun, 0, false),      // C235 사용자 플레이 지적 7건 (날짜 칸 대조 · "클릭" 글 0 · 첫마디 사라짐 · 입성 사유서 크기 · 펼쳐도 탁자 서류 유지 · 부가 설명 삭제 · 매뉴얼 갈색 칸 0). -scene date|hint|speech|permit|keep|text|manual -day N -visitor K (-stay)
+            ("-c239check", C239CheckRun, 0, false),      // C239 DB 검사 모드 탁자 전체 대상 · 온도계 재검 대상 방문자 · 통행증 도장 줄 바뀜. -scene db|temp|stamp -day N -visitor K (-seeds S -stay)
+            ("-fontcheck", FontCheckRun, 1, false),     // C234 게임 글꼴 Neo둥근모 (화면마다 글자 크기 · 칸 넘침 · 잘림 · 글꼴). -scene menu|intro|desk|docs|term|settle -day N -visitor K (-stay)
         };
 
         void Start()
@@ -494,6 +547,7 @@ namespace ProtocolSeoul.Game
             bool mainMenu = !oldCheck || runs.Any(c => c.Mode == 1);
             _escMenuOn = mainMenu;
             _walkOn = !oldCheck; // 예전 확인 실행은 움직임 없이 (초상이 늘 제자리에 보이는 기준)
+            _enterLock = !HasArg("-noenterlock"); // C229
             bool checkRun = runs.Count > 0;
             _autoChoice = checkRun && ArgStr("-storycheck") == null && ArgStr("-leavecheck") == null; // 다른 확인 실행은 2주차 선택지를 첫 번째로 자동 선택
             var saveRun = runs.FirstOrDefault(c => c.Save);
@@ -518,6 +572,44 @@ namespace ProtocolSeoul.Game
         static bool HasArg(string key) => Array.IndexOf(Environment.GetCommandLineArgs(), key) >= 0; // 값 없는 켜기 인자 (-stay · -window 등)
 
         // ───────────── 하루 진행 ─────────────
+
+        // C229 (받은 QA 261213 김도경 6): 일차 선택 · 불러오기로 바로 들어온 날은 하루 시작 창 "N일차와 같음" 줄을 그 일차 안내 전체로 펼침
+        //   (전날 창을 본 적이 없음). 정산 뒤 "다음 날"로 이어진 날은 지금처럼 원문 그대로
+        bool _introDirect;
+        bool FullIntro => _introDirect && Day.RefersEarlier;
+
+        // 펼친 안내 글: 줄이 많아 (2주차 5일 21줄) 안내 글 칸 안에서 휠 · 막대로 내려 봄. 글자 26px 고정 (20px 기준 이상). 그날 새 줄이 맨 위
+        void BriefScroll(Transform parent, float x0, float y0, float x1, float y1, string text)
+        {
+            var view = Ui.Box(parent, "BriefView", x0, y0, x1, y1, new Color(0f, 0f, 0f, 0f)); // 투명 칸 = 휠 받는 자리
+            view.gameObject.AddComponent<RectMask2D>();
+            var content = Ui.Rect(view.transform, "Content", 0, 1, 1, 1);
+            content.pivot = new Vector2(0.5f, 1f);
+            var vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.childControlWidth = vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            vlg.padding = new RectOffset(8, 26, 4, 4); // 오른쪽 = 스크롤 막대 자리
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var t = Ui.Label(content, "Brief", 0, 0, 1, 1, text, 26, Ui.Ink, TextAnchor.UpperCenter);
+            t.lineSpacing = Ui.Spacing(0.9f);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+            var sr = view.gameObject.AddComponent<ScrollRect>();
+            sr.horizontal = false;
+            sr.viewport = view.rectTransform;
+            sr.content = content;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 30;
+            var track = Ui.Box(view.transform, "BriefBar", 0.985f, 0f, 1f, 1f, new Color(Ui.Ink.r, Ui.Ink.g, Ui.Ink.b, 0.18f));
+            var handle = Ui.Box(Ui.Rect(track.transform, "Area", 0, 0, 1, 1), "Handle", 0, 0, 1, 1, new Color(Ui.Ink.r, Ui.Ink.g, Ui.Ink.b, 0.7f));
+            var bar = track.gameObject.AddComponent<Scrollbar>();
+            bar.handleRect = handle.rectTransform;
+            bar.targetGraphic = handle;
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            sr.verticalScrollbar = bar;
+            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            sr.verticalNormalizedPosition = 1f;
+        }
 
         void ShowDayIntro()
         {
@@ -551,7 +643,8 @@ namespace ProtocolSeoul.Game
                 }
                 Put("Title", 262, 143, 1410, 243, Day.DayLabel, 44, Ui.Light, TextAnchor.MiddleCenter, 16);
                 bool longBrief = (Day.Briefing ?? "").Split('\n').Length >= 7;
-                Put("Brief", 230, 248, 1442, 478, Day.BriefingText, 32, Ui.Ink, TextAnchor.MiddleCenter, 16).lineSpacing = longBrief ? 0.75f : 0.85f;
+                if (FullIntro) BriefScroll(fit, (230f - cx) / cw, 1f - 478f / H, (1442f - cx) / cw, 1f - 248f / H, DayConfig.FullBriefingText(_days, _dayIndex));
+                else Put("Brief", 230, 248, 1442, 478, Day.BriefingText, 32, Ui.Ink, TextAnchor.MiddleCenter, 16).lineSpacing = Ui.Spacing(longBrief ? 0.75f : 0.85f);
                 Put("Rule", 365, 540, 1400, 630, "오늘의 규칙: " + Day.RuleText, 30, Ui.Ink, TextAnchor.MiddleLeft, 16);
                 var start = Ui.Button(fit, "Start", (405f - cx) / cw, 1f - 850f / H, (1265f - cx) / cw, 1f - 717f / H, "근무 시작", new Color(1f, 1f, 1f, 0f), Ui.Light, 36, StartDay);
                 var st = start.GetComponentInChildren<Text>().rectTransform;
@@ -561,7 +654,7 @@ namespace ProtocolSeoul.Game
             }
             var panel = Ui.Box(o, "Panel", 0.25f, 0.2f, 0.75f, 0.8f, Ui.Booth);
             Ui.Label(panel.transform, "Title", 0.06f, 0.8f, 0.94f, 0.95f, Day.DayLabel, 48, Ui.Light, TextAnchor.MiddleCenter);
-            Ui.Shrink(Ui.Label(panel.transform, "Brief", 0.08f, 0.38f, 0.92f, 0.78f, Day.BriefingText, 30, Ui.Light, TextAnchor.MiddleCenter), 18);
+            Ui.Shrink(Ui.Label(panel.transform, "Brief", 0.08f, 0.38f, 0.92f, 0.78f, FullIntro ? DayConfig.FullBriefingText(_days, _dayIndex) : Day.BriefingText, 30, Ui.Light, TextAnchor.MiddleCenter), 18);
             Ui.Shrink(Ui.Label(panel.transform, "Rule", 0.08f, 0.26f, 0.92f, 0.36f, "오늘의 규칙: " + Day.RuleText, 26, Ui.Pick, TextAnchor.MiddleCenter), 16); // 2일차 규칙 글자가 길어짐 (C060)
             Ui.Button(panel.transform, "Start", 0.35f, 0.06f, 0.65f, 0.2f, "근무 시작", Ui.PassGreen, Color.white, 32, StartDay);
             AutoSave(false); // 일차 시작 때 자동 저장
@@ -606,7 +699,9 @@ namespace ProtocolSeoul.Game
             _counter.text = $"방문자 {_vi + 1} / {_visitors.Count}";
             _clock.text = ClockText(_vi);
             CloseToolBox();
+            StopSpeechTimer();
             _speech.text = V.Line;
+            _bubble.SetActive(true);
             FaceView.Draw(_boothFace, V.Face, _boothBg != null ? Color.clear : Ui.Booth * 1.2f, true); // 배경 그림이 있으면 얼굴 뒤로 검문소가 보임. 폭을 꽉 채우고 아래를 자름 (C050)
             StartEnter(); // 검정 실루엣으로 오른쪽에서 걸어 들어옴 (C120)
             _termTab = DbDay ? 0 : 1;
@@ -630,8 +725,9 @@ namespace ProtocolSeoul.Game
                 return;
             }
             AddBubble(true, "플레이어", PlayerAsk);
-            AddBubble(false, V.PassMissing ? "방문자" : V.Pass.Name, V.Line);
-            SetVerdictButtons(true);
+            AddBubble(false, V.Pass.Name, V.Line); // C226: 통행증 없는 방문자도 로그에 이름 (전에는 "방문자")
+            _speechCo = StartCoroutine(HideSpeechLater(V.Line)); // C235: 검문소 방문자 첫마디는 몇 초 뒤 사라짐 (대화 로그에는 남음)
+            SetVerdictButtons(!_entering); // C229: 걸어 들어오는 중이면 입장이 끝난 뒤 켬 (EnterThenUnlock)
         }
 
         // 4일차 강00의 사례 (1주차 스토리 261122 분기 A): 고마움을 표한 후 사라짐 (물질적인 감사), 사연을 물어보면 딸 이야기를 고백.
@@ -647,6 +743,7 @@ namespace ProtocolSeoul.Game
         void Decide(Verdict chosen)
         {
             if (_decided || _overlay != null || TalkBlocked()) return;
+            if (_entering) return; // C229: 걸어 들어오는 중에는 처분 안 됨
             if (IsStory(V) && chosen is Verdict.Kill or Verdict.Report) return; // 스토리 인물은 통과 · 거부만 (C085)
             _decided = true;
             _ledger.Record(V, chosen);
@@ -847,8 +944,9 @@ namespace ProtocolSeoul.Game
             string bonus = _ledger.Bonus > 0 ? $"  강00의 사례 +{_ledger.Bonus}" : "";
             Ui.Label(t, "Sum", 0.06f, 0.2f, 0.94f, 0.34f,
                 $"정답 {_ledger.CorrectCount} · 실수 {_ledger.Mistakes} → {_ledger.Stage}\n" +
-                $"배급 +{_ledger.Earned}  벌점 −{_ledger.Penalty}{bonus}  =  {_ledger.Total}   (누적 {_runTotal})", 28, fired || _ledger.RationStopped ? new Color(1f, 0.55f, 0.5f) : Ui.Pick, TextAnchor.MiddleCenter);
-            Ui.Label(t, "Note", 0.06f, 0.13f, 0.94f, 0.2f, "실수 2번까진 경고, 3번부터 식량 감소, 4번부터 식량 미지급, 5번부터 퇴출(배드엔딩)\n※ 배급·벌점 숫자는 임시입니다 (기획 확정 전)", 20, new Color(0.7f, 0.7f, 0.7f), TextAnchor.MiddleCenter);
+                $"배급 +{_ledger.Earned}  벌점 −{_ledger.Penalty}{bonus}  =  {_ledger.Total}  ·  누적 {_runTotal}", 28, fired || _ledger.RationStopped ? new Color(1f, 0.55f, 0.5f) : Ui.Pick, TextAnchor.MiddleCenter);
+            // C235: 원문(1주차 스토리 프롤로그) 문장만. 괄호 "(배드엔딩)" · "※ 배급·벌점 숫자는 임시입니다 (기획 확정 전)" 줄 뺌
+            Ui.Label(t, "Note", 0.06f, 0.13f, 0.94f, 0.2f, "실수 2번까진 경고, 3번부터 식량 감소, 4번부터 식량 미지급, 5번부터 퇴출", 20, new Color(0.7f, 0.7f, 0.7f), TextAnchor.MiddleCenter);
             bool last = fired || _dayIndex >= _days.Count - 1;
             // 자폭 배드 엔딩: 4일차 일이 끝난 밤 (정산 뒤). 퇴출이 먼저면 퇴출로 끝남 (가정)
             if (bomb && !fired)
@@ -860,6 +958,7 @@ namespace ProtocolSeoul.Game
             {
                 CloseOverlay();
                 if (last) { _dayIndex = 0; _runTotal = 0; } else _dayIndex++;
+                _introDirect = false; // C229: 전날에서 이어진 날은 원문 안내 ("N일차와 같음")
                 ShowDayIntro();
             });
         }
@@ -895,10 +994,13 @@ namespace ProtocolSeoul.Game
         {
             _inspect = on;
             _pickA = null;
-            foreach (var c in _cells.Append(_boothCell)) Paint(c, 0);
+            // C239 (12/22 사용자 "DB 검사 모드에서 탁자 위 전체가 검사 대상으로 뜸"): 매뉴얼 항목을 고른 채 DB 탭으로 가 검사 모드를 켜면
+            //   대조 칸(_contrastCatch, 서류 검토 영역 전체를 덮는 노란 칸)이 남아 탁자 전체가 대상처럼 보이고 서류 칸 클릭을 가로챔 → 검사 모드를 켜면 대조 항목 선택을 풂
+            if (on && !C239OldInspect) ClearRulePick();
+            foreach (var c in AllCells) Paint(c, 0);
             if (_inspectArtOn != null) Ui.SetSprites(_inspectBtn, on ? _inspectArtOn : _inspectArtOff);
             if (_inspectBtnText != null) _inspectBtnText.text = "검사 모드 [Space]"; // 그림이 없을 때만 글자 버튼
-            _inspectLine.text = on ? "검사 모드 — 서류 · DB · 대화 로그 칸 두 개를 차례로 클릭" : "";
+            _inspectLine.text = ""; // C235: 조작 안내 글 없음 (6차 회의 "안내 문구 많이 넣지 않음")
         }
 
         // 안내 줄의 칸 이름. 대화 로그 말풍선은 "대화 로그", 말한 나이 ↔ 생년월일 비교는 "나이"
@@ -917,19 +1019,19 @@ namespace ProtocolSeoul.Game
             if (_overlay != null || TalkBlocked()) return;
             // 검사 모드가 꺼져 있으면 확대된 서류의 칸을 눌러도 서류 다시 클릭으로 봄 → 축소
             if (!_inspect && DocOpen && IsDocSrc(cell.Src)) { ShrinkDoc(); return; }
-            if (!_inspect) { _inspectLine.text = "칸을 비교하려면 검사 모드를 켜세요 [Space]"; return; }
+            if (!_inspect) return; // C235: 안내 글 없음
             if (_pickA == null)
             {
-                foreach (var c in _cells.Append(_boothCell)) Paint(c, 0);
+                foreach (var c in AllCells) Paint(c, 0);
                 _pickA = cell;
                 Paint(cell, 1);
-                _inspectLine.text = $"「{CellName(cell)}」 선택 — 비교할 칸을 하나 더 고르세요";
+                _inspectLine.text = $"「{CellName(cell)}」 선택";
                 Play(_tick);
                 return;
             }
-            if (_pickA == cell) { Paint(cell, 0); _pickA = null; _inspectLine.text = "선택 취소"; return; }
+            if (_pickA == cell) { Paint(cell, 0); _pickA = null; _inspectLine.text = ""; return; }
 
-            var result = Inspector.Compare(V, Record, _pickA.Src, _pickA.Field, cell.Src, cell.Field);
+            var result = Inspector.Compare(V, Record, _pickA.Src, _pickA.Field, cell.Src, cell.Field, Day.Today);
             Paint(cell, 1);
             switch (result)
             {
@@ -951,9 +1053,7 @@ namespace ProtocolSeoul.Game
                     Play(_buzz);
                     break;
                 default:
-                    _inspectLine.text = _pickA.Src == Source.Log || cell.Src == Source.Log
-                        ? "관련 없음 — 말한 이름 · 나이 · 목적지 칸과만 비교됩니다"
-                        : "관련 없음 — 같은 종류의 칸끼리만 비교됩니다";
+                    _inspectLine.text = "관련 없음"; // C235: 뒤 설명 글 뺌
                     _inspectLine.color = Ui.Pick;
                     LineKind(3);
                     break;

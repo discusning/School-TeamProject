@@ -15,6 +15,10 @@ namespace ProtocolSeoul.Game
     // 서류: 작은 서류 · 펼친 서류 · 검역 소견서 양식 (C218에서 CheckpointGame.cs에서 옮김, 내용 그대로)
     public partial class CheckpointGame
     {
+        // C235: 입성 사유서 종이 비율 (가로 1.42 : 세로 1 = 전에 펼친 사유서가 차지하던 서류 검토 칸 모양) · 글줄 위끝 (이름 · 사유 · 목적지)
+        const float PermitAspect = 1.42f;
+        static readonly float[] PermitRowTop = { 0.80f, 0.64f, 0.48f };
+
         RectTransform MakeSmallDoc(int i, Doc kind)
         {
             int k = i;
@@ -27,11 +31,11 @@ namespace ProtocolSeoul.Game
                 var card = Ui.Button(fit, "Button", 0, 0, 1, 1, "", Color.white, Ui.Ink, 18, () => OpenDoc(k));
                 card.image.sprite = passArt;
                 Destroy(card.GetComponentInChildren<Text>().gameObject);
-                // 제목: 회색 글줄 칸 안 (PassTitle). 칸이 작아 글자 크기를 칸에 맞춰 줄임 (C059)
-                Ui.Shrink(Ui.Label(card.transform, "Title", PassTitle.x, PassTitle.y, PassTitle.z, PassTitle.w, DocName(Doc.Pass), 14, Ui.Ink, TextAnchor.MiddleCenter), 8);
-                // "클릭": 카드 아래 물결선 밑 빈 띠 가운데 (모서리 장식 피함)
-                // C164: 16 → 20px (글자 칸만 위아래로 조금 넓힘)
-                Ui.Shrink(Ui.Label(card.transform, "Hint", 0.1f, 0.015f, 0.9f, 0.175f, "클릭", 20, Ui.Ink * 2.2f, TextAnchor.MiddleCenter), 20);
+                // 제목: 회색 글줄 칸 가운데. C234: 전에는 칸 높이(약 15px)에 맞춰 11px로 줄임 → 20px 기준 이상 고정 (픽셀 글꼴 24px).
+                //   글자가 회색 칸보다 조금 높아 위아래가 초록 띠(그림 y 60~195)에 걸침 — 띠 안에서 끝남
+                var ptt = Ui.Label(card.transform, "Title", PassTitle.x, 1f - 195f / 1024f, PassTitle.z, 1f - 60f / 1024f, DocName(Doc.Pass), 20, Ui.Ink, TextAnchor.MiddleCenter);
+                ptt.horizontalOverflow = HorizontalWrapMode.Overflow;
+                // C235: 카드 아래 "클릭" 글 뺌 (조작 안내 글 없음)
                 // C188 (4차 회의 버그 2): 작은 통행증에도 도장 이미지 (글줄 아래 · 물결선 위 오른쪽 빈 곳). 도장 없음(위조)이면 없음
                 if (!V.PassMissing && !string.IsNullOrEmpty(V.Pass.Stamp)) AddStampArt(card.transform, 0.76f, 0.17f, 0.94f, 0.335f, 0.9f);
                 AddDocDrag(card.gameObject, area, kind);
@@ -52,12 +56,13 @@ namespace ProtocolSeoul.Game
                 card.image.sprite = formArt;
                 card.image.color = CertStageTint[stage];
                 Destroy(card.GetComponentInChildren<Text>().gameObject);
-                var tb = ReceivedArt.CertFormBox(ReceivedArt.CertFormTitle);
+                // C234: 제목 막대가 작아(화면 약 80×10px) "간이 검역 소견서"가 7px로 줄던 것 → 작은 소견서 막대에는 단계 이름("간이" · "정밀" · "심층")만 20px 기준 이상 (픽셀 글꼴 24px).
+                //   막대를 그림 제목 칸(y 323~392)보다 위아래로 넓힘 (y 280~445, 사진 오른쪽 · 도장 왼쪽 · 표 위). 펼친 소견서 제목은 전체 이름 그대로
+                var tb = ReceivedArt.CertFormBox(new Vector4(355f, 280f, 728f, 445f));
                 Ui.Box(card.transform, "TitleBar", tb.x, tb.y, tb.z, tb.w, CertStageBar[stage]).raycastTarget = false;
-                Ui.Shrink(Ui.Label(card.transform, "Title", tb.x, tb.y, tb.z, tb.w, CertTitle(stage), 14, Color.white, TextAnchor.MiddleCenter), 6);
-                // C164: 그림 안 "클릭" 칸은 작아짐 → 그림 바로 아래(같은 자리 칸 안)에 20px로
-                var hint = Ui.Label(card.transform, "Hint", -0.3f, -0.25f, 1.3f, -0.02f, "클릭", 20, Ui.Light * 0.85f, TextAnchor.UpperCenter);
-                hint.horizontalOverflow = HorizontalWrapMode.Overflow;
+                var ctt = Ui.Label(card.transform, "Title", tb.x, tb.y, tb.z, tb.w, CertStageNames[stage], 20, Color.white, TextAnchor.MiddleCenter);
+                ctt.horizontalOverflow = HorizontalWrapMode.Overflow;
+                // C235: 그림 아래 "클릭" 글 뺌
                 // C188: 도장이 없는 위조 소견서는 작은 소견서에서도 그림의 도장을 빈 종이 조각으로 덮음 (펼친 소견서와 같게)
                 string st = kind == Doc.Detail ? V.Detail?.Stamp : V.Cert?.Stamp;
                 if (string.IsNullOrEmpty(st)) CertStampCover(card.transform, stage);
@@ -75,15 +80,33 @@ namespace ProtocolSeoul.Game
                 Destroy(card.GetComponentInChildren<Text>().gameObject);
                 var tb = CertBox(135, 183, 970, 279);
                 Ui.Shrink(Ui.Label(card.transform, "Title", tb.x, tb.y, tb.z, tb.w, DocName(Doc.Cert), 14, Ui.Light, TextAnchor.MiddleCenter), 6);
-                // C164: 그림 안 "클릭" 칸은 6~7px까지 줄어듦 → 그림 바로 아래(같은 자리 칸 안)에 20px로
-                var hint = Ui.Label(card.transform, "Hint", -0.3f, -0.65f, 1.3f, -0.03f, "클릭", 20, Ui.Light * 0.85f, TextAnchor.UpperCenter);
-                hint.horizontalOverflow = HorizontalWrapMode.Overflow;
+                // C235: 그림 아래 "클릭" 글 뺌
                 // C188: 도장이 없는 위조 소견서(5일차~)는 작은 소견서에서도 그림의 도장을 빈 종이 조각으로 덮음 (펼친 소견서와 같게)
                 if (string.IsNullOrEmpty(V.Cert?.Stamp))
                 {
                     var blank = Ui.ArtPart(ReceivedArt.Name("cert", ReceivedArt.Cert), 440, 735, 228, 110);
                     var cv = CertBox(729, 612, 973, 853);
                     if (blank != null) Ui.Picture(card.transform, "StampCover", cv.x, cv.y, cv.z, cv.w, blank).raycastTarget = false;
+                }
+                AddDocDrag(card.gameObject, area, kind);
+                return area;
+            }
+            if (kind == Doc.Permit)
+            {
+                // C235 (12/22 사용자): 탁자 위 입성 사유서가 펼친 모양과 달리 세로로 크게 나옴 → 펼친 사유서와 같은 비율(PermitAspect)의 작은 종이.
+                //   다른 서류와 같은 자리 칸 안에 비율대로 (소견서 자리와 같은 폭). 제목 + 글줄 3개 (이름 · 사유 · 목적지 자리)
+                var area = Ui.Rect(_tray, "SmallDoc" + i, x0, 0.08f, x0 + w, 0.86f);
+                var fit = Ui.Fit(area, "Card", 0, 0, 1, 1, PermitAspect);
+                var card = Ui.Button(fit, "Button", 0, 0, 1, 1, "", Ui.Paper, Ui.Ink, 18, () => OpenDoc(k));
+                Destroy(card.GetComponentInChildren<Text>().gameObject);
+                // 제목 20px 고정 (X23): 글자 칸이 종이 위쪽 띠라 줄 높이보다 낮음 → 칸 밖으로 넘쳐도 그림 (글자 모양은 띠 안)
+                var ptl = Ui.Label(card.transform, "Title", 0.04f, 0.74f, 0.96f, 0.98f, DocName(kind), 20, Ui.Ink, TextAnchor.MiddleCenter, 0);
+                ptl.verticalOverflow = VerticalWrapMode.Overflow; ptl.horizontalOverflow = HorizontalWrapMode.Overflow;
+                var pl = Ui.Solid(Ui.Paper * 0.75f);
+                for (int r = 0; r < 3; r++)
+                {
+                    float yc = 0.62f - r * 0.16f; // 펼친 사유서 글줄 3개와 같은 간격 (제목 띠 아래)
+                    Ui.Box(card.transform, "Line" + r, 0.06f, yc - 0.035f, 0.94f, yc + 0.035f, pl).raycastTarget = false;
                 }
                 AddDocDrag(card.gameObject, area, kind);
                 return area;
@@ -110,7 +133,6 @@ namespace ProtocolSeoul.Game
             // 도장 그림: 도장이 없는 위조 서류(5일차~)면 안 그림
             string stampText = kind == Doc.Pass ? V.Pass.Stamp : kind == Doc.Cert ? V.Cert?.Stamp : kind == Doc.Detail ? V.Detail?.Stamp : null;
             if (kind != Doc.Permit && !string.IsNullOrEmpty(stampText)) Ui.Circle(t, "Stamp", 0.56f, 0.05f, 0.9f, 0.2f, new Color(0.7f, 0.12f, 0.1f, 0.75f));
-            Ui.Label(t, "Hint", 0.04f, 0.02f, 0.55f, 0.2f, "클릭", 20, Ui.Ink * 2.2f, TextAnchor.MiddleLeft); // C164: 16 → 20px
             AddDocDrag(b.gameObject, b.image.rectTransform, kind);
             return b.image.rectTransform;
         }
@@ -301,7 +323,11 @@ namespace ProtocolSeoul.Game
                     var pc = MakeCell(card, 636f / 1536f, 1f - rowY[r, 1] / 1024f, 1414f / 1536f, 1f - rowY[r, 0] / 1024f, Source.TravelPass, rows[r].f, rows[r].v, Ui.Paper, Ui.Ink, out _, DocCellArt);
                     GrowCellText(pc, 7); // C164: 글줄 칸(약 29px)이 글자 줄 높이보다 낮아 17~18px로 줄던 것 → 글자 칸만 위아래로 넓혀 20px 이상
                     var pv = pc.Bg.transform.Find("Value")?.GetComponent<Text>();
-                    if (pv != null) pv.fontSize = pv.resizeTextMaxSize = 22; // 값 글자가 글줄 칸 테두리를 넘지 않는 크기 (26px이면 칸 위아래 선을 넘음)
+                    if (pv != null) pv.fontSize = pv.resizeTextMaxSize = Ui.Size(22); // 값 글자가 글줄 칸 테두리를 넘지 않는 크기 (26px이면 칸 위아래 선을 넘음)
+                    // C234: 픽셀 글꼴은 한글 한 글자 폭 = 글자 크기 → 4글자 이름(주민번호 · 생년월일 · 범죄기록)이 이름 칸(약 75px)에서 3글자로 잘림.
+                    //   이름 글자를 칸 나눔 선까지 넓히고 20px 한 줄 (모든 줄 같은 크기)
+                    var pn = pc.Bg.transform.Find("Name")?.GetComponent<Text>();
+                    if (pn != null && Ui.PixelFont) { pn.rectTransform.anchorMin = new Vector2(0f, pn.rectTransform.anchorMin.y); pn.rectTransform.offsetMin = new Vector2(0f, pn.rectTransform.offsetMin.y); pn.resizeTextForBestFit = false; pn.fontSize = 20; pn.horizontalOverflow = HorizontalWrapMode.Overflow; }
                 }
                 // 도장 자리 (그림 오른쪽 아래): 도장 글자는 코드로 씀 (위조 도장 판정에 글자가 필요). 6줄이면 6번째 줄 아래로 내림
                 bool six = rows.Length > 5;
@@ -322,7 +348,16 @@ namespace ProtocolSeoul.Game
                 var sr = stv.rectTransform;
                 sr.anchorMin = new Vector2(0.14f, 0.1f); sr.anchorMax = new Vector2(0.86f, 0.9f);
                 stv.alignment = TextAnchor.MiddleCenter;
-                stv.fontSize = 24; Ui.Shrink(stv, 12);
+                stv.fontSize = Ui.Size(24); Ui.Shrink(stv, 20); // C234: 최소 12 → 20 (픽셀 글꼴에서 18px로 줄던 것)
+                // C239 (C234 남은 문제): 원 안 글자 칸이 좁아 "제1선별/소 확인"처럼 낱말 중간에서 줄이 바뀜 → 낱말 단위 두 줄 ("제1선별소" / "확인"). 비교 값은 Inspector.Value라 그대로
+                //   "제1선별소"(5글자 · 20px = 약 100px)도 원 안 칸(약 80px)보다 넓어 글자 칸을 도장 칸 가로 전체로 넓히고 줄은 낱말에서만 바뀌게 (가로 넘침 허용)
+                if (!string.IsNullOrEmpty(p.Stamp))
+                {
+                    stv.text = p.Stamp.Replace(' ', '\n');
+                    stv.lineSpacing = Ui.Spacing(0.85f);
+                    sr.anchorMin = new Vector2(0f, 0.1f); sr.anchorMax = new Vector2(1f, 0.9f);
+                    stv.horizontalOverflow = HorizontalWrapMode.Overflow;
+                }
                 stv.gameObject.AddComponent<Outline>().effectColor = StampTextEdge; // C188: 도장 그림 위에서도 글자가 읽히게
             }
             else if (kind == Doc.Pass)
@@ -336,16 +371,20 @@ namespace ProtocolSeoul.Game
                 for (int r = 4; r < rows.Length; r++) DocRow(t, 0.03f, 0.36f - (r - 4) * 0.12f, Source.TravelPass, rows[r].f, rows[r].v);
                 bool six = rows.Length > 5;
                 MakeCell(t, 0.03f, six ? 0.01f : 0.04f, 0.6f, six ? 0.12f : 0.22f, Source.TravelPass, Field.Stamp, p.Stamp, Ui.Solid(Ui.Paper * 0.95f), new Color(0.7f, 0.12f, 0.1f), out var st);
-                st.fontSize = 28;
+                st.fontSize = Ui.Size(28);
             }
             else if (kind == Doc.Permit)
             {
                 // 입성 사유서 (이름 · 사유 · 목적지). 목적지는 방문자가 말한 목적지와 대조 (대화 로그)
                 var e = V.Permit;
-                Ui.Label(t, "Title", 0.03f, 0.88f, 0.97f, 0.99f, "입성 사유서", 24, Ui.Ink); // C165: 서류 탭 줄을 없애 제목을 다시 그림
-                DocRowW(t, 0.03f, 0.80f, 0.97f, Source.EntryPermit, Field.Name, e.Name);
-                DocRowW(t, 0.03f, 0.64f, 0.97f, Source.EntryPermit, Field.Reason, e.Reason);
-                DocRowW(t, 0.03f, 0.48f, 0.97f, Source.EntryPermit, Field.Destination, e.Destination);
+                // C235: 펼친 사유서 = PermitAspect 비율 종이 (탁자 위 작은 사유서와 같은 비율). 종이 밖은 투명 → 탁자 위 다른 서류가 그대로 보임
+                _docView.GetComponent<Image>().color = Color.clear;
+                var card = Ui.Fit(t, "Card", 0, 0, 1, 0.9f, PermitAspect);
+                Ui.Box(card, "Paper", 0, 0, 1, 1, Ui.Paper);
+                Ui.Label(card, "Title", 0.03f, 0.88f, 0.97f, 0.99f, "입성 사유서", 24, Ui.Ink); // C165: 서류 탭 줄을 없애 제목을 다시 그림
+                DocRowW(card, 0.03f, PermitRowTop[0], 0.97f, Source.EntryPermit, Field.Name, e.Name);
+                DocRowW(card, 0.03f, PermitRowTop[1], 0.97f, Source.EntryPermit, Field.Reason, e.Reason);
+                DocRowW(card, 0.03f, PermitRowTop[2], 0.97f, Source.EntryPermit, Field.Destination, e.Destination);
             }
             else if ((kind == Doc.Cert || kind == Doc.Detail) && Ui.Art(ReceivedArt.CertForm) != null) BuildCertForm(t, kind); // C212: 03 양식
             else if (kind == Doc.Detail)
@@ -361,7 +400,7 @@ namespace ProtocolSeoul.Game
                 DocRowW(t, 0.03f, 0.60f, 0.97f, Source.QuarantineDetail, Field.Blood, d.Blood);
                 DocRowW(t, 0.03f, 0.47f, 0.97f, Source.QuarantineDetail, Field.Lung, d.Lung);
                 MakeCell(t, 0.03f, 0.16f, 0.54f, 0.34f, Source.QuarantineDetail, Field.Stamp, d.Stamp ?? "", Ui.Solid(Ui.Paper * 0.95f), new Color(0.7f, 0.12f, 0.1f), out var dst);
-                dst.fontSize = 26;
+                dst.fontSize = Ui.Size(26);
                 Ui.Shrink(Ui.Label(t, "Hint", 0.56f, 0.01f, 0.97f, 0.34f, $"오늘 {Fmt.Date(Day.Today)}\n검사날짜가 오늘이어야 유효\n폐잡음이 애매하면 청진기로 다시 검사", 20, Ui.Ink * 1.6f), 20); // C164: 18 → 20px
             }
             else if (CertArt != null)
@@ -408,14 +447,14 @@ namespace ProtocolSeoul.Game
                         // 자물쇠 그림 (원본 x 1104~1176 · y 253~335, 칸마다 같은 모양) → 아래 줄 왼쪽
                         var lockArt = Ui.ArtPart(ReceivedArt.Name("cert", ReceivedArt.Cert), 1104, 253, 72, 82);
                         if (lockArt != null) { Ui.Picture(box, "Lock", 0f, 0.04f, 0.13f, split - 0.02f, lockArt).preserveAspect = true; soonX = 0.16f; }
-                        nameText.lineSpacing = 0.8f;
+                        nameText.lineSpacing = Ui.Spacing(0.8f);
                     }
                     var soonText = Ui.Shrink(Ui.Label(box, "Soon", soonX, 0.02f, 1, split, soon, vit ? 26 : 20, open ? Ui.Light : Ui.Light * 0.8f, TextAnchor.MiddleLeft), 20);
-                    if (vit) { nameText.color = Color.white; nameText.horizontalOverflow = HorizontalWrapMode.Overflow; soonText.lineSpacing = 0.85f; }
+                    if (vit) { nameText.color = Color.white; nameText.horizontalOverflow = HorizontalWrapMode.Overflow; soonText.lineSpacing = Ui.Spacing(0.85f); }
                     if (detailOpen)
                     {
                         nameText.color = Color.white;
-                        foreach (var x in new[] { nameText, soonText }) { x.resizeTextForBestFit = false; x.fontSize = 20; x.lineSpacing = 0.75f; x.verticalOverflow = VerticalWrapMode.Overflow; }
+                        foreach (var x in new[] { nameText, soonText }) { x.resizeTextForBestFit = false; x.fontSize = Ui.Size(20); x.lineSpacing = Ui.Spacing(0.75f); x.verticalOverflow = VerticalWrapMode.Overflow; }
                         nameText.rectTransform.anchorMax = new Vector2(1f, 1f);
                         soonText.rectTransform.anchorMin = new Vector2(0f, 0f);
                     }
@@ -437,7 +476,7 @@ namespace ProtocolSeoul.Game
                     vr.offsetMin = vr.offsetMax = Vector2.zero;
                     // C164: 이름 13px · 값 16px → 글자 칸만 위아래로 넓혀 20px 이상. 이름은 회색 칸 폭(약 82px)이라 20px 고정, 줄 바꿈 없이 가운데
                     GrowCellText(cell, 7);
-                    nr.fontSize = nr.resizeTextMaxSize = 20;
+                    nr.fontSize = nr.resizeTextMaxSize = Ui.Size(20);
                     nr.horizontalOverflow = HorizontalWrapMode.Overflow;
                 }
                 // 도장: 그림의 도장 원 자리에 도장 글자 (위조 판정에 글자가 필요). 도장이 없는 위조면 그림의 도장을 같은 그림의 빈 종이 조각으로 덮음
@@ -458,8 +497,8 @@ namespace ProtocolSeoul.Game
                 var csr = cst.rectTransform;
                 csr.anchorMin = new Vector2(0.03f, 0.1f); csr.anchorMax = new Vector2(0.97f, 0.9f); // C164: 17px → 원 안 글자 칸 넓혀 20px 이상
                 cst.alignment = TextAnchor.MiddleCenter;
-                cst.fontSize = 26; cst.resizeTextMaxSize = 26; cst.resizeTextMinSize = 20;
-                cst.lineSpacing = 0.85f;
+                cst.fontSize = cst.resizeTextMaxSize = Ui.Size(26); cst.resizeTextMinSize = 20;
+                cst.lineSpacing = Ui.Spacing(0.85f);
                 cst.color = new Color(0.6f, 0.08f, 0.06f);
                 cst.gameObject.AddComponent<Outline>().effectColor = StampTextEdge; // C188: 도장 그림 위에서도 글자가 읽히게
                 var hb = CertBox(140, 725, 720, 855);
@@ -483,19 +522,19 @@ namespace ProtocolSeoul.Game
                 if (Day.HasTemp) DocRowW(t, 0.03f, 0.60f, 0.54f, Source.Quarantine, Field.Temp, Fmt.Temp(c.TempX10));
                 else DocRowW(t, 0.03f, 0.60f, 0.54f, Source.Quarantine, Field.TestResult, c.Result);
                 MakeCell(t, 0.03f, 0.2f, 0.54f, 0.38f, Source.Quarantine, Field.Stamp, c.Stamp, Ui.Solid(Ui.Paper * 0.95f), new Color(0.7f, 0.12f, 0.1f), out var st);
-                st.fontSize = 26;
+                st.fontSize = Ui.Size(26);
                 Ui.Label(t, "Hint", 0.03f, 0.01f, 0.54f, 0.17f, CertHint, 18, Ui.Ink * 1.6f);
             }
         }
 
         // ───── C212 03 검역 소견서 양식 (사용자 12/20 "검역 소견서를 03 그림으로, 검역 단계마다 색을 다르게") ─────
-        // 노션 배치안 261220: 서류 테이블 가운데 크게 · 사진 옆 제목 막대에 단계 이름 (예: 간이 검역소견서) · 검사 날짜는 아래 서명줄 자리.
+        // 노션 배치안 261220: 서류 테이블 가운데 크게 · 사진 옆 제목 막대에 단계 이름 (예: 간이 검역 소견서) · 검사 날짜는 아래 서명줄 자리.
         // 줄 (위→아래, 노션 배치안 순서): 이름 · 생년월일 · 맥박 · 체온 · 혈압 (두 막대 = 수축기 / 이완기) · 빈 줄 · 결과 (정상 / 위험 네모). 정밀은 맥박 · 체온 · 혈압 자리에 채혈 · 폐활량
         // 단계 색 (가정): 간이 초록 · 정밀 파랑 · 심층 빨강. 종이는 옅게 곱하고 제목 막대는 진하게 칠함
         static readonly string[] CertStageNames = { "간이", "정밀", "심층" };
         static readonly Color[] CertStageTint = { new(0.86f, 1f, 0.86f), new(0.84f, 0.91f, 1f), new(1f, 0.84f, 0.82f) };
         static readonly Color[] CertStageBar = { new(0.2f, 0.45f, 0.22f), new(0.17f, 0.31f, 0.6f), new(0.62f, 0.15f, 0.13f) };
-        static string CertTitle(int stage) => CertStageNames[stage] + " 검역소견서";
+        static string CertTitle(int stage) => CertStageNames[stage] + " 검역 소견서";
         int _certStageOverride = -1; // 확인 실행 -certstage 0~2: 펼친 · 작은 소견서의 단계 색 · 제목만 바꿈 (정밀은 3주차~, 심층 서류는 아직 없음 → 색 확인용)
         int CertStage(Doc kind) => _certStageOverride >= 0 ? Mathf.Clamp(_certStageOverride, 0, 2) : kind == Doc.Detail ? 1 : 0;
 
@@ -529,6 +568,12 @@ namespace ProtocolSeoul.Game
             var tl = B(tt.x, tt.y - 23, tt.z, tt.w + 23); // 글자 줄 높이 자리 (막대 위아래로 조금 넓게)
             var title = Ui.Shrink(Ui.Label(card, "Title", tl.x, tl.y, tl.z, tl.w, CertTitle(stage), 26, Color.white, TextAnchor.MiddleCenter), 20);
             title.verticalOverflow = VerticalWrapMode.Overflow;
+            // C226 (받은 QA 261222 버그 8): 사진 칸에 그림의 사람 모양 그림자 대신 방문자 사진 (임시 통행증 사진과 같은 얼굴). 칸 안쪽 회색 자리 x 97~328 · y 150~418
+            {
+                var face = V.Pass != null ? V.Pass.Photo : V.Face;
+                var pb = B(97, 150, 328, 418);
+                FaceView.Draw(Ui.Rect(card, "Photo", pb.x, pb.y, pb.z, pb.w), face, new Color(0.8f, 0.8f, 0.78f));
+            }
 
             var barArt = Ui.ArtPart(ReceivedArt.CertForm, 130, 498, 160, 30); // 이름 칸 어두운 막대 (줄 0, 무늬 없는 가운데)
             Text Value(Transform parent, string name, float ax0, float ax1, string text, Color col, TextAnchor al)
@@ -554,6 +599,7 @@ namespace ProtocolSeoul.Game
             {
                 var lt = RowLabel(i, label);
                 lt.horizontalOverflow = HorizontalWrapMode.Overflow; lt.verticalOverflow = VerticalWrapMode.Overflow; // 줄이 낮은 칸(체온 · 혈압)에서 잘려 안 보이지 않게
+                if (Ui.PixelFont) { lt.resizeTextForBestFit = false; lt.fontSize = 20; } // C234: 4글자 이름(생년월일)이 픽셀 글꼴 24px로 이름 칸(약 90px)을 넘음 → 이름은 모두 20px
                 if (f == null)
                 {
                     var vb = RowBox(i);
@@ -582,7 +628,14 @@ namespace ProtocolSeoul.Game
                     Value(bp, "Value", (b1.x - vx0) / vw, (b1.y - vx0) / vw, c.Systolic > 0 ? c.Systolic.ToString() : "-", Ui.Ink, TextAnchor.MiddleCenter);
                     Value(bp, "Value2", (b2.x - vx0) / vw, (b2.y - vx0) / vw, c.Diastolic > 0 ? c.Diastolic.ToString() : "-", Ui.Ink, TextAnchor.MiddleCenter);
                 }
-                else Row(4, "혈압", null, SoonText);
+                else
+                {
+                    Row(4, "혈압", null, SoonText);
+                    // C226 (받은 QA 261222 버그 8): 잠긴 혈압 "(준비 중)" 뒤에 그림의 두 막대 사이 "/"가 남음 → 같은 줄 오른쪽 빈 종이 조각으로 덮음
+                    var paper = Ui.ArtPart(ReceivedArt.CertForm, 850, 848, 47, 60);
+                    var sc = B(598, 848, 645, 908);
+                    if (paper != null) { var img = Ui.Picture(card, "BpSlashCover", sc.x, sc.y, sc.z, sc.w, paper); img.color = CertStageTint[stage]; img.raycastTarget = false; img.transform.SetSiblingIndex(1); }
+                }
                 // 결과: 정상 · 위험 네모 (음성 = 정상에 V)
                 {
                     RowLabel(6, "결과");
@@ -605,15 +658,8 @@ namespace ProtocolSeoul.Game
                 Row(2, "채혈", Field.Blood, d.Blood);
                 Row(3, "폐활량", Field.Lung, d.Lung);
             }
-            // 서명줄: 검사일 (줄 위 값, 줄 왼쪽 이름)
-            {
-                var sg = ReceivedArt.CertFormSign;
-                var sb = B(sg.x, sg.y, sg.z, sg.w);
-                var cell = MakeCell(card, sb.x, sb.y, sb.z, sb.w, src, Field.TestDate, null, new Color(1f, 1f, 1f, 0f), Ui.Ink, out _);
-                float split = (469f - sg.x) / (sg.z - sg.x);
-                Value(cell.Bg.transform, "Name", 0f, split - 0.02f, "검사일", Ui.Ink * 2f, TextAnchor.MiddleRight).horizontalOverflow = HorizontalWrapMode.Overflow;
-                Value(cell.Bg.transform, "Value", split, 1f, Fmt.Date(detail ? d.TestDate : c.TestDate), Ui.Ink, TextAnchor.MiddleCenter);
-            }
+            // 검사일: C226 (받은 QA 261222 버그 8) 혈압 아래 이름 없는 빈 줄(줄 5)에 넣음. 전에는 표 아래 서명줄 (서명줄은 비움)
+            Row(5, "검사일", Field.TestDate, Fmt.Date(detail ? d.TestDate : c.TestDate));
             // 도장: 그림 도장은 빈 종이로 덮고, 도장이 있으면 도장 이미지(옅게) + 도장 글자 (위조 판정에 글자가 필요, C149 · C188과 같은 방식)
             string stampText = detail ? d.Stamp : c.Stamp;
             CertStampCover(card, stage);
@@ -623,7 +669,7 @@ namespace ProtocolSeoul.Game
             var stb = B(s.x - 30, s.y + 5, Mathf.Min(s.z + 22, 967f), s.w - 5);
             var stampCell = MakeCell(card, stb.x, stb.y, stb.z, stb.w, src, Field.Stamp, null, new Color(1f, 1f, 1f, 0f), Ui.Ink, out _);
             var cst = Ui.Shrink(Ui.Label(stampCell.Bg.transform, "Value", 0f, 0f, 1f, 1f, stampText ?? "", 24, new Color(0.6f, 0.08f, 0.06f), TextAnchor.MiddleCenter), 20);
-            cst.lineSpacing = 0.85f;
+            cst.lineSpacing = Ui.Spacing(0.85f);
             cst.gameObject.AddComponent<Outline>().effectColor = StampTextEdge;
             // 안내: 소견서 왼쪽 빈 곳 (테이블 바탕 위 밝은 글자)
             string hintText = detail ? $"오늘 {Fmt.Date(Day.Today)}\n검사날짜가 오늘이어야 유효\n폐잡음이 애매하면 청진기로 다시 검사" : CertHint;

@@ -8,10 +8,50 @@ namespace ProtocolSeoul.Game
 {
     // 임시 UI 도구 (보고서 9장: 회색 상자·도형 임시 그림). 디자인 시안이 오면 같은 자리에 그림만 바꿔 끼운다.
     // 위치는 부모 기준 비율(0~1)로 준다.
+    // C229 (받은 QA 261213 김도경 4): Unity 6.7 경고 UAL0010 · UAL0013 없앰. 정적 값은 지금처럼 남김 (자동 정리 안 함, 동작 그대로)
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class Ui
     {
         public static Font Font;
         static Sprite _circle;
+
+        // ───── 게임 글꼴 (C234, 2026-12-22 사용자 "Neo둥근모 사용해 보는 것으로") ─────
+        // 되돌리기: 이 한 줄만 바꿈. "Fonts/NotoSansKR" = 원래 글꼴 (크기 맞춤 · 점 필터도 함께 꺼짐). 둥근모꼴은 ttf를 Resources/Fonts에 넣고 그 이름으로
+        // Neo둥근모에 없는 글자는 NotoSansKR로 대체 (NeoDunggeunmo.ttf.meta fallbackFontReferences)
+        public const string FontPath = "Fonts/NeoDunggeunmo";
+        public static bool PixelFont => FontPath.EndsWith("NeoDunggeunmo");
+
+        public static Font LoadFont()
+        {
+            var f = Resources.Load<Font>(FontPath) ?? Resources.Load<Font>("Fonts/NotoSansKR");
+            if (PixelFont && f != null)
+            {
+                // 픽셀 글꼴이 흐리지 않게 글자 그림을 점 필터로 (글자 그림이 다시 만들어질 때마다)
+                static void Point(Font x) { if (x == Font && x.material != null && x.material.mainTexture != null) x.material.mainTexture.filterMode = FilterMode.Point; }
+                UnityEngine.Font.textureRebuilt -= Point;
+                UnityEngine.Font.textureRebuilt += Point;
+                Font = f;
+                Point(f);
+            }
+            return f;
+        }
+
+        // 픽셀 글꼴 크기 (C234): Neo둥근모 원래 크기 16px의 배수 우선. 20px 기준(X23)과 겹치는 20~28 → 24, 29~39 → 32, 40~55 → 48, 그 위 16 배수.
+        //   20 미만(탁자 위 작은 서류처럼 줄여 그리는 칸)과 0은 그대로. 원래 글꼴이면 그대로
+        public static int Size(int s)
+        {
+            if (!PixelFont || s < 20) return s;
+            if (s <= 28) return 24;
+            if (s < 40) return 32;
+            if (s < 56) return 48;
+            return Mathf.RoundToInt(s / 16f) * 16;
+        }
+
+        // 줄 간격 (C234): 원래 글꼴 NotoSansKR 줄 높이 1.448em, Neo둥근모 1.0em → 코드에 적힌 간격(NotoSansKR 기준)에 1.45를 곱해 줄 사이 거리를 그대로 둠.
+        //   간격을 적지 않은 글은 Label에서 1.2 (Neo둥근모 글자가 위아래로 붙지 않게)
+        public static float Spacing(float s) => PixelFont ? s * 1.45f : s;
+        public static float DefaultSpacing => PixelFont ? 1.2f : 1f;
+
 
         // 색 (2050 통제 구역 느낌 — 임시)
         public static readonly Color Bg = new(0.11f, 0.12f, 0.13f);
@@ -61,7 +101,8 @@ namespace ProtocolSeoul.Game
         {
             var t = Rect(parent, name, x0, y0, x1, y1, pad).gameObject.AddComponent<Text>();
             t.font = Font;
-            t.fontSize = size;
+            t.fontSize = Size(size);
+            t.lineSpacing = DefaultSpacing;
             t.color = c;
             t.alignment = align;
             t.text = text;

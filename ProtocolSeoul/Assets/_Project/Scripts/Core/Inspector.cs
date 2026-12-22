@@ -1,3 +1,5 @@
+using System;
+
 namespace ProtocolSeoul
 {
     // 검사 모드 (보고서 9-5): 서류 칸 하나 → DB 칸 하나를 고르면 일치 / 불일치 / 관련 없음.
@@ -7,7 +9,8 @@ namespace ProtocolSeoul
     public static class Inspector
     {
         // 칸에 보이는 글자 (화면과 비교가 같은 값을 씀). 없는 칸은 null.
-        public static string Value(Visitor v, Resident record, Source src, Field f)
+        // today = 위쪽 날짜 칸의 오늘 날짜 (C235). 없으면 날짜 칸 값 없음
+        public static string Value(Visitor v, Resident record, Source src, Field f, DateTime? today = null)
         {
             switch (src)
             {
@@ -77,6 +80,8 @@ namespace ProtocolSeoul
                         Field.Disposition => record.Disposition ?? "없음",
                         _ => null,
                     };
+                case Source.TopDate:
+                    return f == Field.Today && today.HasValue ? Fmt.Date(today.Value) : null;
                 case Source.Booth:
                     return f == Field.Photo ? v.Face.ToString() : null;
                 case Source.Log:
@@ -102,9 +107,10 @@ namespace ProtocolSeoul
 
         // 날짜 칸 (C175, 윤신재 QA 261130 3번): 통행증 발급일 · 검역 소견서 검사일 · 정밀 검역 소견서 검사일은 종류가 달라도 서로 비교함 (같은 날이면 일치)
         //   생년월일은 날짜가 아닌 사람 정보라 생년월일끼리만 (가정)
-        public static bool IsDate(Field f) => f == Field.IssueDate || f == Field.TestDate;
+        //   C235: 위쪽 날짜 칸(오늘 날짜)도 날짜 칸 → 통행증 발급일 · 소견서 검사일과 비교
+        public static bool IsDate(Field f) => f == Field.IssueDate || f == Field.TestDate || f == Field.Today;
 
-        public static CompareResult Compare(Visitor v, Resident record, Source srcA, Field fieldA, Source srcB, Field fieldB)
+        public static CompareResult Compare(Visitor v, Resident record, Source srcA, Field fieldA, Source srcB, Field fieldB, DateTime? today = null)
         {
             if (srcA == srcB) return CompareResult.Unrelated;
             // 대화 로그 말풍선은 상대 칸의 종류를 따름
@@ -117,7 +123,7 @@ namespace ProtocolSeoul
                 return said == doc ? CompareResult.Match : CompareResult.Mismatch;
             }
             if (fieldA != fieldB && !(IsDate(fieldA) && IsDate(fieldB))) return CompareResult.Unrelated;
-            string x = Value(v, record, srcA, fieldA), y = Value(v, record, srcB, fieldB);
+            string x = Value(v, record, srcA, fieldA, today), y = Value(v, record, srcB, fieldB, today);
             if (x == null || y == null) return CompareResult.Unrelated;
             return x == y ? CompareResult.Match : CompareResult.Mismatch;
         }

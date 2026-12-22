@@ -6,6 +6,8 @@ namespace ProtocolSeoul.Game
 {
     // 방문자 얼굴. 초상 그림(Art/Portraits/Resources/Portraits/pNN.png, C038)이 있으면 그림, 없으면 도형 얼굴.
     // 외부인: 같은 초상을 좌우 반전, 목 김(Neck = 1)은 반전 + 위로 늘림 — 보고서 9-6, C081.
+    // C229 (받은 QA 261213 김도경 4): Unity 6.7 경고 UAL0010 · UAL0013 없앰. 정적 값은 지금처럼 남김 (자동 정리 안 함, 동작 그대로)
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class FaceView
     {
         static readonly Color[] Skins = { new(0.96f, 0.82f, 0.68f), new(0.87f, 0.69f, 0.52f), new(0.72f, 0.53f, 0.38f), new(0.55f, 0.39f, 0.28f) };

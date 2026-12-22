@@ -207,7 +207,35 @@ namespace ProtocolSeoul.Game
             _runTotal = 0;
             _jinChoice = null; _kangChoice = null; _kangSuicide = false;
             _w2 = new Week2State();
+            ClearBooth();
+            _introDirect = true; // C229: 바로 들어온 날 → 하루 시작 창에 그날 규칙 전체
             ShowDayIntro();
+        }
+
+        // C226 (받은 QA 261222 버그 7): 처음으로 → 새 게임 → 일차 선택 때 하루 시작 창 뒤로 이전 판 방문자 · 대사 · 시계 · 서류가 비침 →
+        //   일차를 고르면 검문소를 처음 켰을 때처럼 비움 (근무 시작 때 ShowVisitor가 다시 채움)
+        void ClearBooth()
+        {
+            StopTalk();
+            StopWalk();
+            CloseDoc();
+            CloseToolBox();
+            if (_dropCo != null) { StopCoroutine(_dropCo); _dropCo = null; }
+            Ui.Clear(_boothFace);
+            FaceView.LastTop = null; FaceView.LastTopImage = null;
+            Ui.Clear(_tray);
+            _smallDocs.Clear();
+            _docKinds.Clear();
+            Ui.Clear(_termContent);
+            ClearLog();
+            SetLog(false);
+            StopSpeechTimer(); // C235
+            SetBand(false);
+            _speech.text = "";
+            _counter.text = "";
+            _clock.text = ClockText(0);
+            _nextBtn.gameObject.SetActive(false);
+            if (_boxArea != null) _boxArea.gameObject.SetActive(false);
         }
 
         // ───────────── 세이브 (자동 저장 · 이어 하기) ─────────────
@@ -441,6 +469,7 @@ namespace ProtocolSeoul.Game
             if (!s.InDay)
             {
                 _jinChoice = s.JinChoice == "" ? null : s.JinChoice;
+                _introDirect = true; // C229: 불러와서 일차 시작 창부터 → 그날 규칙 전체
                 ShowDayIntro();
                 return;
             }

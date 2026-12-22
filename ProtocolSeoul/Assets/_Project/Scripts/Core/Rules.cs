@@ -46,7 +46,7 @@ namespace ProtocolSeoul
         public static Verdict TempVerdict(int x10) => TempNormal(x10) ? Verdict.Pass : TempKill(x10) ? Verdict.Kill : Verdict.Deny;
         // 온도계: 체온 37.1~39.9일 때만, 방문자 1명당 1회 (회신 261202)
         public static bool ThermometerUsable(Visitor v, DayConfig day) => day.Thermometer && v.Cert != null && Fever(v.Cert.TempX10);
-        // 정밀 검역소견서가 필요한 사람: 10일차~ 서울지역 외 사람 (DB 주소 기준)
+        // 정밀 검역 소견서가 필요한 사람: 10일차~ 서울지역 외 사람 (DB 주소 기준)
         public static bool NeedsDetail(Visitor v, DayConfig day, Resident r) => day.HasDetail && r != null && !ResidentDatabase.IsSeoul(r.Address);
 
         // 얼굴에 이상한 부분 (반전 · 늘림) — 외부인
@@ -60,7 +60,7 @@ namespace ProtocolSeoul
             if (day.Has(ErrorKind.OutsiderAppearance) && FaceAbnormal(v.Face)) return (Verdict.Kill, ErrorKind.OutsiderAppearance);
             // 9일차~ 범죄DB: 폭력적인 행동을 할 경우 → 사살 (2주차 원문 261130)
             if (day.Has(ErrorKind.CriminalViolent) && v.Violent) return (Verdict.Kill, ErrorKind.CriminalViolent);
-            // 6일차~ 검역소견서 간이 검사: 사살이 하나라도 있으면 사살 → 거부가 하나라도 있으면 거부 → 모두 통과면 통과 (회신 261202, C178)
+            // 6일차~ 검역 소견서 간이 검사: 사살이 하나라도 있으면 사살 → 거부가 하나라도 있으면 거부 → 모두 통과면 통과 (회신 261202, C178)
             var certKill = CertKill(v, day);
             if (certKill != ErrorKind.None) return (Verdict.Kill, certKill);
             if (v.PassMissing) return (Verdict.Deny, ErrorKind.PassMissing);
@@ -68,7 +68,7 @@ namespace ProtocolSeoul
             // 2일차~ DB 미등록자 = 외부인 → 사살 (4차 회의 261201 안건 3, C189. 초안 6-3 "주민등록 DB에 없는 사람인가? → 제거"는 처분 이름을 사살로 통일, C207 가정)
             //   얼굴 이상(외부인)과 같은 사살이라 거부 · 신고 판정보다 먼저 봄
             if (day.Has(ErrorKind.NotInDatabase) && db.FindByName(p.Name) == null) return (Verdict.Kill, ErrorKind.NotInDatabase);
-            // 5일차~ 위조문서 판별: 선별소 도장 · 검역소견서 도장이 위조됨 (도장의 모양이 다르다, 도장이 없다) → 신고 (문서위조는 범죄)
+            // 5일차~ 위조문서 판별: 선별소 도장 · 검역 소견서 도장이 위조됨 (도장의 모양이 다르다, 도장이 없다) → 신고 (문서위조는 범죄)
             if (day.Has(ErrorKind.ForgedStamp) && p.Stamp != GenuineStamp) return (Verdict.Report, ErrorKind.ForgedStamp);
             if (day.Has(ErrorKind.CertStampForged) && v.Cert != null && v.Cert.Stamp != GenuineStamp) return (Verdict.Report, ErrorKind.CertStampForged);
             if (day.Has(ErrorKind.PassDateWrong) && p.IssueDate.Date != day.Today.Date) return (Verdict.Deny, ErrorKind.PassDateWrong);
@@ -88,7 +88,7 @@ namespace ProtocolSeoul
             }
             if (day.Has(ErrorKind.QuarantineMissing) && v.Cert == null) return (Verdict.Deny, ErrorKind.QuarantineMissing);
             if (day.Has(ErrorKind.QuarantineExpired) && v.Cert != null && CertExpired(v.Cert, day.Today)) return (Verdict.Deny, ErrorKind.QuarantineExpired);
-            // 검역소견서 서류 확인: 이름이 DB와 같은가 · 검사날짜가 오늘인가 (1주차 2~5일차도, 회신 261202 "1주차: 서류 확인만", C178)
+            // 검역 소견서 서류 확인: 이름이 DB와 같은가 · 검사날짜가 오늘인가 (1주차 2~5일차도, 회신 261202 "1주차: 서류 확인만", C178)
             // 6일차~ 간이 검사 거부: 체온 · 맥박 · 혈압 (사살은 위 CertKill)
             if (v.Cert != null)
             {
@@ -101,7 +101,7 @@ namespace ProtocolSeoul
                 if (day.Has(ErrorKind.PulseDeny) && PulseVerdict(c.Pulse) == Verdict.Deny) return (Verdict.Deny, ErrorKind.PulseDeny);
                 if (day.Has(ErrorKind.BpDeny) && BpVerdict(c.Systolic) == Verdict.Deny) return (Verdict.Deny, ErrorKind.BpDeny);
             }
-            // 10일차~ 서울지역 외 사람은 정밀 검역소견서도 필요 (서울 외 = DB 주소 기준, Week2Temp)
+            // 10일차~ 서울지역 외 사람은 정밀 검역 소견서도 필요 (서울 외 = DB 주소 기준, Week2Temp)
             if (NeedsDetail(v, day, r))
             {
                 if (day.Has(ErrorKind.DetailMissing) && v.Detail == null) return (Verdict.Deny, ErrorKind.DetailMissing);

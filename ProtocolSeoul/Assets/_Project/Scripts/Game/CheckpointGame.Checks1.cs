@@ -127,7 +127,7 @@ namespace ProtocolSeoul.Game
             {
                 string rows = V.PassMissing ? "(안 냄)" : string.Join(",", PassRows(V.Pass).Select(r => Fmt.FieldName(r.f)));
                 string issue = V.PassMissing ? "-" : Fmt.Date(V.Pass.IssueDate);
-                log.AppendLine($"  C060 {day} 왼쪽 위 \"{_header.text}\" 자료 [{string.Join(",", _docKinds.Select(DocName))}] DB탭 {_termTabs[0].gameObject.activeSelf} 통행증 글줄 [{rows}] 발급일 {issue} 같음 {(V.PassMissing ? "-" : _header.text.EndsWith("-" + issue).ToString())} (오류 {V.Reason})");
+                log.AppendLine($"  C060 {day} 왼쪽 위 \"{_header.text}\" 자료 [{string.Join(",", _docKinds.Select(DocName))}] DB탭 {_termTabs[0].gameObject.activeSelf} 통행증 글줄 [{rows}] 발급일 {issue} 같음 {(V.PassMissing ? "-" : _header.text.EndsWith(" · " + issue).ToString())} (오류 {V.Reason})");
                 if (V.PassMissing || V.Reason == ErrorKind.PassDateWrong || !c060Shot.Add(day)) yield break;
                 yield return new WaitForSeconds(DropTime + DropStagger * 2);
                 OpenDoc(_docKinds.IndexOf(Doc.Pass));
@@ -408,7 +408,7 @@ namespace ProtocolSeoul.Game
                 log.AppendLine($"  C061 분기 {branch} 정산 버튼 \"{btn}\" → 누른 뒤 자폭 배드 엔딩 {_bombShown}, 화면 \"{OverlayTexts()}\"");
             }
 
-            // C049 5일차: 위조문서 판별 (선별소 · 검역소견서 도장 → 신고), 신고 버튼 활성화, DB 대조
+            // C049 5일차: 위조문서 판별 (선별소 · 검역 소견서 도장 → 신고), 신고 버튼 활성화, DB 대조
             CloseOverlay(); _dayIndex = 4; ShowDayIntro();
             yield return Shot("c049_day5_intro");
             StartDay();

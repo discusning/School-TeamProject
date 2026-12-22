@@ -24,6 +24,9 @@ namespace ProtocolSeoul
         // 강00 귓속말 (1주차 스토리 261122 강00 이벤트 ① 원문 그대로)
         public const string KangLine = "내가 벙커에 들어가게 해달라는 게 아니요. 곧 이 서류를 들고 당당하게 문을 두드릴 진00이라는 놈이 있을 거요. 그 놈은 짐승보다 못 한 놈이니 절대 들여보내지 마시오.";
 
+        // C239 확인 실행 전용: 켜면 온도계 날 발열 방문자 최소 1명 보장을 끔 (고치기 전과 비교). 게임에서는 늘 꺼짐(false)
+        public static bool NoFeverFloor;
+
         public VisitorGenerator(ResidentDatabase db, int seed) { _db = db; _rng = new Random(seed); }
 
         public List<Visitor> GenerateDay(DayConfig day)
@@ -48,6 +51,15 @@ namespace ProtocolSeoul
                 // C195 연계: 문제 없는 방문자가 0명인 날(seed 194 9일차)은 아무 일반 방문자 1명을 바꿈. 범죄 이력도 거부라 "하루 1명 이상 오류"는 그대로
                 if (clean.Count == 0) clean = Enumerable.Range(0, list.Count).ToList();
                 if (clean.Count > 0) list[clean[_rng.Next(clean.Count)]] = Generate(day, ErrorKind.CriminalRecord, used);
+            }
+            // C239 (6차 회의 261222 안건 2 "재검 대상 미출현 → 이상 수치 캐릭터 출현 추가"): 온도계가 있는 날(8일차~)에 소견서 체온이 재검 범위(37.1~39.9)인 방문자가 0명이면
+            //   (켜진 오류 17~21종 중 발열 1종 · 오류 비율 0.6 · 8~10명 → 하루 0명일 확률 약 0.7~0.75) 문제 없는 일반 방문자 1명을 발열 방문자로 바꿈.
+            //   다시 잰 결과(정상 · 그대로 · 40.0 이상)는 전과 같은 비율 (Week2Temp). 문제 없는 방문자가 없으면 범죄 이력이 아닌 아무 방문자
+            if (!NoFeverFloor && day.Thermometer && day.Has(ErrorKind.TempFever) && !list.Any(v => v.Cert != null && Rules.Fever(v.Cert.TempX10)))
+            {
+                var clean = Enumerable.Range(0, list.Count).Where(i => list[i].Planted == ErrorKind.None).ToList();
+                if (clean.Count == 0) clean = Enumerable.Range(0, list.Count).Where(i => list[i].Planted is not (ErrorKind.CriminalRecord or ErrorKind.CriminalViolent)).ToList();
+                if (clean.Count > 0) list[clean[_rng.Next(clean.Count)]] = Generate(day, ErrorKind.TempFever, used);
             }
             // 대본 인물 (에셋 ScriptedVisitors): 강00은 앞쪽, 진00은 그 뒤 끝 무렵에 옴 (순서 자리는 가정)
             if (day.ScriptedVisitors.Contains("kang")) list.Insert(Math.Min(1, list.Count), Kang(day));
@@ -93,7 +105,7 @@ namespace ProtocolSeoul
         //         "사연을 물어보면 자신의 딸이 진00의 조직에게 장난처럼 살해당했다고 고백함."
         public const string KangThanksLine = "진00을 돌려보냈다고 들었소. 고맙소. 얼마 안 되지만 이건 내 성의요.";
         public const string KangAskLine = "무슨 사연이 있습니까?";
-        public const string KangConfessLine = "내 딸이… 진00의 조직에게 장난처럼 살해당했소.";
+        public const string KangConfessLine = "내 딸이… 진00의 조직에게 장난감같이 다뤄지다 살해당했소."; // C226 (받은 QA 261222 버그 4): 장난처럼 → 장난감같이 다뤄지다
 
         bool Speaks(DayConfig day) => day.Has(ErrorKind.SpokenNameMismatch) || day.Has(ErrorKind.AgeMismatch);
         static bool PermitDay(DayConfig day) => day.HasPermit;
@@ -103,7 +115,7 @@ namespace ProtocolSeoul
         {
             used ??= new HashSet<string>();
             var pool = (kind is ErrorKind.CriminalRecord or ErrorKind.CriminalViolent ? _db.Criminals : _db.Clean).Where(r => !used.Contains(r.Name)).ToList();
-            // 10일차 정밀 검역소견서 오류는 서울지역 외 사람에게만 (C146)
+            // 10일차 정밀 검역 소견서 오류는 서울지역 외 사람에게만 (C146)
             if (day.HasDetail && kind is ErrorKind.DetailMissing or ErrorKind.DetailNameMismatch or ErrorKind.DetailNotToday or ErrorKind.LungNoise)
             {
                 var outer = pool.Where(r => !ResidentDatabase.IsSeoul(r.Address)).ToList();
@@ -158,7 +170,7 @@ namespace ProtocolSeoul
                     v.Cert.Diastolic = _rng.Next(Week2Temp.DiaMin, Week2Temp.DiaMax + 1);
                 }
             }
-            // 10일차~ 서울지역 외 사람은 정밀 검역소견서도 냄
+            // 10일차~ 서울지역 외 사람은 정밀 검역 소견서도 냄
             if (day.HasDetail && !ResidentDatabase.IsSeoul(r.Address))
                 v.Detail = new DetailCert { Name = r.Name, TestDate = day.Today, Blood = Week2Temp.BloodNormal, Lung = Week2Temp.LungNormal, Stamp = Rules.GenuineStamp };
             if (Speaks(day)) { v.SaidName = r.Name; v.SaidAge = Portraits.Age(r.BirthDate); }
@@ -329,7 +341,7 @@ namespace ProtocolSeoul
                         v.Cert.Systolic = i == 0 ? 0 : i <= lo ? Week2Temp.SysKillLow + i - 1 : Week2Temp.SysDenyMax + (i - lo);
                     }
                     break;
-                case ErrorKind.CriminalViolent: // 범죄이력이 있는 사람이 첫마디로 위협함 (Week2Temp)
+                case ErrorKind.CriminalViolent: // 범죄 이력이 있는 사람이 첫마디로 위협함 (Week2Temp)
                     v.Violent = true;
                     v.Line = string.Format(Week2Temp.ViolentLines[_rng.Next(Week2Temp.ViolentLines.Length)], v.SaidDest ?? Destinations[0]);
                     break;

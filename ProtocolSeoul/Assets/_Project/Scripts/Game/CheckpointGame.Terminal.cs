@@ -53,7 +53,7 @@ namespace ProtocolSeoul.Game
                 TermRow(t, 0.27f, 0.50f, Field.Address, r.Address);
                 // C212: 범죄 이력 칸 없음 (범죄 이력은 범죄 DB 탭에서만, 사용자 12/20)
             }
-            Ui.Label(t, "Foot", 0.02f, 0.01f, 0.98f, 0.13f, "※ 멸망 전 서버 일부만 복구됨 — 사진은 등록 당시 모습", 18, Ui.TermText * 0.6f);
+            // C235: 아래 안내 글 "※ 멸망 전 서버 일부만 복구됨 — 사진은 등록 당시 모습" 뺌 (기획에 없는 부가 설명)
         }
 
         // 주민등록 DB 화면 그림 (16번, C161, 1448×1086) 3장: 정상 db_found · 잠금(검색 중) db_search · 결과 없음 db_noresult
@@ -101,13 +101,10 @@ namespace ProtocolSeoul.Game
                 name.rectTransform.anchorMin = new Vector2(0.01f, 0f); name.rectTransform.anchorMax = new Vector2(0.29f, 1f);
                 val.rectTransform.anchorMin = new Vector2(0.3f, 0f); val.rectTransform.anchorMax = new Vector2(0.995f, 1f);
                 name.rectTransform.offsetMin = name.rectTransform.offsetMax = val.rectTransform.offsetMin = val.rectTransform.offsetMax = Vector2.zero;
-                name.fontSize = name.resizeTextMaxSize = 22; val.fontSize = val.resizeTextMaxSize = 26;
+                name.fontSize = name.resizeTextMaxSize = Ui.Size(22); val.fontSize = val.resizeTextMaxSize = Ui.Size(26);
                 name.resizeTextMinSize = val.resizeTextMinSize = 20;
             }
-            // 아래 안내 (20px, C161 X23): 글줄 막대 · 사진 칸 아래, 그림 맨 아래 틀 선 위
-            var fb = B(ReceivedArt.DbFootC);
-            var foot = Ui.Shrink(Ui.Label(scr, "Foot", fb.x, fb.y, fb.z, fb.w, "※ 멸망 전 서버 일부만 복구됨 — 사진은 등록 당시 모습", 20, Ui.TermText * 0.75f, TextAnchor.MiddleCenter), 20);
-            foot.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
+            // C235: 아래 안내 글 "※ 멸망 전 서버 일부만 복구됨 — 사진은 등록 당시 모습" 뺌 (기획에 없는 부가 설명)
         }
 
         // C167: 주민등록 DB 그림(1448×1086)을 단말기 칸 높이에 맞췄을 때 남는 양옆 여백 (칸 폭 비율, 한쪽). 칸이 그림보다 넓지 않으면 0
@@ -188,8 +185,8 @@ namespace ProtocolSeoul.Game
             // C212: 4~8일차 (범죄 DB 탭을 앞당겨 엶)는 죄명만. 처분 결과 · 폭력 사살 줄은 범죄DB 규칙이 켜진 9일차~
             bool full = Day.HasCrimeDb;
             if (full) MakeCell(t, 0.02f, 0.445f, 0.98f, 0.57f, Source.Database, Field.Disposition, crime ? r.Disposition ?? "-" : "-", Ui.Terminal * 2.2f, crime ? red : Ui.TermText, out _);
-            Ui.Shrink(Ui.Label(t, "Rule", 0.02f, 0.14f, 0.98f, full ? 0.42f : 0.56f, full ? "■ 범죄이력이 있는 모든 시민 거부\n■ 만약 폭력적인 행동을 할 경우 - 사살" : "■ 범죄이력이 있는 모든 시민 거부", 22, Ui.TermText, TextAnchor.UpperLeft), 20);
-            Ui.Shrink(Ui.Label(t, "Foot", 0.02f, 0.0f, 0.98f, 0.12f, full ? "※ 죄명 (연도) · 처분 결과" : "※ 죄명 (연도)", 24, Ui.TermText * 0.85f), 20); // C149: 18px 어두운 글자 → 24px 밝게
+            Ui.Shrink(Ui.Label(t, "Rule", 0.02f, 0.14f, 0.98f, full ? 0.42f : 0.56f, full ? "■ 범죄 이력이 있는 모든 시민 거부\n■ 만약 폭력적인 행동을 할 경우 - 사살" : "■ 범죄 이력이 있는 모든 시민 거부", 22, Ui.TermText, TextAnchor.UpperLeft), 20);
+            // C235: 아래 설명 글 "※ 죄명 (연도) · 처분 결과" 뺌 (기획에 없는 부가 설명). 위 규칙 2줄은 2주차 기획 원문(261130 9일차) 문장이라 남김
         }
 
         // 규칙 및 매뉴얼: 오늘의 규칙 · 필수 제출 서류 목록은 지금 규칙에서 채움. 위조 판별 예시(5일차~)·검역 판독 기준(검역 소견서 나오는 날)은 원문 예시로 채움.
@@ -219,8 +216,8 @@ namespace ProtocolSeoul.Game
             void Add(string part, string desc, string verdict, string name, params ErrorKind[] kinds) => a.Add((MRow(part, desc, verdict), name, kinds));
             // 필수 제출 서류 = 서류가 없는지 대조
             var docs = new List<string> { "임시통행증" };
-            if (d.HasCert) docs.Add("검역소견서");
-            if (d.HasPermit) docs.Add("입성사유서");
+            if (d.HasCert) docs.Add("검역 소견서");
+            if (d.HasPermit) docs.Add("입성 사유서");
             Add("필수 서류", docs.Count == 1 ? docs[0] + "이 없는가?" : string.Join(" · ", docs) + " 중 없는 것이 있는가?", "거부", "필수 제출 서류", Contrast.DocKinds);
             if (d.Has(ErrorKind.OutsiderAppearance)) Add("임시통행증", "얼굴에 이상한 부분이 있나?", "사살", "얼굴", ErrorKind.OutsiderAppearance);
             if (d.Has(ErrorKind.PassDateWrong)) Add("임시통행증", "날짜가 오늘인가?", "거부", "임시통행증 날짜", ErrorKind.PassDateWrong);
@@ -228,34 +225,36 @@ namespace ProtocolSeoul.Game
             if (d.Has(ErrorKind.SpokenNameMismatch)) Add("임시통행증", "말한 이름이 임시통행증의 이름과 일치하는가?", "거부", "말한 이름", ErrorKind.SpokenNameMismatch);
             if (d.Has(ErrorKind.PhotoMismatch)) Add("임시통행증", "실제 얼굴이 임시통행증의 사진과 같은가?", "거부", "사진", ErrorKind.PhotoMismatch);
             if (d.Has(ErrorKind.NotSeoul)) Add("임시통행증", "서울사람인가?", "거부", "서울 사람", ErrorKind.NotSeoul);
-            // DB 대조: 주민번호 · 이름 · 주소 (+ 생년월일). 입성 사유서 이름 ↔ DB도 이 항목 (매뉴얼에 따로 줄이 없음 — 가정)
-            if (d.HasDatabase) Add("주민등록 DB", "DB와 대조했을때 문제가 없는가?", "거부", "DB 대조", ErrorKind.IdDigitMismatch, ErrorKind.BirthMismatch, ErrorKind.AddressMismatch, ErrorKind.EntryNameMismatch);
+            // DB 대조: 주민번호 · 이름 · 주소 (+ 생년월일)
+            if (d.HasDatabase) Add("주민등록 DB", "DB와 대조했을 때 문제가 없는가?", "거부", "DB 대조", ErrorKind.IdDigitMismatch, ErrorKind.BirthMismatch, ErrorKind.AddressMismatch);
+            // C226 (받은 QA 261222 버그 1): 입성 사유서 이름 ↔ DB는 따로 줄 (전에는 DB 대조 줄에 묶여 매뉴얼에 안 보임)
+            if (d.Has(ErrorKind.EntryNameMismatch)) Add("입성 사유서", "사유서 이름이 DB와 다른가?", "거부", "사유서 이름", ErrorKind.EntryNameMismatch);
             // C207 초안 6-3: "주민등록 DB에 없는 사람인가? → 제거" (처분 이름은 사살, 12/19 사용자 확정)
             if (d.Has(ErrorKind.NotInDatabase)) Add("주민등록 DB", "주민등록 DB에 없는 사람인가?", "사살", "DB 미등록", ErrorKind.NotInDatabase);
-            // C213 사용자 예: "입성사유서 | 입성 사유가 공격적인가? | 거부" (허용 사유 5개는 일차 안내에 그대로)
-            if (d.Has(ErrorKind.EntryReasonDenied)) Add("입성사유서", "입성 사유가 공격적인가?", "거부", "입성 사유", ErrorKind.EntryReasonDenied);
-            if (d.Has(ErrorKind.EntryDestMismatch)) Add("입성사유서", "사유서의 목적지가 방문자가 말한 목적지와 일치하는가?", "거부", "목적지", ErrorKind.EntryDestMismatch);
+            // C213 사용자 예: "입성 사유서 | 입성 사유가 공격적인가? | 거부" (허용 사유 5개는 일차 안내에 그대로)
+            if (d.Has(ErrorKind.EntryReasonDenied)) Add("입성 사유서", "입성 사유가 공격적인가?", "거부", "입성 사유", ErrorKind.EntryReasonDenied);
+            if (d.Has(ErrorKind.EntryDestMismatch)) Add("입성 사유서", "사유서의 목적지가 방문자가 말한 목적지와 일치하는가?", "거부", "목적지", ErrorKind.EntryDestMismatch);
             // 위조 도장: 5일차 선별소 도장 · 6일차~ 검역 소견서 도장도 (C207). C213: 잠금 줄의 정상 도장 글은 이 줄로 옮김
-            if (d.HasForgery) Add(d.Has(ErrorKind.CertStampForged) ? "임시통행증 · 검역소견서" : "임시통행증",
-                    (d.Has(ErrorKind.CertStampForged) ? "선별소 도장, 검역소견서 도장이 위조되지 않았는가?" : "선별소 도장이 위조되지 않았는가?") + $" 정상 도장: 「{Rules.GenuineStamp}」",
+            if (d.HasForgery) Add(d.Has(ErrorKind.CertStampForged) ? "임시통행증 · 검역 소견서" : "임시통행증",
+                    (d.Has(ErrorKind.CertStampForged) ? "선별소 도장, 검역 소견서 도장이 위조되지 않았는가?" : "선별소 도장이 위조되지 않았는가?") + $" 정상 도장: 「{Rules.GenuineStamp}」",
                     "신고", "도장", ErrorKind.ForgedStamp, ErrorKind.CertStampForged);
-            if (d.Has(ErrorKind.QuarantineExpired)) Add("검역소견서", $"검사일이 오늘 기준 {Rules.QuarantineValidDays}일 이내인가?", "거부", "검역 소견서 검사일", ErrorKind.QuarantineExpired);
+            if (d.Has(ErrorKind.QuarantineExpired)) Add("검역 소견서", $"검사일이 오늘 기준 {Rules.QuarantineValidDays}일 이내인가?", "거부", "검역 소견서 검사일", ErrorKind.QuarantineExpired);
             // C212 · C213: 범죄 이력은 범죄 DB 탭(4일차~)에서 봄
             if (d.Has(ErrorKind.CriminalRecord)) Add("범죄 DB", "범죄 이력이 있는가?", "거부", "범죄 이력", ErrorKind.CriminalRecord);
-            if (d.Has(ErrorKind.CertNameMismatch)) Add("검역소견서", "검역 소견서 이름이 DB와 일치하는가?", "거부", "검역 소견서 이름", ErrorKind.CertNameMismatch);
-            if (d.CertToday) Add("검역소견서", "검역 소견서 검사일이 오늘인가?", "거부", "검역 소견서 검사일", ErrorKind.CertNotToday);
+            if (d.Has(ErrorKind.CertNameMismatch)) Add("검역 소견서", "검역 소견서 이름이 DB와 일치하는가?", "거부", "검역 소견서 이름", ErrorKind.CertNameMismatch);
+            if (d.CertToday) Add("검역 소견서", "검역 소견서 검사일이 오늘인가?", "거부", "검역 소견서 검사일", ErrorKind.CertNotToday);
             // C207 초안 6-1 · 6-3: 체온 7일차~ · 맥박 9일차~ · 혈압 10일차~. C213: 기준 = 거부 줄 · 사살 줄 (잠금 줄에서 표로 옮김)
-            if (d.HasTemp) { Add("검역소견서", DayConfig.TempDenyRow, "거부", TempItem, ErrorKind.TempFever, ErrorKind.TempKill); Add("검역소견서", DayConfig.TempKillRow, "사살", TempItem, ErrorKind.TempFever, ErrorKind.TempKill); }
+            if (d.HasTemp) { Add("검역 소견서", DayConfig.TempDenyRow, "거부", TempItem, ErrorKind.TempFever, ErrorKind.TempKill); Add("검역 소견서", DayConfig.TempKillRow, "사살", TempItem, ErrorKind.TempFever, ErrorKind.TempKill); }
             if (d.Thermometer)
             {
                 Add("온도계", "체온 37.1 ~ 39.9일 때 1명당 1회 다시 잰 체온이 정상인가?", "통과", "온도계", ErrorKind.TempFever, ErrorKind.TempKill);
                 Add("온도계", "다시 잰 체온이 그대로인가?", "거부", "온도계", ErrorKind.TempFever, ErrorKind.TempKill);
                 Add("온도계", "다시 잰 체온이 40.0 이상인가?", "사살", "온도계", ErrorKind.TempFever, ErrorKind.TempKill);
             }
-            if (d.HasPulse) { Add("검역소견서", DayConfig.PulseDenyRow, "거부", PulseItem, ErrorKind.PulseDeny, ErrorKind.PulseKill); Add("검역소견서", DayConfig.PulseKillRow, "사살", PulseItem, ErrorKind.PulseDeny, ErrorKind.PulseKill); }
-            if (d.HasBp) { Add("검역소견서", DayConfig.BpDenyRow, "거부", BpItem, ErrorKind.BpDeny, ErrorKind.BpKill); Add("검역소견서", DayConfig.BpKillRow, "사살", BpItem, ErrorKind.BpDeny, ErrorKind.BpKill); }
+            if (d.HasPulse) { Add("검역 소견서", DayConfig.PulseDenyRow, "거부", PulseItem, ErrorKind.PulseDeny, ErrorKind.PulseKill); Add("검역 소견서", DayConfig.PulseKillRow, "사살", PulseItem, ErrorKind.PulseDeny, ErrorKind.PulseKill); }
+            if (d.HasBp) { Add("검역 소견서", DayConfig.BpDenyRow, "거부", BpItem, ErrorKind.BpDeny, ErrorKind.BpKill); Add("검역 소견서", DayConfig.BpKillRow, "사살", BpItem, ErrorKind.BpDeny, ErrorKind.BpKill); }
             if (d.HasCrimeDb) Add("범죄 DB", "폭력적인 행동을 하는가?", "사살", "범죄 DB 폭력", ErrorKind.CriminalViolent);
-            if (d.HasDetail) Add("정밀 검역소견서", "서울지역 외 사람은 간이와 정밀 검역소견서가 모두 있고 이름과 검사날짜가 맞는가?", "거부", "정밀 검역 소견서", ErrorKind.DetailMissing, ErrorKind.DetailNameMismatch, ErrorKind.DetailNotToday, ErrorKind.LungNoise);
+            if (d.HasDetail) Add("정밀 검역 소견서", "서울지역 외 사람은 간이와 정밀 검역 소견서가 모두 있고 이름과 검사날짜가 맞는가?", "거부", "정밀 검역 소견서", ErrorKind.DetailMissing, ErrorKind.DetailNameMismatch, ErrorKind.DetailNotToday, ErrorKind.LungNoise);
             if (d.Stethoscope) Add("청진기", "폐잡음이 애매할 때 다시 검사해도 그대로인가?", "거부", "청진기", ErrorKind.LungNoise);
             return a;
         }
@@ -269,7 +268,7 @@ namespace ProtocolSeoul.Game
         }
 
         // C213: 매뉴얼 표 — 줄마다 둥근 칸 3개 (부분 좁게 · 설명 넓게 · 판단 좁게), 머리 줄 없음. 20px 고정, 줄 바꿈 허용, 넘치면 휠 스크롤.
-        //   그날 추가된 줄은 칸을 주황으로 칠하고 글자를 밝게 (강조). 줄 아무 곳이나 클릭 = 대조 항목 고름 (C190)
+        //   그날 추가된 줄은 맨 위 (C235: 갈색 칠 · 밝은 글자 강조는 뺌 — 모든 줄 같은 색). 줄 아무 곳이나 클릭 = 대조 항목 고름 (C190)
         static readonly Color ManualCell = new(0.08f, 0.22f, 0.1f, 0.92f), ManualPartCell = new(0.12f, 0.3f, 0.14f, 0.95f), ManualNewCell = new(0.42f, 0.27f, 0.04f, 0.95f), ManualNewText = new(1f, 0.93f, 0.75f);
         void ManualTable(Transform parent, float x0, float y0, float x1, float y1, List<(string text, string name, ErrorKind[] kinds)> items, HashSet<string> fresh)
         {
@@ -299,7 +298,7 @@ namespace ProtocolSeoul.Game
                 hlg.childForceExpandHeight = true;
                 Text Cell(string name, string text, float flex, TextAnchor align, Color fill)
                 {
-                    var box = Ui.Box(row.transform, name + "Box", 0, 0, 1, 1, hot ? ManualNewCell : fill);
+                    var box = Ui.Box(row.transform, name + "Box", 0, 0, 1, 1, fill); // C235: 그날 추가 줄도 같은 색 (갈색 강조 뺌, 6차 회의 "DB 화면 통일")
                     box.sprite = Ui.RoundSprite();
                     box.type = Image.Type.Sliced;
                     box.raycastTarget = false;
@@ -309,7 +308,7 @@ namespace ProtocolSeoul.Game
                     cv.padding = new RectOffset(10, 10, 6, 6);
                     cv.childControlWidth = cv.childControlHeight = true;
                     cv.childForceExpandWidth = cv.childForceExpandHeight = true;
-                    return Ui.Label(box.transform, $"Check{i}{name}", 0, 0, 1, 1, text, Size, hot ? ManualNewText : Ui.TermText, align);
+                    return Ui.Label(box.transform, $"Check{i}{name}", 0, 0, 1, 1, text, Size, Ui.TermText, align);
                 }
                 var a = Cell("Part", p.Length > 0 ? p[0] : "", 2.3f, TextAnchor.MiddleCenter, ManualPartCell);
                 var b = Cell("Desc", p.Length > 1 ? p[1] : "", 6f, TextAnchor.MiddleLeft, ManualCell);
@@ -381,14 +380,15 @@ namespace ProtocolSeoul.Game
             if (_overlay != null || TalkBlocked()) return;
             bool same = _rulePick == it;
             ClearRulePick();
+            if (_inspect && !C239OldInspect) SetInspect(false); // C239: 대조 항목(탁자 전체 칸)과 검사 모드(칸 하나씩)는 함께 켜지지 않음
             _inspectLine.color = Ui.Pick;
             LineKind(0);
-            if (same) { _inspectLine.text = "선택 취소"; return; }
+            if (same) { _inspectLine.text = ""; return; }
             _rulePick = it;
             it.Paint(true);
             _contrastCatch.gameObject.SetActive(true);
             _contrastCatch.transform.SetAsLastSibling();
-            _inspectLine.text = $"「{it.Name}」 선택 — 테이블을 클릭하세요";
+            _inspectLine.text = $"「{it.Name}」 선택"; // C235: 조작 안내 뺌
             Play(_tick);
         }
 
@@ -462,13 +462,13 @@ namespace ProtocolSeoul.Game
             void TwoLines(Text tx, float width)
             {
                 tx.horizontalOverflow = HorizontalWrapMode.Overflow;
-                int keep = tx.fontSize; tx.fontSize = 20; tx.resizeTextForBestFit = false;
+                int keep = tx.fontSize; tx.fontSize = Ui.Size(20); tx.resizeTextForBestFit = false;
                 float need = tx.preferredWidth;
                 tx.horizontalOverflow = HorizontalWrapMode.Wrap;
                 if (width > 0f && need <= width - 4f) { tx.fontSize = keep; Ui.Shrink(tx, 20); return; }
                 tx.resizeTextForBestFit = false;
                 tx.verticalOverflow = VerticalWrapMode.Overflow;
-                tx.lineSpacing = 0.75f;
+                tx.lineSpacing = Ui.Spacing(0.75f);
                 tx.rectTransform.offsetMin = tx.rectTransform.offsetMax = Vector2.zero;
             }
         }

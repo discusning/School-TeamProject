@@ -31,7 +31,7 @@ namespace ProtocolSeoul
         // 사살 값: 맥박 25~39 · 141~170 · 0(없음), 수축기 50~69 · 180~210 · 0(측정 불가)
         public const int PulseKillLow = 25, PulseKillHigh = 170, SysKillLow = 50, SysKillHigh = 210;
 
-        // ───── 정밀 검역소견서 (10일차. 빈칸 3 · 4 · 5 · 10) ─────
+        // ───── 정밀 검역 소견서 (10일차. 빈칸 3 · 4 · 5 · 10) ─────
         // 서울지역 외 사람 = 주소가 "서울 "로 시작하지 않는 사람 (DB 주소 기준. 1일차 "서울사람" 판정과 같은 기준)
         // 채혈: 판정 없음, 모두 같은 값
         public const string BloodNormal = "붉은색 · 보통 점도";
@@ -41,9 +41,9 @@ namespace ProtocolSeoul
         public const double LungRecheckNormalRate = 0.5;
 
         // ───── 범죄DB (9일차~. 빈칸 8 · 9, X11) ─────
-        // 처분 결과: "혐의없음"처럼 판정이 갈릴 값은 넣지 않음 (원문 "범죄이력이 있는 모든 시민 거부")
+        // 처분 결과: "혐의없음"처럼 판정이 갈릴 값은 넣지 않음 (원문 "범죄 이력이 있는 모든 시민 거부")
         public static readonly string[] Dispositions = { "징역 1년 (만기 출소)", "벌금 300만 원", "징역 6개월 집행유예 1년", "징역 2년 (가석방)" };
-        // 폭력적인 행동: 범죄이력이 있는 방문자가 첫마디로 위협함 (대화창 · 대화 로그). 판정 사살 (원문) = 제거 버튼 (X8)
+        // 폭력적인 행동: 범죄 이력이 있는 방문자가 첫마디로 위협함 (대화창 · 대화 로그). 판정 사살 (원문) = 제거 버튼 (X8)
         //   {0} = 말한 목적지
         public static readonly string[] ViolentLines =
         {

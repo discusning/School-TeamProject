@@ -130,15 +130,15 @@ namespace ProtocolSeoul.Tests
             var gen = new VisitorGenerator(db, 21);
             foreach (var day in DayConfig.Defaults())
             {
-                StringAssert.EndsWith("-" + Fmt.Date(day.Today), day.DayLabel);
-                Assert.AreEqual($"{(day.Day - 1) / 5 + 1}주차 {(day.Day - 1) % 5 + 1}일-2050.03.{day.Day:00}", day.DayLabel); // C191 "N주차 N일"
+                StringAssert.EndsWith(" · " + Fmt.Date(day.Today), day.DayLabel);
+                Assert.AreEqual($"{(day.Day - 1) / 5 + 1}주차 {(day.Day - 1) % 5 + 1}일 · 2050.03.{day.Day:00}", day.DayLabel); // C191 "N주차 N일"
                 foreach (var kind in day.Rules.Prepend(ErrorKind.None))
                     for (int i = 0; i < 10; i++)
                     {
                         var v = gen.Generate(day, kind);
                         string issue = Fmt.Date(v.Pass.IssueDate);
-                        if (kind == ErrorKind.PassDateWrong) Assert.IsFalse(day.DayLabel.EndsWith("-" + issue), $"{day.Day}일차 날짜 오류인데 발급일 {issue}");
-                        else Assert.IsTrue(day.DayLabel.EndsWith("-" + issue), $"{day.Day}일차 {kind} 발급일 {issue} ≠ {day.DayLabel}");
+                        if (kind == ErrorKind.PassDateWrong) Assert.IsFalse(day.DayLabel.EndsWith(" · " + issue), $"{day.Day}일차 날짜 오류인데 발급일 {issue}");
+                        else Assert.IsTrue(day.DayLabel.EndsWith(" · " + issue), $"{day.Day}일차 {kind} 발급일 {issue} ≠ {day.DayLabel}");
                         if (!v.PassMissing) Assert.AreEqual(issue, Inspector.Value(v, null, Source.TravelPass, Field.IssueDate));
                     }
                 foreach (var v in new VisitorGenerator(db, 5).GenerateDay(day).Where(x => x.Story != null))
@@ -173,7 +173,7 @@ namespace ProtocolSeoul.Tests
                 foreach (var c in new[] { "th-TH", "de-DE", "ko-KR", "ar-SA" })
                 {
                     System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(c);
-                    Assert.AreEqual("1주차 2일-2050.03.02", Day(2).DayLabel, c);
+                    Assert.AreEqual("1주차 2일 · 2050.03.02", Day(2).DayLabel, c);
                     Assert.AreEqual(new DateTime(2050, 3, 2), Day(2).Today, c);
                 }
             }
@@ -519,7 +519,7 @@ namespace ProtocolSeoul.Tests
             Assert.IsTrue(new[] { 20, 22, 23, 29 }.All(Portraits.IsKid) && !Portraits.IsKid(Week2Temp.KimPortrait), "아이 초상 4장 · 김00 초상은 아님");
         }
 
-        // C049: 5일차 = 4일차 확인 항목(DB 대조 포함) + 위조문서 판별. 선별소 도장 · 검역소견서 도장이 모양이 다르거나 없으면 신고. 1~4일차엔 도장 판정 없음
+        // C049: 5일차 = 4일차 확인 항목(DB 대조 포함) + 위조문서 판별. 선별소 도장 · 검역 소견서 도장이 모양이 다르거나 없으면 신고. 1~4일차엔 도장 판정 없음
         [Test]
         public void Day5_ForgedStamps_AreReported()
         {
@@ -717,6 +717,28 @@ namespace ProtocolSeoul.Tests
             }
         }
 
+        // C239 (6차 회의 261222 안건 2 재검 대상 미출현): 온도계 날(8~10일차)마다 소견서 체온 재검 범위(37.1~39.9) 방문자 1명 이상, 정답 = 다시 잰 체온 기준
+        [Test]
+        public void C239_ThermometerDay_HasFeverVisitor()
+        {
+            var db = Db();
+            foreach (int d in new[] { 8, 9, 10 })
+            {
+                Assert.IsTrue(Day(d).Thermometer, $"{d}일차 온도계");
+                for (int seed = 0; seed < 200; seed++)
+                {
+                    var fev = new VisitorGenerator(db, seed).GenerateDay(Day(d)).Where(v => v.Story == null && v.Cert != null && Rules.Fever(v.Cert.TempX10)).ToList();
+                    Assert.IsTrue(fev.Count > 0, $"{d}일차 seed {seed}: 재검 대상 없음");
+                    foreach (var v in fev)
+                    {
+                        var want = Rules.TempNormal(v.BodyTempX10) ? Verdict.Pass : Rules.TempKill(v.BodyTempX10) ? Verdict.Kill : Verdict.Deny;
+                        Assert.AreEqual(want, v.Correct, $"{d}일차 seed {seed} {v.Pass.Name}: 소견서 {v.Cert.TempX10} 다시 잼 {v.BodyTempX10}");
+                    }
+                }
+            }
+            Assert.IsFalse(Day(7).Thermometer, "7일차 온도계 없음");
+        }
+
         // C189 (4차 회의 261201 안건 3): 검역 소견서 검사일 오늘만 · DB 미등록자 사살 · 방문자당 불일치 1항목
         [Test]
         public void C189_CertToday_NotInDbKill_OneMismatch()
@@ -751,6 +773,30 @@ namespace ProtocolSeoul.Tests
                         Assert.AreEqual(v.Correct == Verdict.Pass, m.Count == 0, $"{d}일차 seed {seed} {v.Pass.Name}: 정답 {v.Correct} · 불일치 {m.Count}");
                     }
                 }
+        }
+
+        // C229 (받은 QA 261213 김도경 6): 바로 들어온 날 하루 시작 창 — "N일차와 같음" 줄을 그 일차 안내 전체로 펼침
+        [Test]
+        public void FullBriefing_ExpandsSameAsLines()
+        {
+            var days = DayConfig.Defaults();
+            for (int i = 0; i < days.Count; i++)
+            {
+                var lines = DayConfig.FullBriefingLines(days, i);
+                Assert.IsFalse(lines.Any(l => l.Contains("같음")), $"{i + 1}일차 펼친 안내에 \"같음\" 줄이 남음");
+                Assert.AreEqual(lines.Count, lines.Distinct().Count(), $"{i + 1}일차 같은 줄 두 번");
+                // 그날 새 줄이 맨 앞
+                var own = days[i].Briefing.Split('\n').Where(l => !l.Contains("같음")).ToList();
+                CollectionAssert.AreEqual(own, lines.Take(own.Count).ToList(), $"{i + 1}일차 그날 새 줄이 먼저");
+                if (!days[i].RefersEarlier) CollectionAssert.AreEqual(days[i].Briefing.Split('\n'), lines, $"{i + 1}일차 \"같음\" 줄이 없으면 원문 그대로");
+            }
+            var d10 = DayConfig.FullBriefingLines(days, 9);
+            CollectionAssert.Contains(d10, DayConfig.TempLine);
+            CollectionAssert.Contains(d10, DayConfig.PulseLine);
+            CollectionAssert.Contains(d10, DayConfig.BpLine);
+            CollectionAssert.Contains(d10, DayConfig.ReasonLine);
+            CollectionAssert.Contains(d10, "입성 사유서: 이름, 사유");
+            StringAssert.DoesNotContain("일차", DayConfig.FullBriefingText(days, 9));
         }
     }
 }

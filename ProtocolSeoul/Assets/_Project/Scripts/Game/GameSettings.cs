@@ -7,12 +7,15 @@ namespace ProtocolSeoul.Game
     // ESC 설정 창 값 (C214, 사용자 12/20 요청): 음량 3종 · 대사 속도 · 화면 모드 · 해상도. PlayerPrefs에 둬서 껐다 켜도 남음
     //   전체 음량 = AudioListener.volume, 효과음 = 효과음 AudioSource.volume, 배경음 = 배경음 소리가 생기면 그 AudioSource에 Bgm을 씀 (지금 배경음 없음)
     //   대사 속도 = 스토리 대사 한 줄이 떠 있는 시간 배율 (느림 1.5배 · 보통 1배 · 빠름 0.6배, 가정)
+    // C229 (받은 QA 261213 김도경 4): Unity 6.7 경고 UAL0010 · UAL0013 없앰. 정적 값은 지금처럼 남김 (자동 정리 안 함, 동작 그대로)
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class GameSettings
     {
         // 확인 실행은 -settingskey <앞말>로 다른 키를 씀 (실제 플레이 설정을 건드리지 않음)
         public static string Prefix = "settings.";
 
         public static float Master = 1f, Bgm = 1f, Sfx = 1f;
+        public static bool Mute;          // C229: 테스트 실행 소리 끔 (CheckpointGame.Start에서 정함, 저장 안 함)
         public static int TalkSpeed = 1; // 0 느림 · 1 보통 · 2 빠름
         public static bool Fullscreen = true;
         public static int ResW, ResH;    // 0이면 모니터 크기
@@ -75,7 +78,7 @@ namespace ProtocolSeoul.Game
 
         public static void ApplyAudio(AudioSource sfx)
         {
-            AudioListener.volume = Mathf.Clamp01(Master);
+            AudioListener.volume = Mute ? 0f : Mathf.Clamp01(Master); // C229: 테스트 실행(-mute · 확인 실행)은 0, 저장값 Master는 그대로
             if (sfx != null) sfx.volume = Mathf.Clamp01(Sfx);
         }
 

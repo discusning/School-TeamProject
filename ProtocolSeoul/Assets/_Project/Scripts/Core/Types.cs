@@ -29,17 +29,17 @@ namespace ProtocolSeoul
         EntryNameMismatch,  // 사유서 이름 ≠ DB
         EntryReasonDenied,  // 허용되지 않는 입성 사유
         EntryDestMismatch,  // 사유서 목적지 ≠ 말한 목적지 (대화 로그)
-        CertStampForged,    // 검역소견서 도장 위조 (모양이 다르거나 없음, 5일차~ → 신고)
+        CertStampForged,    // 검역 소견서 도장 위조 (모양이 다르거나 없음, 5일차~ → 신고)
         // 2주차 기획 원문 261130 (C145 1절). 6~10일차
-        CertNameMismatch,   // 검역소견서(간이) 이름 ≠ DB (6일차~ 거부)
-        CertNotToday,       // 검역소견서(간이) 검사날짜가 오늘이 아님 (6일차~ 거부. 1주차의 "3일 이내" 대신)
+        CertNameMismatch,   // 검역 소견서(간이) 이름 ≠ DB (6일차~ 거부)
+        CertNotToday,       // 검역 소견서(간이) 검사날짜가 오늘이 아님 (6일차~ 거부. 1주차의 "3일 이내" 대신)
         TempFever,          // 체온 35.0~35.9 · 37.1~39.9 (6일차~ 거부. 7일차~ 37.1~39.9는 온도계로 다시 재서 정상이면 통과, 40.0 이상이면 사살)
         TempKill,           // 체온 34.9 이하 · 40.0 이상 (6일차~ 사살)
         CriminalViolent,    // 범죄DB: 폭력적인 행동을 함 (9일차~ 사살)
-        DetailMissing,      // 서울지역 외 사람인데 정밀 검역소견서 없음 (10일차~ 거부)
-        DetailNameMismatch, // 정밀 검역소견서 이름 ≠ DB (10일차~ 거부)
-        DetailNotToday,     // 정밀 검역소견서 검사날짜가 오늘이 아님 (10일차~ 거부)
-        LungNoise,          // 정밀 검역소견서 폐잡음 애매 (10일차~ 청진기로 다시 검사, 정상이면 통과 · 그대로면 거부)
+        DetailMissing,      // 서울지역 외 사람인데 정밀 검역 소견서 없음 (10일차~ 거부)
+        DetailNameMismatch, // 정밀 검역 소견서 이름 ≠ DB (10일차~ 거부)
+        DetailNotToday,     // 정밀 검역 소견서 검사날짜가 오늘이 아님 (10일차~ 거부)
+        LungNoise,          // 정밀 검역 소견서 폐잡음 애매 (10일차~ 청진기로 다시 검사, 정상이면 통과 · 그대로면 거부)
         // 윤신재 회신 261202 "검역 소견서 판정 기준" 간이 검사 (C178). 6일차~
         PulseDeny,          // 맥박 40~59 · 101~140 (서맥 · 빈맥) → 거부
         PulseKill,          // 맥박 39 이하 · 141 이상 (맥박 없음 포함) → 사살
@@ -50,12 +50,14 @@ namespace ProtocolSeoul
 
     // 화면에서 고를 수 있는 칸. 서류 칸과 DB 칸에 같은 종류가 붙어 있어야 비교됨 (보고서 9-6).
     // 2주차 (C146): 체온 · 맥박 · 혈압 (간이), 채혈 · 폐활량 (정밀), 처분 결과 (범죄DB)
-    public enum Field { Name, ResidentId, BirthDate, Address, Photo, Stamp, IssueDate, TestDate, TestResult, CriminalRecord, Reason, Destination, Temp, Pulse, BloodPressure, Blood, Lung, Disposition }
+    // Today = 위쪽 날짜 칸의 오늘 날짜 (C235: 검사 모드에서 서류 날짜와 대조)
+    public enum Field { Name, ResidentId, BirthDate, Address, Photo, Stamp, IssueDate, TestDate, TestResult, CriminalRecord, Reason, Destination, Temp, Pulse, BloodPressure, Blood, Lung, Disposition, Today }
 
     // 칸이 어디에 있는지
     // Log = 대화 로그의 방문자 말풍선 (말한 이름 · 나이 · 목적지, C061)
-    // QuarantineDetail = 정밀 검역소견서 (10일차~, C146)
-    public enum Source { TravelPass, Quarantine, Database, Booth, EntryPermit, Log, QuarantineDetail }
+    // QuarantineDetail = 정밀 검역 소견서 (10일차~, C146)
+    // TopDate = 위쪽 날짜 칸 (C235)
+    public enum Source { TravelPass, Quarantine, Database, Booth, EntryPermit, Log, QuarantineDetail, TopDate }
 
     public enum CompareResult { Match, Mismatch, Unrelated }
 
@@ -89,12 +91,12 @@ namespace ProtocolSeoul
             Field.Name => "이름", Field.ResidentId => "주민번호", Field.BirthDate => "생년월일", Field.Address => "주소",
             Field.Photo => "사진", Field.Stamp => "도장", Field.IssueDate => "발급일", Field.TestDate => "검사일",
             Field.TestResult => "검사 결과", Field.CriminalRecord => "범죄기록", Field.Reason => "사유", Field.Destination => "목적지",
-            Field.Temp => "체온", Field.Pulse => "맥박", Field.BloodPressure => "혈압", Field.Blood => "채혈", Field.Lung => "폐활량", Field.Disposition => "처분 결과", _ => f.ToString(),
+            Field.Temp => "체온", Field.Pulse => "맥박", Field.BloodPressure => "혈압", Field.Blood => "채혈", Field.Lung => "폐활량", Field.Disposition => "처분 결과", Field.Today => "오늘 날짜", _ => f.ToString(),
         };
         // 체온 (0.1도 단위 정수 → "37.8도". 글꼴에 ℃ 글자가 없을 수 있어 "도")
         public static string Temp(int x10) => $"{x10 / 10}.{x10 % 10}도";
         // 맥박 0 = 맥박 없음, 혈압 수축기 0 = 측정 불가 (윤신재 회신 261202, C178)
-        public static string Pulse(int p) => p <= 0 ? "없음" : p.ToString();
+        public static string Pulse(int p) => p <= 0 ? "없음" : p + "회/분"; // C226 (받은 QA 261222): 맥박 단위 (체온 "도"처럼)
         public static string Bp(int sys, int dia) => sys <= 0 ? "측정 불가" : $"{sys}/{dia}";
         public static string ErrorText(ErrorKind e) => e switch
         {
@@ -104,13 +106,13 @@ namespace ProtocolSeoul
             ErrorKind.BirthMismatch => "생년월일이 DB와 다름",
             ErrorKind.AddressMismatch => "주소가 DB와 다름",
             ErrorKind.ForgedStamp => "선별소 도장이 위조됨",
-            ErrorKind.CertStampForged => "검역소견서 도장이 위조됨",
-            ErrorKind.OutsiderAppearance => "얼굴에 이상한 부분이 있음 (외부인)",
+            ErrorKind.CertStampForged => "검역 소견서 도장이 위조됨",
+            ErrorKind.OutsiderAppearance => "얼굴에 이상한 부분이 있음 · 외부인",
             ErrorKind.CriminalRecord => "범죄 이력이 있음",
             ErrorKind.QuarantineMissing => "검역 소견서가 없음",
             ErrorKind.QuarantineExpired => "검역 소견서 검사일이 지남",
             ErrorKind.PassMissing => "임시통행증이 없음",
-            ErrorKind.PassDateWrong => "임시통행증의 날짜가 잘못됨 (받은 날만 입성 가능)",
+            ErrorKind.PassDateWrong => "임시통행증의 날짜가 잘못됨 · 받은 날만 입성 가능",
             ErrorKind.AgeMismatch => "말한 나이가 임시통행증의 나이와 다름",
             ErrorKind.PhotoMismatch => "실제 얼굴이 임시통행증의 사진과 다름",
             ErrorKind.SpokenNameMismatch => "말한 이름이 임시통행증의 이름과 다름",
@@ -119,8 +121,8 @@ namespace ProtocolSeoul
             ErrorKind.EntryNameMismatch => "사유서의 이름이 DB와 다름",
             ErrorKind.EntryReasonDenied => "허용되지 않는 입성 사유",
             ErrorKind.EntryDestMismatch => "사유서의 목적지가 말한 목적지와 다름",
-            ErrorKind.CertNameMismatch => "검역소견서의 이름이 DB와 다름",
-            ErrorKind.CertNotToday => "검역소견서의 검사날짜가 오늘이 아님",
+            ErrorKind.CertNameMismatch => "검역 소견서의 이름이 DB와 다름",
+            ErrorKind.CertNotToday => "검역 소견서의 검사날짜가 오늘이 아님",
             ErrorKind.TempFever => "체온 이상 (저체온·발열)",
             ErrorKind.TempKill => "체온 위험 (사살 구간)",
             ErrorKind.PulseDeny => "맥박 이상 (서맥 · 빈맥)",
@@ -129,9 +131,9 @@ namespace ProtocolSeoul
             ErrorKind.BpKill => "혈압 위험 (사살 구간)",
             ErrorKind.TempRecheckKill => "다시 잰 체온 40.0 이상",
             ErrorKind.CriminalViolent => "폭력적인 행동을 함",
-            ErrorKind.DetailMissing => "서울지역 외 사람인데 정밀 검역소견서가 없음",
-            ErrorKind.DetailNameMismatch => "정밀 검역소견서의 이름이 DB와 다름",
-            ErrorKind.DetailNotToday => "정밀 검역소견서의 검사날짜가 오늘이 아님",
+            ErrorKind.DetailMissing => "서울지역 외 사람인데 정밀 검역 소견서가 없음",
+            ErrorKind.DetailNameMismatch => "정밀 검역 소견서의 이름이 DB와 다름",
+            ErrorKind.DetailNotToday => "정밀 검역 소견서의 검사날짜가 오늘이 아님",
             ErrorKind.LungNoise => "폐잡음 (청진기로 다시 들어도 그대로)",
             _ => e.ToString(),
         };

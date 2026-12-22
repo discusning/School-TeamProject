@@ -254,7 +254,7 @@ namespace ProtocolSeoul.Game
                 ChooseDay(d - 1);
                 yield return null;
                 log.AppendLine($"  {d}일차 → 날짜 \"{_header.text}\" / 규칙 \"{_rule.text}\"");
-                ck.Expect(_header.text == Day.DayLabel && Day.DayLabel.StartsWith(Fmt.DayName(d) + "-"), $"{d}일차 위쪽 날짜 = \"{Fmt.DayName(d)}-…\" (\"{_header.text}\")");
+                ck.Expect(_header.text == Day.DayLabel && Day.DayLabel.StartsWith(Fmt.DayName(d) + " · "), $"{d}일차 위쪽 날짜 = \"{Fmt.DayName(d)} · …\" (\"{_header.text}\")");
                 Words($"{d}일차 안내 창", _overlay);
                 if (shoot) { yield return ck.Shot($"day{d}_intro"); ck.Fonts($"{d}일차 안내 창", _overlay); }
                 StartDay();
@@ -1346,10 +1346,10 @@ namespace ProtocolSeoul.Game
                     // 매뉴얼 줄 기대값 (6-1 · 6-3). C213: 잠금 줄 글자 없음, 정상 도장 · 체온 · 맥박 · 혈압은 표 줄
                     C(forge == null && quar == null, $"잠금 줄 글자 없음 (\"{forge}\" · \"{quar}\")");
                     C(checks.Any(x => x.Contains($"정상 도장: 「{Rules.GenuineStamp}」")) == (d >= 5), "정상 도장 표 줄 (5일차~)");
-                    C(checks.Contains(MRow("검역소견서", DayConfig.TempDenyRow, "거부")) == (d >= 7) && checks.Contains(MRow("검역소견서", DayConfig.TempKillRow, "사살")) == (d >= 7), "체온 표 줄 (7일차~)");
+                    C(checks.Contains(MRow("검역 소견서", DayConfig.TempDenyRow, "거부")) == (d >= 7) && checks.Contains(MRow("검역 소견서", DayConfig.TempKillRow, "사살")) == (d >= 7), "체온 표 줄 (7일차~)");
                     C(checks.Contains(MRow("주민등록 DB", "주민등록 DB에 없는 사람인가?", "사살")) == (d >= 2), "DB 미등록 줄 (2일차~)");
-                    C(checks.Contains(MRow("검역소견서", "검역 소견서 검사일이 오늘인가?", "거부")) == (d >= 6), "검사일 오늘 줄 (6일차~)");
-                    C(checks.Contains(MRow("검역소견서", DayConfig.PulseDenyRow, "거부")) == (d >= 9) && checks.Contains(MRow("검역소견서", DayConfig.BpDenyRow, "거부")) == (d >= 10), "맥박 9 · 혈압 10일차~ 줄");
+                    C(checks.Contains(MRow("검역 소견서", "검역 소견서 검사일이 오늘인가?", "거부")) == (d >= 6), "검사일 오늘 줄 (6일차~)");
+                    C(checks.Contains(MRow("검역 소견서", DayConfig.PulseDenyRow, "거부")) == (d >= 9) && checks.Contains(MRow("검역 소견서", DayConfig.BpDenyRow, "거부")) == (d >= 10), "맥박 9 · 혈압 10일차~ 줄");
                     if (d >= 9) C(_days[8].Briefing.Contains(DayConfig.PulseLine) && (d < 10 || _days[9].Briefing.Contains(DayConfig.BpLine)), "판독 줄 기준값 = 일차 안내 값");
                     string qp = null, qb = null;
                     C(Day.Briefing.Contains(DayConfig.CertBriefLine) == (d == 6), "일차 안내 검역 소견서 필수 (6일차)");
@@ -1392,8 +1392,8 @@ namespace ProtocolSeoul.Game
                 string f7 = Find(_termContent.parent, "Forge"), q7 = Find(_termContent.parent, "Quar");
                 ck.Expect(_days[5].Briefing.Contains(DayConfig.CertBriefLine), $"일차 안내 \"{DayConfig.CertBriefLine}\" (2주차 1일)");
                 // C213: 3칸 표 · 괄호 없음 · 잠금 줄 글자 없음
-                ck.Expect(mc.Contains(MRow("검역소견서", "검역 소견서 검사일이 오늘인가?", "거부")), "매뉴얼 \"검역소견서 | 검역 소견서 검사일이 오늘인가? | 거부\"");
-                ck.Expect(q7 == null && mc.Contains(MRow("검역소견서", DayConfig.TempDenyRow, "거부")) && mc.Contains(MRow("검역소견서", DayConfig.TempKillRow, "사살")), $"매뉴얼 체온 표 줄 2개, 잠금 줄 글자 \"{q7}\"");
+                ck.Expect(mc.Contains(MRow("검역 소견서", "검역 소견서 검사일이 오늘인가?", "거부")), "매뉴얼 \"검역 소견서 | 검역 소견서 검사일이 오늘인가? | 거부\"");
+                ck.Expect(q7 == null && mc.Contains(MRow("검역 소견서", DayConfig.TempDenyRow, "거부")) && mc.Contains(MRow("검역 소견서", DayConfig.TempKillRow, "사살")), $"매뉴얼 체온 표 줄 2개, 잠금 줄 글자 \"{q7}\"");
                 ck.Expect(f7 == null && mc.Any(x => x.Contains("정상 도장: 「제1선별소 확인」")), $"매뉴얼 정상 도장 = 도장 표 줄, 잠금 줄 글자 \"{f7}\"");
                 ck.Expect(mc.Contains(MRow("주민등록 DB", "주민등록 DB에 없는 사람인가?", "사살")), "매뉴얼 \"주민등록 DB | 주민등록 DB에 없는 사람인가? | 사살\" (초안 \"제거\" → 사살 통일)");
                 _termTab = 0; RebuildTerminal();
@@ -1695,7 +1695,8 @@ namespace ProtocolSeoul.Game
                 var prev = d >= 2 ? new HashSet<string>(ManualItems(_days[d - 2]).Select(x => x.text)) : new HashSet<string>();
                 int hotRows = rows.Count(r => r.GetComponentsInChildren<Image>(true).Any(im => im.name.EndsWith("Box") && im.color == ManualNewCell));
                 bool freshOk = d == 1 ? fresh.Count == 0 : fresh.Count > 0 && fresh.All(x => !prev.Contains(x));
-                ck.Expect(freshOk && hotRows == fresh.Count, $"{d}일차 강조 줄 {hotRows}개 = 그날 추가 {fresh.Count}개 ({string.Join(" / ", fresh)})");
+                // C235: 갈색 강조 뺌 → 갈색 칸 0 (그날 추가 줄은 맨 위 순서만)
+                ck.Expect(freshOk && hotRows == 0, $"{d}일차 갈색 칸 줄 {hotRows}개 (0이어야) · 그날 추가 {fresh.Count}개 ({string.Join(" / ", fresh)})");
                 yield return ck.Shot($"day{d}_manual", 0.3f);
                 var sr = view != null ? view.GetComponent<ScrollRect>() : null;
                 if (sr != null && sr.content.rect.height > view.rect.height + 1f)

@@ -87,6 +87,18 @@ namespace ProtocolSeoul.Game
                 _counter.gameObject.SetActive(false); // C191 방문자 수 표시 뺌
                 _rule = Ui.Label(bar, "Rule", 0.27f, 0, 0.99f, 1, "", 24, Ui.Pick, TextAnchor.MiddleRight);
             }
+            // C235 (12/22 사용자 · 6차 회의 "날짜 대조가 안 됨"): 위쪽 날짜 칸 = 검사 모드 비교 칸 (오늘 날짜 ↔ 통행증 발급일 · 검역 소견서 검사일).
+            //   날짜 칸 전체를 덮는 투명 칸. 고르면 노랗게 · 불일치면 빨갛게 반투명 (글자는 그 위)
+            {
+                var host = _header.transform.parent == bar ? _header.transform : _header.transform.parent;
+                _todayCell = new FieldCell { Src = Source.TopDate, Field = Field.Today, Normal = Color.clear, Tints = new[] { Color.clear, new Color(1f, 0.85f, 0.2f, 0.45f), new Color(1f, 0.4f, 0.3f, 0.5f) } };
+                var tb = Ui.Button(host, "TodayCell", 0, 0, 1, 1, "", Color.clear, Ui.Light, 20, () => OnCellClicked(_todayCell), 0);
+                Destroy(tb.GetComponentInChildren<Text>().gameObject);
+                var tcb = tb.colors; tcb.normalColor = Color.white; tb.colors = tcb;
+                _todayCell.Bg = tb.image;
+                if (host != _header.transform) tb.transform.SetAsFirstSibling(); // 날짜 글자는 칸 색 위
+                _header.raycastTarget = false;
+            }
 
             // ① NPC 영역 (좌측): 인물 창 · 첫마디 · 테이블 (소품 상자 · 대화 로그) · 벽시계
             // C211 (12/20 사용자 요청 UI 재배치): 아래부터 테이블(07) → 대화창 → 인물 창(01, 크기 줄임) → 벽시계(05, 날짜 아래). 빈 곳은 벽 타일(06).
@@ -171,8 +183,11 @@ namespace ProtocolSeoul.Game
                 _verdictBand.raycastTarget = false;
                 // 글줄 칸 (원본 1724×362): 위 칸 x 414~1589 · y 109~178, 아래 칸 x 414~1049 · y 203~272 (C059)
                 _verdictText = Ui.Label(band, "Text", 424f / 1724f, 1f - 178f / 362f, 1579f / 1724f, 1f - 109f / 362f, "", 22, Color.white, TextAnchor.MiddleLeft);
-                _verdictWhy = Ui.Label(band, "Why", 424f / 1724f, 1f - 272f / 362f, 1039f / 1724f, 1f - 203f / 362f, "", 20, Color.white, TextAnchor.MiddleLeft);
-                Ui.Shrink(_verdictText, 12); Ui.Shrink(_verdictWhy, 12);
+                // C226 (받은 QA 261222 글자): 이유 글이 길면 아래 칸(x ~1049)에서 12px까지 줄고 잘림 → 글자 칸만 위 칸 오른쪽 끝(x 1579)까지 넓힘 (20px 유지)
+                // C234 재작업 (C236 QA): Neo둥근모에서 "놓친 것: 임시통행증의 날짜가 잘못됨 · 받은 날만 입성 가능"이 한 줄에 안 들어가 17px로 줄었음
+                //   → 글자 칸을 아래 칸 가운데(y 237.5) 기준 위아래로 넓힘 (y 180~295, 위 칸 아래 · 아래 테두리 위). 한 줄에 들어가면 가운데 한 줄, 안 들어가면 20px 두 줄. 최소 20px
+                _verdictWhy = Ui.Label(band, "Why", 424f / 1724f, 1f - 295f / 362f, 1579f / 1724f, 1f - 180f / 362f, "", 20, Color.white, TextAnchor.MiddleLeft);
+                Ui.Shrink(_verdictText, 12); Ui.Shrink(_verdictWhy, 20);
             }
             else
             {
@@ -217,7 +232,7 @@ namespace ProtocolSeoul.Game
             Ui.Box(logBtn.transform, "Spine", 0f, 0f, 0.12f, 1f, new Color(0.3f, 0.18f, 0.09f)).raycastTarget = false;        // 책등
             Ui.Box(logBtn.transform, "Plate", 0.22f, 0.5f, 0.82f, 0.86f, new Color(0.82f, 0.72f, 0.5f)).raycastTarget = false; // 표지 이름표
             Ui.Box(logBtn.transform, "Bookmark", 0.55f, -0.08f, 0.66f, 0.12f, new Color(0.72f, 0.12f, 0.1f)).raycastTarget = false; // 빨간 책갈피
-            Ui.Label(logBtn.transform, "Text", 0.22f, 0.5f, 0.82f, 0.86f, "대화\n로그", 24, Ui.Ink, TextAnchor.MiddleCenter).lineSpacing = 0.85f;
+            Ui.Label(logBtn.transform, "Text", 0.22f, 0.5f, 0.82f, 0.86f, "대화\n로그", 24, Ui.Ink, TextAnchor.MiddleCenter).lineSpacing = Ui.Spacing(0.85f);
             Ui.Label(logBtn.transform, "Key", 0.12f, 0.18f, 0.9f, 0.4f, "[Tab]", 20, Ui.Light, TextAnchor.MiddleCenter);
             var logTop = _table;
             // 소품 상자 (02, C211): 테이블 위 왼쪽 자리. 온도계 · 청진기가 있는 날만 보임. 누르면 열린 상자가 테이블 위에 크게 펼쳐짐 (BuildToolBox)
@@ -255,7 +270,7 @@ namespace ProtocolSeoul.Game
             _desk = deskImg.rectTransform;
             _talkGroups.Add(deskImg.gameObject.AddComponent<CanvasGroup>()); // C191 스토리 대사 중 비활성
             var desk = _desk.transform;
-            Ui.Label(desk, "Zone", 0.03f, 0.9f, 0.97f, 0.99f, "서류 검토 — 서류를 클릭하면 크게 봅니다", 20, Soon).gameObject.SetActive(ZoneNames);
+            Ui.Label(desk, "Zone", 0.03f, 0.9f, 0.97f, 0.99f, "서류 검토", 20, Soon).gameObject.SetActive(ZoneNames);
             _tray = Ui.Rect(desk, "Tray", 0, 0, 1, 0.9f);
             _docView = (RectTransform)Ui.Box(desk, "OpenDoc", 0.02f, 0.02f, 0.98f, 0.98f, Ui.Paper).transform;
             // 확대된 서류를 다시 클릭 → 작은 서류 자리로 축소 (칸·닫기 버튼 클릭은 각자 처리)
@@ -270,8 +285,7 @@ namespace ProtocolSeoul.Game
             var catchBtn = _contrastCatch.gameObject.AddComponent<Button>();
             catchBtn.transition = Selectable.Transition.None;
             catchBtn.onClick.AddListener(OnTableClicked);
-            var catchHint = Ui.Label(_contrastCatch.transform, "Hint", 0.03f, 0.9f, 0.97f, 0.99f, "테이블 클릭 → 고른 매뉴얼 항목 대조", 24, Ui.Pick, TextAnchor.MiddleCenter);
-            catchHint.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
+            // C235: 칸 위 안내 글 "테이블 클릭 → 고른 매뉴얼 항목 대조" 뺌 (노란 칸만)
             _contrastCatch.gameObject.SetActive(false);
 
             // ③ 단말기 / DB 영역 (우측 하단): 주민등록 DB · 규칙 및 매뉴얼 (탭)
@@ -403,7 +417,7 @@ namespace ProtocolSeoul.Game
         Sprite _boxClosed, _boxOpen;
         readonly List<RectTransform> _tabSlots = new();
         bool ToolBoxOpen => _toolBox != null && _toolBox.gameObject.activeSelf;
-        const string ThermoTitle = "온도계\n(클릭: 다시 검사)", StethoTitle = "청진기\n(클릭: 다시 검사)";
+        const string ThermoTitle = "온도계", StethoTitle = "청진기"; // C235: "(클릭: 다시 검사)" 안내 뺌
 
         RectTransform TableSlot(int i, string name, float aspect) => Ui.Fit(_table, name, NpcLayout.TableSlots[i].x, NpcLayout.TableSlots[i].y, NpcLayout.TableSlots[i].z, NpcLayout.TableSlots[i].w, aspect); // 자리 값: NpcLayout.TableSlots
 
@@ -456,7 +470,7 @@ namespace ProtocolSeoul.Game
                 b.image.color = Color.white;
                 DestroyImmediate(b.GetComponentInChildren<Text>().gameObject);
                 // 도구 이름 · 클릭 안내: 상자 앞판 (도구 아래)
-                Ui.Shrink(Ui.Label(b.transform, "Title", 0.02f, 0.0f, 0.98f, 0.2f, title, 24, Color.white, TextAnchor.MiddleCenter), 20).lineSpacing = 0.85f;
+                Ui.Shrink(Ui.Label(b.transform, "Title", 0.02f, 0.0f, 0.98f, 0.2f, title, 24, Color.white, TextAnchor.MiddleCenter), 20).lineSpacing = Ui.Spacing(0.85f);
                 var lk = Ui.Box(b.transform, "Lock", 0, 0, 1, 1, new Color(0f, 0f, 0f, 0.6f));
                 lk.raycastTarget = false;
                 Ui.Label(lk.transform, "Soon", 0, 0.4f, 1, 0.65f, "(준비 중)", 24, Soon, TextAnchor.MiddleCenter);
@@ -511,6 +525,9 @@ namespace ProtocolSeoul.Game
             {
                 hot.interactable = on;
                 lk.SetActive(!on);
+                // C226 (받은 QA 261222 버그 8): 그날 없는 도구는 상자에서 뺌 (전에는 어둡게 덮고 "(준비 중)"). 이름 · 클릭 칸 · 잠금 덮개 모두 숨김.
+                //   열린 상자 그림(toolbox_open)에 청진기가 그려져 있어 그림 속 청진기는 남음 — 청진기 없는 상자 그림은 디자인 요청 필요
+                hot.gameObject.SetActive(on);
                 var tt = hot.transform.Find("Title")?.GetComponent<Text>();
                 if (tt != null) tt.text = title;
             }
@@ -524,7 +541,8 @@ namespace ProtocolSeoul.Game
         //   C211: 온도계 · 청진기는 NPC 영역 테이블 위 상자로 옮겨 서류 아래에 없음
         void ShowTools()
         {
-            bool on = !DocOpen;
+            // C235 (12/22 사용자 · 6차 회의 "서류를 펼칠 때 뒤 배경이 영향을 받지 않게"): 서류를 펼쳐도 탁자 위 서류는 원래 자리에 그대로 (펼친 서류만 위에 겹쳐 뜸)
+            bool on = true;
             if (_tray != null) _tray.gameObject.SetActive(on);
         }
 

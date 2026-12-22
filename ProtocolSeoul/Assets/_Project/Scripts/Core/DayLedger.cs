@@ -42,6 +42,7 @@ namespace ProtocolSeoul
         // 강00의 자살 (분기 C): 3일차 진00 통과 → 4일차 강00 반려/무시 (통과 말고 모두)
         public static bool KangSuicide(bool jinPassed, Verdict kangChoice) => jinPassed && kangChoice != Verdict.Pass;
 
-        public string Stage => Mistakes >= FiredAt ? "퇴출 (배드엔딩)" : Mistakes >= RationStopAt ? "식량 미지급" : Mistakes >= RationCutAt ? "식량 감소" : Mistakes > 0 ? "경고" : "실수 없음";
+        // C235: 정산 화면 글 — "퇴출 (배드엔딩)" 괄호 뺌
+        public string Stage => Mistakes >= FiredAt ? "퇴출" : Mistakes >= RationStopAt ? "식량 미지급" : Mistakes >= RationCutAt ? "식량 감소" : Mistakes > 0 ? "경고" : "실수 없음";
     }
 }

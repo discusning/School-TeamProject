@@ -208,10 +208,10 @@ namespace ProtocolSeoul.Game
                     log.AppendLine($"  서울 외 사람 {Info(V)} / 주소 {Record?.Address} / 서류 [{string.Join(", ", _docKinds.Select(DocName))}]");
                     ck.Expect(!_docKinds.Contains(Doc.Detail) && V.Detail == null && V.Correct == Verdict.Pass, "10일차 서울 외 사람: 정밀 검역 소견서 없음 → 통과 (C188)");
                     OpenDoc(_docKinds.IndexOf(Doc.Cert));
-                    // C212: 03 양식에는 단계 칸이 없음 → 펼친 소견서 제목이 "간이 검역소견서"인지 봄 (전에는 정밀 칸 "(준비 중)")
+                    // C212: 03 양식에는 단계 칸이 없음 → 펼친 소견서 제목이 "간이 검역 소견서"인지 봄 (전에는 정밀 칸 "(준비 중)")
                     var lv1 = FindText(_docView, "Title");
                     log.AppendLine($"  검역 소견서 제목 \"{lv1?.text}\"");
-                    ck.Expect(lv1 != null && lv1.text == "간이 검역소견서", "10일차 검역 소견서 = 간이 (정밀 없음, C188 · C212)");
+                    ck.Expect(lv1 != null && lv1.text == "간이 검역 소견서", "10일차 검역 소견서 = 간이 (정밀 없음, C188 · C212)");
                     yield return ck.Shot("day10_cert_no_detail", ZoomTime + 0.3f);
                     CloseDoc();
                     Show(Make(ErrorKind.None, 10200, v => ResidentDatabase.IsSeoul(v.Pass.Address)));
@@ -554,7 +554,7 @@ namespace ProtocolSeoul.Game
                     StopTalk();
                     // C188: 바로 앞 일반 방문자를 띄워 처분 → 스토리 인물 강제 진입 확인
                     bool entered = false;
-                    if (si > 0 && !IsStory(_visitors[si - 1])) { _vi = si - 1; ShowVisitor(); yield return null; Decide(V.Correct); yield return ForcedIn(si, sc.id); entered = _vi == si; }
+                    if (si > 0 && !IsStory(_visitors[si - 1])) { _vi = si - 1; ShowVisitor(); yield return null; while (_entering) yield return null; Decide(V.Correct); yield return ForcedIn(si, sc.id); entered = _vi == si; } // C229: 입장 잠금이 끝난 뒤 처분
                     if (!entered) { StopTalk(); _vi = si; ShowVisitor(); }
                 }
                 else
@@ -1603,7 +1603,7 @@ namespace ProtocolSeoul.Game
                     _termTab = 1; RebuildTerminal();
                     yield return ck.Shot($"day{d}_manual", 0.4f);
                     var mc = ManualChecks();
-                    ck.Expect(mc.Contains(MRow("검역소견서", "검역 소견서 검사일이 오늘인가?", "거부")) && !mc.Any(x => x.Contains("이내") || x.Contains("체온") || x.Contains("맥박")), $"{d}일차 매뉴얼: \"검역소견서 | 검역 소견서 검사일이 오늘인가? | 거부\", 수치 기준 없음");
+                    ck.Expect(mc.Contains(MRow("검역 소견서", "검역 소견서 검사일이 오늘인가?", "거부")) && !mc.Any(x => x.Contains("이내") || x.Contains("체온") || x.Contains("맥박")), $"{d}일차 매뉴얼: \"검역 소견서 | 검역 소견서 검사일이 오늘인가? | 거부\", 수치 기준 없음");
                     Fonts("6일차 매뉴얼", _termContent.parent);
                     _termTab = 0; RebuildTerminal();
                 }

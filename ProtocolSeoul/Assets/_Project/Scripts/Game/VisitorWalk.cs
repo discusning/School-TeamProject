@@ -10,6 +10,8 @@ namespace ProtocolSeoul.Game
     //   통과·거부(·신고): 서서히 다시 검정 → 왼쪽으로 걸어 나감
     //   제거: 서서히 검정 → 총소리 자리 → 아래로 빠르게 내려감
     // 실루엣 = 각 방문자 초상(배경 제거본)에 검정 색을 곱함 (Image.color). 투명 부분은 그대로 투명
+    // C229 (받은 QA 261213 김도경 4): Unity 6.7 경고 UAL0010 · UAL0013 없앰. 정적 값은 지금처럼 남김 (자동 정리 안 함, 동작 그대로)
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class VisitorWalk
     {
         // ───── 조정값 (초) ─────
