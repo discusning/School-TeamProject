@@ -4,8 +4,11 @@
   // 받은 보고서 틀. qa_report2.html 과 같은 칸·순서. ?v=버전&r=received/데이터파일.js
   // 확인 항목 이름은 versions/{버전}.js, 적힌 내용은 received/{버전}_{이름}.js (window.QAR)
   var P = new URLSearchParams(location.search), V = P.get("v") || "261222", R = P.get("r") || ("received/" + V + "_윤신재.js");
-  document.write('<script src="versions/' + V + '.js"><\/script>');
   document.write('<script src="' + R + '"><\/script>');
+</script>
+<script>
+  // 데이터 파일에 form 이 있으면 그 양식 버전의 확인 항목을 씀 (예: 261213 보고서가 옛 261108 양식으로 쓰인 경우 form: "261108")
+  document.write('<script src="versions/' + ((window.QAR && window.QAR.form) || V) + '.js"><\/script>');
 </script>
 <link rel="stylesheet" href="qa_style.css">
 <style>
@@ -36,13 +39,14 @@ tr{break-inside:avoid;page-break-inside:avoid}
     <table><colgroup><col style="width:18%"><col style="width:32%"><col style="width:18%"><col></colgroup>
       <tr><td class="k">테스트한 사람</td><td id="who"></td><td class="k">보고서 작성일</td><td id="when"></td></tr>
       <tr><td class="k">게임 버전</td><td id="ver2"></td><td class="k">해 본 시간</td><td class="c" id="min"></td></tr></table></div>
+  <div class="sec" id="origsec" style="display:none"><h2>받은 원문의 결과 요약</h2><p style="margin:0" id="orig"></p></div>
   <div class="sec"><h2>결과 요약</h2>
     <table class="sum"><colgroup><col style="width:30%"><col style="width:20%"><col style="width:30%"><col></colgroup>
       <tr><td class="k">통과</td><td class="c" id="t1"></td><td class="k">실패</td><td class="c" id="t2"></td></tr>
       <tr><td class="k">확인 불가</td><td class="c" id="t3"></td><td class="k">즉시 수정으로 적은 것</td><td class="c" id="t5"></td></tr>
       <tr><td class="k">게임이 멈춘 적</td><td class="c" id="froze"></td><td class="k">[기록] 항목 칸 채움</td><td class="c" id="t4"></td></tr></table></div>
   <div class="sec" style="break-inside:auto"><h2>확인 항목</h2>
-    <p style="margin:0" class="small">번호는 안내서와 같음. 노란 줄 [기록]은 지금 보인 것을 적음.</p></div>
+    <p style="margin:0" class="small">번호는 안내서와 같음.<span id="recnote"> 노란 줄 [기록]은 지금 보인 것을 적음.</span></p></div>
   <div id="checks"></div>
   <div class="sec" style="break-inside:auto"><h2>이상했던 것 (실패한 것)</h2>
     <table class="bug">
@@ -51,6 +55,7 @@ tr{break-inside:avoid;page-break-inside:avoid}
       <tbody id="bugs"></tbody></table></div>
   <div class="sec" style="break-inside:auto" id="decsec"><h2>기획 결정 필요</h2><div id="decs"></div></div>
   <div class="sec" id="txtsec"><h2>같이 정리하면 좋은 글자</h2><ul id="texts"></ul></div>
+  <div id="extra"></div>
   <div class="sec" style="break-inside:auto" id="imgsec"><h2>이미지 모음 (캡처 · 이유)</h2>
     <p style="margin:0 0 4px" class="small" id="imgnote"></p>
     <table class="imgs"><colgroup><col style="width:7%"><col></colgroup><tbody id="imgs"></tbody></table></div>
@@ -60,32 +65,36 @@ tr{break-inside:avoid;page-break-inside:avoid}
   var q = window.QA, r = window.QAR, $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   if (!q || !r) { document.body.innerHTML = "<h1>versions/" + V + ".js 또는 " + R + " 가 없습니다.</h1>"; return; }
-  $("ver").textContent = "· " + q.version;
+  var gv = r.version || q.version;
+  $("ver").textContent = "· " + gv.split(" ")[0];
   $("by").textContent = "작성: " + r.author + " · " + r.date;
-  $("who").textContent = r.author; $("when").textContent = r.date; $("ver2").textContent = q.version;
-  $("min").textContent = r.minutes ? r.minutes + "분" : ""; $("froze").textContent = r.froze || "";
+  $("who").textContent = r.author; $("when").textContent = r.date; $("ver2").textContent = gv;
+  $("min").textContent = r.minutesText || (r.minutes ? r.minutes + "분" : ""); $("froze").textContent = r.froze || "";
+  if (r.orig) { $("origsec").style.display = ""; $("orig").innerHTML = r.orig.map(esc).join("<br>"); }
   var res = r.results || {}, n = 0, nrec = 0, cp = 0, cf = 0, cu = 0, cr = 0, html = "";
   q.checks.forEach(function (g) {
     var rows = "";
     g.items.forEach(function (it) {
       n++;
       var x = res[n] || ["", ""], v = x[0], note = esc(x[1]);
-      if (it.rec) { nrec++; if (v) cr++; rows += '<tr class="rec"><td class="num">' + n + "</td><td>" + it.n + '</td><td colspan="3"><span class="small">기록:</span> ' + note + "</td></tr>"; }
+      var itn = (typeof it === "string") ? it : it.n; if (it.rec) { nrec++; if (v) cr++; rows += '<tr class="rec"><td class="num">' + n + "</td><td>" + itn + '</td><td colspan="3"><span class="small">기록:</span> ' + note + "</td></tr>"; }
       else {
         if (v === "○") cp++; else if (v === "×") cf++; else if (v === "?") cu++;
-        rows += '<tr' + (v === "×" ? ' class="fail"' : "") + '><td class="num">' + n + "</td><td>" + it.n + (note ? '<div class="small">' + note + "</div>" : "") + '</td><td class="c">' + (v === "○" ? "○" : "") + '</td><td class="c">' + (v === "×" ? "×" : "") + '</td><td class="c">' + (v === "?" ? "○" : "") + "</td></tr>";
+        rows += '<tr' + (v === "×" ? ' class="fail"' : "") + '><td class="num">' + n + "</td><td>" + itn + (note ? '<div class="small">' + note + "</div>" : "") + '</td><td class="c">' + (v === "○" ? "○" : "") + '</td><td class="c">' + (v === "×" ? "×" : "") + '</td><td class="c">' + (v === "?" ? "○" : "") + "</td></tr>";
       }
     });
     html += '<div class="blk"><h3>' + g.area + '</h3><table><colgroup><col style="width:6%"><col><col style="width:9%"><col style="width:9%"><col style="width:11%"></colgroup>' +
       '<thead><tr><th class="c">번호</th><th>확인 항목 · 비고</th><th class="c">통과</th><th class="c">실패</th><th class="c">확인 불가</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
   });
   $("checks").innerHTML = html;
+  if (!nrec) $("recnote").style.display = "none";
   var m = n - nrec, bugs = r.bugs || [], now = bugs.filter(function (b) { return b.when === "즉시"; }).length;
   $("t1").textContent = cp + " / " + m; $("t2").textContent = cf + " / " + m; $("t3").textContent = cu + " / " + m;
   $("t4").textContent = cr + " / " + nrec; $("t5").textContent = now + "개";
   var b = "";
   bugs.forEach(function (x, i) {
-    b += '<tr><td class="c">' + (i + 1) + "</td><td>" + esc(x.t) + "</td><td>" + esc(x.where) + "</td><td>" + esc(x.body) + '</td><td class="c">' + esc(x.img || "-") + '</td><td class="c">' + esc(x.when) + "</td></tr>";
+    var bd = Array.isArray(x.body) ? x.body.map(esc).join("<br>") : esc(x.body);
+    b += '<tr><td class="c">' + (x.no || (i + 1)) + "</td><td>" + esc(x.t) + "</td><td>" + esc(x.where) + "</td><td>" + bd + '</td><td class="c">' + esc(x.img || "-") + '</td><td class="c">' + esc(x.when) + "</td></tr>";
   });
   if (!bugs.length) b = '<tr><td class="c">1</td><td></td><td></td><td></td><td></td><td></td></tr>';
   $("bugs").innerHTML = b;
@@ -96,13 +105,19 @@ tr{break-inside:avoid;page-break-inside:avoid}
   });
   if (!(r.decisions || []).length) $("decsec").style.display = "none"; else $("decs").innerHTML = d;
   if (!(r.texts || []).length) $("txtsec").style.display = "none"; else $("texts").innerHTML = r.texts.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("");
-  var imgs = r.images || [], files = r.imageFiles || [], base = "../" + q.version + "/받은 보고서/QA_" + q.version + "_" + r.author + "_";
+  // extra: 틀에 없는 원문 절 [{h: 제목, lines: [줄...]}]
+  $("extra").innerHTML = (r.extra || []).map(function (s) {
+    return '<div class="dec"><h2>' + esc(s.h) + "</h2><ul>" + s.lines.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul></div>";
+  }).join("");
+  var imgs = r.images || [], files = r.imageFiles || [], base = "../" + V + "/받은 보고서/QA_" + V + "_" + r.author + "_";
   if (!imgs.length) $("imgsec").style.display = "none";
   else {
-    $("imgnote").textContent = "캡처 파일: " + (files.length ? files.map(function (f) { return f + "번"; }).join(", ") : "없음") + " (QA_" + q.version + "_" + r.author + "_번호.png). 나머지는 파일 없음";
+    $("imgnote").textContent = r.imgNote || ("캡처 파일: " + (files.length ? files.map(function (f) { return f + "번"; }).join(", ") : "없음") + " (QA_" + V + "_" + r.author + "_번호.png). 나머지는 파일 없음");
+    // images 항목: 문자열(번호 = 순서) 또는 {no, t}
     $("imgs").innerHTML = imgs.map(function (t, i) {
-      var has = files.indexOf(i + 1) >= 0;
-      return '<tr><td class="num">' + (i + 1) + "</td><td>" + esc(t) + (has ? '<img src="' + base + (i + 1) + '.png" onerror="this.style.display=\'none\'">' : "") + "</td></tr>";
+      var no = (typeof t === "object") ? t.no : (i + 1), tx = (typeof t === "object") ? t.t : t;
+      var has = files.indexOf(Number(no)) >= 0;
+      return '<tr><td class="num">' + no + "</td><td>" + esc(tx) + (has ? '<img src="' + base + no + '.png" onerror="this.style.display=\'none\'">' : "") + "</td></tr>";
     }).join("");
   }
 })();
