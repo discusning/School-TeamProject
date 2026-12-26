@@ -29,7 +29,7 @@ namespace ProtocolSeoul.Tests
         public void CleanVisitor_IsPass_OnEveryDay()
         {
             var db = Db();
-            for (int d = 1; d <= 10; d++)
+            for (int d = 1; d <= 15; d++)
             {
                 var gen = new VisitorGenerator(db, seed: d);
                 for (int i = 0; i < 30; i++)
@@ -46,7 +46,7 @@ namespace ProtocolSeoul.Tests
         {
             var db = Db();
             var gen = new VisitorGenerator(db, seed: 7);
-            for (int d = 1; d <= 10; d++)
+            for (int d = 1; d <= 15; d++)
             {
                 var day = Day(d);
                 foreach (var kind in day.Rules)
@@ -150,7 +150,7 @@ namespace ProtocolSeoul.Tests
         [Test]
         public void Dates_SkipWeekend()
         {
-            var want = new[] { "2050.03.01", "2050.03.02", "2050.03.03", "2050.03.04", "2050.03.05", "2050.03.08", "2050.03.09", "2050.03.10", "2050.03.11", "2050.03.12" };
+            var want = new[] { "2050.03.01", "2050.03.02", "2050.03.03", "2050.03.04", "2050.03.05", "2050.03.08", "2050.03.09", "2050.03.10", "2050.03.11", "2050.03.12", "2050.03.15", "2050.03.16", "2050.03.17", "2050.03.18", "2050.03.19" };
             CollectionAssert.AreEqual(want, DayConfig.Defaults().Select(d => Fmt.Date(d.Today)).ToList());
             Assert.AreEqual("2050.03.15", Fmt.Date(GameCalendar.DateOf(11)), "3주차 1일");
             Assert.AreEqual("2050.03.26", Fmt.Date(GameCalendar.DateOf(20)), "4주차 5일");
@@ -199,7 +199,7 @@ namespace ProtocolSeoul.Tests
             foreach (var day in DayConfig.Defaults())
             {
                 StringAssert.DoesNotMatch(@"[+()→]", day.RuleLine, $"{day.Day}일");
-                StringAssert.StartsWith(day.Day == 1 ? "오늘의 규칙: " : "오늘 추가된 규칙: ", day.RuleLine);
+                StringAssert.StartsWith(day.Day is 1 or 12 or 14 or 15 ? "오늘의 규칙: " : "오늘 추가된 규칙: ", day.RuleLine);
                 var asset = UnityEngine.Resources.Load<DayConfig>($"Days/Day{day.Day}");
                 if (asset != null) Assert.AreEqual(day.RuleShort, asset.RuleShort, $"{day.Day}일 에셋");
             }
@@ -228,7 +228,7 @@ namespace ProtocolSeoul.Tests
         public void DocsPerDay_MatchC058Table()
         {
             var db = Db();
-            var want = new[] { (db: false, cert: false, permit: false), (db: true, cert: false, permit: false), (db: true, cert: false, permit: true), (db: true, cert: false, permit: true), (db: true, cert: false, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true) };
+            var want = new[] { (db: false, cert: false, permit: false), (db: true, cert: false, permit: false), (db: true, cert: false, permit: true), (db: true, cert: false, permit: true), (db: true, cert: false, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true), (db: true, cert: true, permit: true) }.Concat(Enumerable.Repeat((db: true, cert: true, permit: true), 5)).ToArray(); // 11~15일차 = 10일차와 같음 (C276)
             foreach (var day in DayConfig.Defaults())
             {
                 var w = want[day.Day - 1];
@@ -261,6 +261,7 @@ namespace ProtocolSeoul.Tests
                 CollectionAssert.AreEqual(defs[i].Rules, assets[i].Rules, $"{defs[i].Day}일차 규칙");
                 CollectionAssert.AreEqual(defs[i].PassFields, assets[i].PassFields);
                 Assert.AreEqual(defs[i].Thermometer, assets[i].Thermometer, $"{defs[i].Day}일차 온도계");
+                Assert.AreEqual(defs[i].DetailSeoul, assets[i].DetailSeoul, $"{defs[i].Day}일차 정밀 소견서 대상");
                 Assert.AreEqual(defs[i].Stethoscope, assets[i].Stethoscope, $"{defs[i].Day}일차 청진기");
                 Assert.AreEqual(defs[i].VisitorCount, assets[i].VisitorCount, $"{defs[i].Day}일차 방문자 수");
                 CollectionAssert.AreEqual(defs[i].ScriptedVisitors, assets[i].ScriptedVisitors, $"{defs[i].Day}일차 스토리 인물");
@@ -759,6 +760,45 @@ namespace ProtocolSeoul.Tests
             }
         }
 
+        // C276 (3주차 원문): 11 · 12일차 서울 간이 / 서울 외 간이+정밀, 13~15일차 서울 간이+정밀 / 서울 외 간이+심층.
+        //   서류마다 정상 · 없음 · 이름 다름 · 날짜 다름 판정, 안 내도 되는 서류는 안 냄, 채혈 · 폐활량 · 청진기는 꺼짐
+        [Test]
+        public void C276_Week3_CertsByRegion()
+        {
+            var db = Db();
+            for (int d = 11; d <= 15; d++)
+            {
+                var day = Day(d);
+                Assert.IsFalse(day.Has(ErrorKind.LungNoise) || day.Stethoscope, $"{d}일차 폐잡음 · 청진기");
+                Assert.IsTrue(day.Thermometer);
+                CollectionAssert.IsSubsetOf(Day(10).Rules, day.Rules, $"{d}일차가 10일차 규칙을 이어받음");
+                Assert.AreEqual((10, 0.6f), (day.VisitorCount, day.ErrorRate));
+                var gen = new VisitorGenerator(db, 276 + d);
+                var seen = new HashSet<bool>();
+                var rules = new[] { ErrorKind.None, ErrorKind.QuarantineMissing, ErrorKind.CertNameMismatch, ErrorKind.CertNotToday }
+                    .Concat(day.Rules.Where(k => k.ToString().StartsWith("Detail") || k.ToString().StartsWith("Deep")));
+                foreach (var kind in rules)
+                    for (int i = 0; i < 60; i++)
+                    {
+                        var v = gen.Generate(day, kind);
+                        bool seoul = ResidentDatabase.IsSeoul(db.FindByName(v.Pass.Name).Address);
+                        seen.Add(seoul);
+                        bool detail = seoul == (d >= 13), deep = !seoul && d >= 13;
+                        string who = $"{d}일차 {kind} {v.Pass.Name} 서울 {seoul}";
+                        Assert.AreEqual(kind != ErrorKind.QuarantineMissing, v.Cert != null, who + " 간이");
+                        Assert.AreEqual(detail && kind != ErrorKind.DetailMissing, v.Detail != null, who + " 정밀");
+                        Assert.AreEqual(deep && kind != ErrorKind.DeepMissing, v.Deep != null, who + " 심층");
+                        Assert.AreEqual((kind == ErrorKind.None ? Verdict.Pass : Verdict.Deny, kind), (v.Correct, v.Reason), who);
+                        Assert.AreEqual(kind == ErrorKind.None ? 0 : 1, Rules.Mismatches(v, day, db).Count, who + " 불일치 항목 수");
+                    }
+                Assert.AreEqual(2, seen.Count);
+                for (int seed = 0; seed < 100; seed++)
+                    foreach (var v in new VisitorGenerator(db, seed).GenerateDay(day))
+                        Assert.IsTrue(v.Story == null && Rules.Mismatches(v, day, db).Count <= 1, $"{d}일차 seed {seed} {v.Pass.Name}");
+            }
+            Assert.IsFalse(Day(10).HasDetail || Day(10).HasDeep);
+        }
+
         // C239 (6차 회의 261222 안건 2 재검 대상 미출현): 온도계 날(8~10일차)마다 소견서 체온 재검 범위(37.1~39.9) 방문자 1명 이상, 정답 = 다시 잰 체온 기준
         [Test]
         public void C239_ThermometerDay_HasFeverVisitor()
@@ -883,6 +923,49 @@ namespace ProtocolSeoul.Tests
         public void NewSeed_DiffersFromOld()
         {
             for (int i = 0; i < 1000; i++) { int s = VisitorGenerator.NewSeed(i); Assert.AreNotEqual(i, s); Assert.That(s, Is.InRange(0, 0xffff)); }
+        }
+
+        // C277 임시통행증 AI 검사: 그날 켜진 통행증 규칙마다 표시할 칸이 하나씩 있고, 통행증 문제가 정답 이유이면 그 칸이 나옴. 버튼은 12일차~
+        [Test]
+        public void AiScan_MarksTheFieldTheRuleLooksAt()
+        {
+            var db = Db();
+            var want = new Dictionary<ErrorKind, Field>
+            {
+                [ErrorKind.PassDateWrong] = Field.IssueDate, [ErrorKind.NotInDatabase] = Field.Name, [ErrorKind.IdDigitMismatch] = Field.ResidentId,
+                [ErrorKind.AddressMismatch] = Field.Address, [ErrorKind.OutsiderAppearance] = Field.Photo, [ErrorKind.ForgedStamp] = Field.Stamp,
+                [ErrorKind.CriminalRecord] = Field.CriminalRecord, [ErrorKind.CriminalViolent] = Field.CriminalRecord,
+            };
+            foreach (var day in DayConfig.Defaults())
+            {
+                Assert.AreEqual(day.Day >= 12, day.PassAi, $"{day.Day}일차 버튼");
+                if (!day.PassAi) continue;
+                foreach (var kind in day.Rules.Append(ErrorKind.None))
+                    for (int seed = 0; seed < 20; seed++)
+                    {
+                        var v = new VisitorGenerator(db, seed).Generate(day, kind);
+                        var expect = want.TryGetValue(kind, out var f) ? new List<Field> { f } : new List<Field>();
+                        CollectionAssert.AreEqual(expect, AiScan.PassProblems(v, day, db), $"{day.Day}일차 {kind} seed {seed}");
+                    }
+            }
+        }
+
+        // C277 날마다 AI 사용 기록: 같은 방문자는 한 번만 셈, 저장 · 불러오기 뒤에도 유지, 예전 저장 파일은 빈 기록
+        [Test]
+        public void AiUse_CountsPerDay_AndSurvivesSave()
+        {
+            var s = new SaveData();
+            s.Ai.Begin(12, 10);
+            s.Ai.Press(12, 0); s.Ai.Press(12, 0); s.Ai.Press(12, 2);
+            var r = SaveData.FromJson(s.ToJson());
+            r.Ai.Begin(12, 10);
+            r.Ai.Press(12, 2);
+            r.Ai.Begin(13, 10);
+            var d = r.Ai.Get(12);
+            Assert.AreEqual((4, 2, 10), (d.Presses, d.UsedVisitors, d.Visitors));
+            Assert.AreEqual((0, 0, 10), (r.Ai.Get(13).Presses, r.Ai.Get(13).UsedVisitors, r.Ai.Get(13).Visitors));
+            Assert.AreEqual(3, s.Ai.Get(12).Presses, "복사본을 고쳐도 원본은 그대로");
+            Assert.AreEqual(0, SaveData.FromJson("{\"Version\":1,\"DayIndex\":9}").Ai.Days.Count);
         }
     }
 }

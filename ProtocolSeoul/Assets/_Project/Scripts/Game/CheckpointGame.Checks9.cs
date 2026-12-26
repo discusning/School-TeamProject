@@ -156,7 +156,7 @@ namespace ProtocolSeoul.Game
                     ("fired_day8_nohide", 8, () => Settle(8, true, w2: w => w.ParkHide = 0)),
                     ("fired_day9_notcome", 9, () => Settle(9, true)),
                     ("fired_day9_noshare", 9, () => Settle(9, true, w2: w => { w.HanTrade = 1; w.HanShare = 0; })),
-                    ("last_day10", 10, () => Settle(10, false, w2: w => { w.HanTrade = 1; w.ParkHide = 0; w.GovMet = true; })),
+                    ("last_day15", 15, () => Settle(10, false, w2: w => { w.HanTrade = 1; w.ParkHide = 0; w.GovMet = true; })),
                 };
                 foreach (var (name, day, run) in list)
                 {

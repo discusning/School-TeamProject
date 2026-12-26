@@ -67,6 +67,17 @@ namespace ProtocolSeoul
                         Field.Stamp => d.Stamp,
                         _ => null,
                     };
+                case Source.QuarantineDeep:
+                    var dp = v.Deep;
+                    if (dp == null) return null;
+                    return f switch
+                    {
+                        Field.Name => dp.Name,
+                        Field.TestDate => Fmt.Date(dp.TestDate),
+                        Field.BirthDate => Fmt.Date(v.Pass.BirthDate),
+                        Field.Stamp => dp.Stamp,
+                        _ => null,
+                    };
                 case Source.Database:
                     if (record == null) return null;
                     return f switch

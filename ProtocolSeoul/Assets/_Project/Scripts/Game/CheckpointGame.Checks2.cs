@@ -244,10 +244,10 @@ namespace ProtocolSeoul.Game
                     {
                         string btn = OverlayButtons();
                         log.AppendLine($"  {Day.Day}일차 정산: 처리 {_ledger.Entries.Count}명 · 실수 {_ledger.Mistakes} · 버튼 \"{btn}\"");
-                        if (Day.Day == _days[_days.Count - 1].Day)
+                        if (Day.Day == 10)
                         {
                             reached = true;
-                            ck.Expect(btn.Contains("처음부터 다시"), "10일차 정산 = 마지막 (처음부터 다시)");
+                            ck.Expect(btn.Contains("다음 날"), "10일차 정산 → 다음 날 (11일차, C276)");
                             yield return ck.Shot("flow_day10_settlement", 0.2f);
                             break;
                         }
@@ -405,7 +405,7 @@ namespace ProtocolSeoul.Game
                         if (names.Contains("Next"))
                         {
                             int d = Day.Day;
-                            bool last = d == _days[_days.Count - 1].Day;
+                            bool last = d == 10; // 2주차 끝 (C276: 게임은 15일차까지)
                             bool shown = _overlay.GetComponentsInChildren<Text>().Any(x => x.name == "Week2" && x.text.Contains($"식량 {_w2.Food} ") && x.text.Contains(_w2.ConditionText));
                             ck.Expect(shown, $"경로 {pname} {d}일차 정산에 식량 · 엔딩 조건 줄");
                             // C159: 스토리 선택은 판정 점수 · 실수 수에 안 들어감 (정산 목록 줄 = 일반 방문자 수, 실수 = 틀린 일반 방문자 수)

@@ -34,7 +34,7 @@ namespace ProtocolSeoul
         public string BloodPressure => Fmt.Bp(Systolic, Diastolic); // 화면은 120/80처럼 두 숫자
     }
 
-    // 정밀 검역 소견서 (10일차~, 서울지역 외 사람, 2주차 원문 261130): 이름 · 검사날짜 · 채혈 · 폐활량 · 도장
+    // 정밀 검역 소견서 (11일차~, C276): 이름 · 검사날짜 · 도장 (채혈 · 폐활량 값은 LungNoise 규칙을 켜기 전까지 화면에 없음). 심층 검역 소견서도 같은 칸 (Blood · Lung 없음)
     public class DetailCert
     {
         public string Name, Blood, Lung, Stamp;
@@ -59,7 +59,8 @@ namespace ProtocolSeoul
         public Face Face;                   // 부스에 실제로 보이는 얼굴
         public TravelPass Pass;
         public QuarantineCert Cert;         // 없을 수 있음
-        public DetailCert Detail;           // 정밀 검역 소견서 (10일차~ 서울 외 사람만, 없을 수 있음)
+        public DetailCert Detail;           // 정밀 검역 소견서 (11일차~, 없을 수 있음. 내는 사람은 DayConfig.DetailSeoul)
+        public DetailCert Deep;             // 심층 검역 소견서 (13일차~ 서울지역 외 사람만, 없을 수 있음, C276)
         public int BodyTempX10 = 365;       // 온도계로 다시 잰 체온 (7일차~, C146). 정해진 값 (방문자별). 결과 3갈래: 정상 · 그대로 · 40.0 이상 (C178)
         public bool LungRecheckNormal = true; // 청진기로 다시 들으면 정상인지 (10일차~, C146). 정해진 값 (방문자별)
         public bool Violent;                // 폭력적인 행동 (9일차~ 범죄DB, 대사로 나타남. C146 임시값)

@@ -20,6 +20,7 @@ namespace ProtocolSeoul.Game
         //                  ② 9 · 10일차 seed 50개: 범죄 이력 방문자 수 (버그 1) · 10일차 정밀 검역 소견서 수 (버그 6)
         //                  ③ 6일차 (C207, 전에는 5일차) 정상 · 도장 없음 방문자: 작은 통행증 · 펼친 통행증 · 펼친 소견서 도장 이미지 유무 + 캡처 + 글자 크기 목록 (버그 2, X23 기준 20px)
         // 한 장면만 (E9): -day N [-visitor K] [-stay] → N일차 (K번째 방문자만) ① 표 + 그 방문자 서류 캡처. -stay면 끄지 않음
+        //                  ④ -day 11~15 (C276, CertCases): 서울 · 서울지역 외 × 간이 · 정밀 · 심층 × 정상 · 없음 · 이름 다름 · 날짜 다름. -region seoul|outer · -case ok|missing|name|date · -doc cert|detail|deep 로 좁힘
         IEnumerator JudgeCheckRun(string dir)
         {
             Directory.CreateDirectory(dir);
@@ -148,6 +149,7 @@ namespace ProtocolSeoul.Game
                     yield return ck.Shot($"day{argDay}_v{_vi + 1}", DropTime + DropStagger * 3 + 0.3f);
                     for (int i = 0; i < _docKinds.Count; i++) { OpenDoc(i); yield return ck.Shot($"day{argDay}_v{_vi + 1}_doc_{GrabKey(_docKinds[i])}", ZoomTime + 0.3f); Fonts($"{argDay}일차 {_vi + 1}번째 {DocName(_docKinds[i])} 펼침", _docView); CloseDoc(); }
                 }
+                else if (argDay >= 11) yield return CertCases(dir, ck, argDay); // ④ C276
             }
             else
             {
@@ -1786,7 +1788,7 @@ namespace ProtocolSeoul.Game
                 var fresh = NewManualRows();
                 var prev = d >= 2 ? new HashSet<string>(ManualItems(_days[d - 2]).Select(x => x.text)) : new HashSet<string>();
                 int hotRows = rows.Count(r => r.GetComponentsInChildren<Image>(true).Any(im => im.name.EndsWith("Box") && im.color == ManualNewCell));
-                bool freshOk = d == 1 ? fresh.Count == 0 : fresh.Count > 0 && fresh.All(x => !prev.Contains(x));
+                bool freshOk = d == 1 || Day.SameRules ? fresh.Count == 0 : fresh.Count > 0 && fresh.All(x => !prev.Contains(x));
                 // C235: 갈색 강조 뺌 → 갈색 칸 0 (그날 추가 줄은 맨 위 순서만)
                 ck.Expect(freshOk && hotRows == 0, $"{d}일차 갈색 칸 줄 {hotRows}개 (0이어야) · 그날 추가 {fresh.Count}개 ({string.Join(" / ", fresh)})");
                 yield return ck.Shot($"day{d}_manual", 0.3f);

@@ -214,9 +214,9 @@ namespace ProtocolSeoul.Game
         const int ReportFromDay = 5; // 신고 버튼이 보이기 시작하는 날
         readonly List<Button> _termTabs = new();
         // 서류 종류 (작은 서류 칸 순서). 그날 규칙에 있는 서류만 칸이 생김
-        enum Doc { Pass, Cert, Permit, Detail }
+        enum Doc { Pass, Cert, Permit, Detail, Deep }
         readonly List<Doc> _docKinds = new();
-        static string DocName(Doc d) => d switch { Doc.Pass => "임시 통행증", Doc.Cert => "검역 소견서", Doc.Detail => "정밀 검역 소견서", _ => "입성 사유서" };
+        static string DocName(Doc d) => d switch { Doc.Pass => "임시 통행증", Doc.Cert => "검역 소견서", Doc.Detail => "정밀 검역 소견서", Doc.Deep => "심층 검역 소견서", _ => "입성 사유서" };
         string _jinChoice; // 강00 이벤트: 진00 처분 (3일차 선택 결과 저장)
         Verdict? _kangChoice; // 강00 이벤트: 4일차 위조 서류 강00 처분 (분기 B·C)
         FieldCell _logCell; // 대화 로그의 방문자 말풍선 (검사 모드 비교 칸, C061)
@@ -559,6 +559,8 @@ namespace ProtocolSeoul.Game
             ("-c260check", C260CheckRun, 2, false),      // C260 온도계 재는 움직임 (상자 닫힘 · 이마 옆 · 결과 3색 · 못 씀 · 끊김). -scene motion|blocked|break|faces -day N -visitor K
             ("-c262check", C262CheckRun, 2, true),       // C262 스토리 대사 클릭 · Space 진행, 작업창 어둡게. -scene people|chain|state|levels -day N -visitor K (-pick 1~3)
             ("-c264check", C264CheckRun, 0, false),      // C264 날짜 (주말 이틀 건너뜀). -scene days|save -day N -visitor K (-oldsave <저장 파일;...>)
+            ("-c276check", C276CheckRun, 0, false),      // C276 3주차 (11~15일차): 저장한 10일차 → 11일차 → 15일차 정산 = 끝. -oldsave <저장 파일;...> -to N (서류 판정 표는 -judgecheck -day 11~15)
+            ("-c277check", C277CheckRun, 0, true),       // C277 임시통행증 AI 검사 버튼 (12일차~). -scene days|kinds|overlap|save -day N -visitor K -kind 오류 (-day · -visitor를 주면 한 장면만)
             ("-fontcheck", FontCheckRun, 1, false),     // C234 게임 글꼴 Neo둥근모 (화면마다 글자 크기 · 칸 넘침 · 잘림 · 글꼴). -scene menu|intro|desk|docs|term|settle -day N -visitor K (-stay)
         };
 
@@ -689,7 +691,7 @@ namespace ProtocolSeoul.Game
         void StartDay()
         {
             CloseOverlay();
-            if (_dayIndex == 0) { _jinChoice = null; _kangSuicide = false; _w2 = new Week2State(); }
+            if (_dayIndex == 0) { _jinChoice = null; _kangSuicide = false; _w2 = new Week2State(); _ai = new AiUse(); }
             _inMenu = false;
             SetupDay();
             _lastSave = Snapshot(true); // ESC 메뉴 저장 지점: 이 일차 첫 방문자 (파일은 쓰지 않음, C187)
@@ -706,6 +708,7 @@ namespace ProtocolSeoul.Game
             _visitors = new VisitorGenerator(_db, _seed * 31 + Day.Day) { JinPassed = _jinChoice == "통과", JinDenied = _jinChoice != null && _jinChoice != "통과", Story = _w2 }.GenerateDay(Day);
             _ledger = new DayLedger();
             _vi = 0;
+            if (Day.PassAi) _ai.Begin(Day.Day, _visitors.Count); // C277: 그날 AI 사용 기록 (불러오면 이어 씀)
             _header.text = Day.DayLabel;
             _rule.text = Day.RuleLine;
             _termTabs[0].gameObject.SetActive(DbDay); // 1일차: 주민등록 DB 없음 → DB 탭 숨김
@@ -720,6 +723,7 @@ namespace ProtocolSeoul.Game
         {
             StopTalk();
             _decided = false;
+            _aiFound = null; // C277: 새 방문자 → AI 검사 결과 비움
             SetInspect(false);
             ClearRulePick(); // C190: 새 방문자 → 대조 항목 선택 풀림
             _counter.text = $"방문자 {_vi + 1} / {_visitors.Count}";
@@ -775,6 +779,7 @@ namespace ProtocolSeoul.Game
             if (IsStory(V) && chosen is Verdict.Kill or Verdict.Report) return; // 스토리 인물은 통과 · 거부만 (C085)
             _decided = true;
             _ledger.Record(V, chosen);
+            RefreshAiButton(); // C277: 처분 뒤에는 AI 버튼 꺼짐
             // 퇴장 (C120, 노단비 4번): 처분을 누르면 바로. 제거는 아래로, 통과·거부는 왼쪽으로. 신고도 왼쪽 (가정)
             StartExit(chosen == Verdict.Kill);
             // C169: 진00 · 위조 서류 강00도 체크 띠("선택 기록") · 도장 소리 · 다음 방문자 버튼 없음.

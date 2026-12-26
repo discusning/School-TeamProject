@@ -25,6 +25,7 @@ namespace ProtocolSeoul
         public bool KangSuicide;
         public int[] Chosen = Array.Empty<int>(); // 방문자 번호별 판정 (Verdict 값, -1 = 판정 없음)
         public Week2State Week2 = new();   // 2주차 스토리 선택 · 식량 · 엔딩 조건 (C147). 예전 저장 파일엔 없음 → 기본값
+        public AiUse Ai = new();   // 날마다 임시통행증 AI 검사 사용 기록 (C277, 12일차~). 예전 저장 파일엔 없음 → 빈 기록
 
         public static string DefaultPath => Path.Combine(Application.persistentDataPath, "save.json");
 

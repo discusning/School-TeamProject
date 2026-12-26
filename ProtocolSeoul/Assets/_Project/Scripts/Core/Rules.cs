@@ -46,8 +46,10 @@ namespace ProtocolSeoul
         public static Verdict TempVerdict(int x10) => TempNormal(x10) ? Verdict.Pass : TempKill(x10) ? Verdict.Kill : Verdict.Deny;
         // 온도계: 체온 37.1~39.9일 때만, 방문자 1명당 1회 (회신 261202)
         public static bool ThermometerUsable(Visitor v, DayConfig day) => day.Thermometer && v.Cert != null && Fever(v.Cert.TempX10);
-        // 정밀 검역 소견서가 필요한 사람: 10일차~ 서울지역 외 사람 (DB 주소 기준)
-        public static bool NeedsDetail(Visitor v, DayConfig day, Resident r) => day.HasDetail && r != null && !ResidentDatabase.IsSeoul(r.Address);
+        // 정밀 검역 소견서가 필요한 사람 (DB 주소 기준, C276): 11 · 12일차 서울지역 외 사람, 13일차~ 서울사람
+        public static bool NeedsDetail(Visitor v, DayConfig day, Resident r) => day.HasDetail && r != null && ResidentDatabase.IsSeoul(r.Address) == day.DetailSeoul;
+        // 심층 검역 소견서가 필요한 사람: 13일차~ 서울지역 외 사람 (DB 주소 기준, C276)
+        public static bool NeedsDeep(Visitor v, DayConfig day, Resident r) => day.HasDeep && r != null && !ResidentDatabase.IsSeoul(r.Address);
 
         // 얼굴에 이상한 부분 (반전 · 늘림) — 외부인
         public static bool FaceAbnormal(Face f) => f.EyeOffset != 0 || f.Neck != 0;
@@ -101,7 +103,7 @@ namespace ProtocolSeoul
                 if (day.Has(ErrorKind.PulseDeny) && PulseVerdict(c.Pulse) == Verdict.Deny) return (Verdict.Deny, ErrorKind.PulseDeny);
                 if (day.Has(ErrorKind.BpDeny) && BpVerdict(c.Systolic) == Verdict.Deny) return (Verdict.Deny, ErrorKind.BpDeny);
             }
-            // 10일차~ 서울지역 외 사람은 정밀 검역 소견서도 필요 (서울 외 = DB 주소 기준, Week2Temp)
+            // 11일차~ 정밀 검역 소견서 (C276): 있는가 · 이름 · 검사날짜
             if (NeedsDetail(v, day, r))
             {
                 if (day.Has(ErrorKind.DetailMissing) && v.Detail == null) return (Verdict.Deny, ErrorKind.DetailMissing);
@@ -112,6 +114,13 @@ namespace ProtocolSeoul
                     // 폐잡음이 애매할 때 청진기로 다시 검사: 정상으로 되면 통과, 그대로면 거부
                     if (day.Has(ErrorKind.LungNoise) && v.Detail.Lung == Week2Temp.LungAmbiguous && !(day.Stethoscope && v.LungRecheckNormal)) return (Verdict.Deny, ErrorKind.LungNoise);
                 }
+            }
+            // 13일차~ 심층 검역 소견서 (C276): 있는가 · 이름 · 검사날짜
+            if (NeedsDeep(v, day, r))
+            {
+                if (day.Has(ErrorKind.DeepMissing) && v.Deep == null) return (Verdict.Deny, ErrorKind.DeepMissing);
+                if (day.Has(ErrorKind.DeepNameMismatch) && v.Deep != null && v.Deep.Name != r.Name) return (Verdict.Deny, ErrorKind.DeepNameMismatch);
+                if (day.Has(ErrorKind.DeepNotToday) && v.Deep != null && v.Deep.TestDate.Date != day.Today.Date) return (Verdict.Deny, ErrorKind.DeepNotToday);
             }
             // 3일차~ 입성 사유서
             if (day.Has(ErrorKind.EntryMissing) && v.Permit == null) return (Verdict.Deny, ErrorKind.EntryMissing);
@@ -152,7 +161,7 @@ namespace ProtocolSeoul
         {
             var items = new System.Collections.Generic.List<ErrorKind>();
             var one = UnityEngine.ScriptableObject.CreateInstance<DayConfig>();
-            one.Day = day.Day; one.Thermometer = day.Thermometer; one.Stethoscope = day.Stethoscope;
+            one.Day = day.Day; one.Thermometer = day.Thermometer; one.Stethoscope = day.Stethoscope; one.DetailSeoul = day.DetailSeoul;
             try
             {
                 foreach (var k in day.Rules)

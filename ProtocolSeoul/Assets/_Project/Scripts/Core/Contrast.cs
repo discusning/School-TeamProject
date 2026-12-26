@@ -10,7 +10,7 @@ namespace ProtocolSeoul
     public static class Contrast
     {
         // 매뉴얼 "필수 제출 서류" 항목이 보는 규칙 (서류가 없음). 임시통행증 없음은 규칙과 상관없이 Judge가 먼저 봄
-        public static readonly ErrorKind[] DocKinds = { ErrorKind.PassMissing, ErrorKind.QuarantineMissing, ErrorKind.EntryMissing, ErrorKind.DetailMissing };
+        public static readonly ErrorKind[] DocKinds = { ErrorKind.PassMissing, ErrorKind.QuarantineMissing, ErrorKind.EntryMissing, ErrorKind.DetailMissing, ErrorKind.DeepMissing };
 
         public struct Result
         {
@@ -28,6 +28,7 @@ namespace ProtocolSeoul
             one.Day = day.Day;
             one.Thermometer = day.Thermometer && thermoUsed;
             one.Stethoscope = day.Stethoscope && stethoUsed;
+            one.DetailSeoul = day.DetailSeoul;
             one.Rules = day.Rules.Where(want.Contains).ToList();
             try
             {
@@ -73,6 +74,9 @@ namespace ProtocolSeoul
             ErrorKind.BpDeny or ErrorKind.BpKill => "혈압이 정상 범위와 다르다",
             ErrorKind.DetailNameMismatch => "정밀 검역 소견서 이름이 DB와 다르다",
             ErrorKind.DetailNotToday => "정밀 검역 소견서 검사일이 오늘과 다르다",
+            ErrorKind.DeepMissing => "심층 검역 소견서가 없다",
+            ErrorKind.DeepNameMismatch => "심층 검역 소견서 이름이 DB와 다르다",
+            ErrorKind.DeepNotToday => "심층 검역 소견서 검사일이 오늘과 다르다",
             ErrorKind.LungNoise => "폐 소리가 정상과 다르다",
             ErrorKind.EntryNameMismatch => "입성 사유서 이름이 DB와 다르다",
             ErrorKind.EntryReasonDenied => "입성 사유가 허용 사유와 다르다",

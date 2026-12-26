@@ -298,6 +298,7 @@ namespace ProtocolSeoul.Game
             var catchBtn = _contrastCatch.gameObject.AddComponent<Button>();
             catchBtn.transition = Selectable.Transition.None;
             catchBtn.onClick.AddListener(OnTableClicked);
+            _contrastCatch.gameObject.AddComponent<HoleHit>().Hole = () => _aiBtn != null ? (RectTransform)_aiBtn.transform : null; // C277: 항목을 고른 채로도 AI 버튼은 눌림
             _contrastCatch.gameObject.SetActive(false);
 
             // ③ 단말기 / DB 영역 (우측 하단): 주민등록 DB · 규칙 및 매뉴얼 (탭)
@@ -397,8 +398,8 @@ namespace ProtocolSeoul.Game
         bool CertDay => Day.HasCert;
         // 입성 사유서를 보는 날인지 (3일차~, 1주차 스토리 261122)
         bool PermitDay => Day.HasPermit;
-        static bool IsDocSrc(Source s) => s == Source.TravelPass || s == Source.Quarantine || s == Source.EntryPermit || s == Source.QuarantineDetail;
-        bool Missing(Doc d) => d switch { Doc.Pass => V.PassMissing, Doc.Cert => V.Cert == null, Doc.Detail => V.Detail == null, _ => V.Permit == null };
+        static bool IsDocSrc(Source s) => s == Source.TravelPass || s == Source.Quarantine || s == Source.EntryPermit || s == Source.QuarantineDetail || s == Source.QuarantineDeep;
+        bool Missing(Doc d) => d switch { Doc.Pass => V.PassMissing, Doc.Cert => V.Cert == null, Doc.Detail => V.Detail == null, Doc.Deep => V.Deep == null, _ => V.Permit == null };
 
         // 작은 서류 칸을 만들고 위에서 아래로 내려보냄. 방문자가 낸 서류만 칸이 생김 (안 낸 서류는 없는 것으로 처리).
         void BuildSmallDocs()
@@ -410,7 +411,8 @@ namespace ProtocolSeoul.Game
             if (!Missing(Doc.Pass)) _docKinds.Add(Doc.Pass);
             if (CertDay && !Missing(Doc.Cert)) _docKinds.Add(Doc.Cert);
             if (PermitDay && !Missing(Doc.Permit)) _docKinds.Add(Doc.Permit);
-            if (Day.HasDetail && !Missing(Doc.Detail)) _docKinds.Add(Doc.Detail); // 10일차~ 서울지역 외 사람 (C146)
+            if (Day.HasDetail && !Missing(Doc.Detail)) _docKinds.Add(Doc.Detail); // 11일차~ (C276)
+            if (Day.HasDeep && !Missing(Doc.Deep)) _docKinds.Add(Doc.Deep); // 13일차~ 서울지역 외 사람 (C276)
             for (int i = 0; i < _docKinds.Count; i++) _smallDocs.Add(MakeSmallDoc(i, _docKinds[i]));
             _dropCo = StartCoroutine(DropDocs(new List<RectTransform>(_smallDocs)));
             BuildTools();

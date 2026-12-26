@@ -131,11 +131,13 @@ namespace ProtocolSeoul
         {
             used ??= new HashSet<string>();
             var pool = (kind is ErrorKind.CriminalRecord or ErrorKind.CriminalViolent ? _db.Criminals : _db.Clean).Where(r => !used.Contains(r.Name)).ToList();
-            // 10일차 정밀 검역 소견서 오류는 서울지역 외 사람에게만 (C146)
-            if (day.HasDetail && kind is ErrorKind.DetailMissing or ErrorKind.DetailNameMismatch or ErrorKind.DetailNotToday or ErrorKind.LungNoise)
+            // 정밀 · 심층 검역 소견서 오류는 그 서류를 내는 사람에게만 (C146 · C276)
+            bool detailKind = kind is ErrorKind.DetailMissing or ErrorKind.DetailNameMismatch or ErrorKind.DetailNotToday or ErrorKind.LungNoise;
+            if (detailKind || kind is ErrorKind.DeepMissing or ErrorKind.DeepNameMismatch or ErrorKind.DeepNotToday)
             {
-                var outer = pool.Where(r => !ResidentDatabase.IsSeoul(r.Address)).ToList();
-                if (outer.Count > 0) pool = outer;
+                bool seoul = detailKind && day.DetailSeoul;
+                var who = pool.Where(r => ResidentDatabase.IsSeoul(r.Address) == seoul).ToList();
+                if (who.Count > 0) pool = who;
             }
             // 1일차 (서울 사람만): 서울 아님을 심을 때만 서울 밖 사람, 아니면 서울 사람
             if (day.Has(ErrorKind.NotSeoul))
@@ -187,8 +189,11 @@ namespace ProtocolSeoul
                 }
             }
             else if (v.Cert != null) CalmVitals(v);
-            // 10일차~ 서울지역 외 사람은 정밀 검역 소견서도 냄
-            if (day.HasDetail && !ResidentDatabase.IsSeoul(r.Address))
+            // 13일차~ 서울지역 외 사람은 심층 검역 소견서도 냄 (C276)
+            if (day.HasDeep && !ResidentDatabase.IsSeoul(r.Address))
+                v.Deep = new DetailCert { Name = r.Name, TestDate = day.Today, Stamp = Rules.GenuineStamp };
+            // 정밀 검역 소견서도 냄: 11 · 12일차 서울지역 외 사람, 13일차~ 서울사람 (C276)
+            if (day.HasDetail && ResidentDatabase.IsSeoul(r.Address) == day.DetailSeoul)
                 v.Detail = new DetailCert { Name = r.Name, TestDate = day.Today, Blood = Week2Temp.BloodNormal, Lung = Week2Temp.LungNormal, Stamp = Rules.GenuineStamp };
             if (Speaks(day)) { v.SaidName = r.Name; v.SaidAge = Portraits.Age(r.BirthDate); }
             if (PermitDay(day))
@@ -244,6 +249,8 @@ namespace ProtocolSeoul
                     used.Add(p.Name);
                     if (v.Cert != null) v.Cert.Name = p.Name;
                     if (v.Permit != null) v.Permit.Name = p.Name;
+                    if (v.Detail != null) v.Detail.Name = p.Name;
+                    if (v.Deep != null) v.Deep.Name = p.Name;
                     if (v.SaidName != null) v.SaidName = p.Name;
                     break;
                 case ErrorKind.IdDigitMismatch: // 뒷자리 한 자리만 바꿈 (앞 6자리 = 생년월일은 그대로)
@@ -383,6 +390,15 @@ namespace ProtocolSeoul
                     break;
                 case ErrorKind.DetailNotToday:
                     if (v.Detail != null) v.Detail.TestDate = day.Today.AddDays(-(1 + _rng.Next(3)));
+                    break;
+                case ErrorKind.DeepMissing:
+                    v.Deep = null;
+                    break;
+                case ErrorKind.DeepNameMismatch:
+                    if (v.Deep != null) { var en = Other(v, x => true); v.Deep.Name = en != null ? en.Name : "무명"; }
+                    break;
+                case ErrorKind.DeepNotToday: // 1~3일 전 (간이 · 정밀과 같은 범위)
+                    if (v.Deep != null) v.Deep.TestDate = day.Today.AddDays(-(1 + _rng.Next(3)));
                     break;
                 case ErrorKind.LungNoise: // 폐활량 "잡음 애매". 청진기로 다시 들으면 절반은 정상 (Week2Temp)
                     if (v.Detail != null)

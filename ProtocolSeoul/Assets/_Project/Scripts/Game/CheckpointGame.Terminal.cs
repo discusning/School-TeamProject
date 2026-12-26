@@ -264,7 +264,19 @@ namespace ProtocolSeoul.Game
             if (d.HasBp) { Add("검역 소견서", DayConfig.BpDenyRow, "거부", BpItem, ErrorKind.BpDeny, ErrorKind.BpKill); Add("검역 소견서", DayConfig.BpKillRow, "사살", BpItem, ErrorKind.BpDeny, ErrorKind.BpKill); }
             // C255 재작업: 판정은 DB 죄명이 아니라 첫마디 위협(Visitor.Violent)이라 부분 이름을 "범죄 DB" → "방문자"로
             if (d.HasCrimeDb) Add("방문자", "폭력적인 행동을 하는가?", "사살", "폭력적인 행동", ErrorKind.CriminalViolent);
-            if (d.HasDetail) Add("정밀 검역 소견서", "서울지역 외 사람은 간이와 정밀 검역 소견서가 모두 있고 이름과 검사날짜가 맞는가?", "거부", "정밀 검역 소견서", ErrorKind.DetailMissing, ErrorKind.DetailNameMismatch, ErrorKind.DetailNotToday, ErrorKind.LungNoise);
+            // C276 (3주차 원문): 정밀 · 심층 검역 소견서 = 있는가 · 이름이 DB와 일치 · 검사날짜가 오늘
+            if (d.HasDetail)
+            {
+                Add("정밀 검역 소견서", (d.DetailSeoul ? "서울사람은" : "서울지역 외 사람은") + " 정밀 검역 소견서도 있는가?", "거부", "정밀 검역 소견서", ErrorKind.DetailMissing);
+                Add("정밀 검역 소견서", "정밀 검역 소견서 이름이 DB와 일치하는가?", "거부", "정밀 검역 소견서 이름", ErrorKind.DetailNameMismatch);
+                Add("정밀 검역 소견서", "정밀 검역 소견서 검사날짜가 오늘인가?", "거부", "정밀 검역 소견서 검사날짜", ErrorKind.DetailNotToday);
+            }
+            if (d.HasDeep)
+            {
+                Add("심층 검역 소견서", "서울지역 외 사람은 심층 검역 소견서도 있는가?", "거부", "심층 검역 소견서", ErrorKind.DeepMissing);
+                Add("심층 검역 소견서", "심층 검역 소견서 이름이 DB와 일치하는가?", "거부", "심층 검역 소견서 이름", ErrorKind.DeepNameMismatch);
+                Add("심층 검역 소견서", "심층 검역 소견서 검사날짜가 오늘인가?", "거부", "심층 검역 소견서 검사날짜", ErrorKind.DeepNotToday);
+            }
             if (d.Stethoscope) Add("청진기", "폐잡음이 애매할 때 다시 검사해도 그대로인가?", "거부", "청진기", ErrorKind.LungNoise);
             return a;
         }
@@ -416,6 +428,9 @@ namespace ProtocolSeoul.Game
             ErrorKind.DetailNameMismatch => (Doc.Detail, new[] { Field.Name }),
             ErrorKind.DetailNotToday => (Doc.Detail, new[] { Field.TestDate, Field.Today }),
             ErrorKind.LungNoise => (Doc.Detail, new[] { Field.Lung }),
+            ErrorKind.DeepMissing => (Doc.Deep, new Field[0]),
+            ErrorKind.DeepNameMismatch => (Doc.Deep, new[] { Field.Name }),
+            ErrorKind.DeepNotToday => (Doc.Deep, new[] { Field.TestDate, Field.Today }),
             _ => (Doc.Pass, new Field[0]),
         };
 
@@ -450,6 +465,7 @@ namespace ProtocolSeoul.Game
                 Source.TravelPass => x.doc == Doc.Pass,
                 Source.Quarantine => x.doc == Doc.Cert,
                 Source.QuarantineDetail => x.doc == Doc.Detail,
+                Source.QuarantineDeep => x.doc == Doc.Deep,
                 Source.EntryPermit => x.doc == Doc.Permit,
                 Source.Booth or Source.TopDate => true,
                 _ => false,

@@ -59,7 +59,9 @@ namespace ProtocolSeoul.Game
         public static readonly Vector2 CertFormCheckText1 = new(452, 650), CertFormCheckText2 = new(726, 925);
         // 서명줄 (x 469~891, y 1296~1304) 위 = 검사일 값, 줄 왼쪽 = "검사일" 이름
         public static readonly Vector4 CertFormSign = new(300, 1200, 900, 1294); // 위 = 표 아래 빈 종이 (24px 글자 줄 높이 자리)
-        public static Vector4 CertFormBox(Vector4 px) => new(px.x / CertFormW, 1f - px.w / CertFormH, px.z / CertFormW, 1f - px.y / CertFormH);
+        // C276 정밀 · 심층 소견서: 같은 종이에서 안 쓰는 줄(줄 3~6, y 750~1166)을 빼고 위 · 아래 띠를 붙인 짧은 종이 (이름 · 생년월일 · 검사일 세 줄, 빈 줄 없음)
+        public const float CertCutY0 = 750f, CertCutY1 = 1166f, CertFormShortH = CertFormH - (CertCutY1 - CertCutY0);
+        public static Vector4 CertFormBox(Vector4 px, float h = CertFormH) => new(px.x / CertFormW, 1f - px.w / h, px.z / CertFormW, 1f - px.y / h);
 
         // ───── 한 장에 여러 칸이 있는 그림의 칸 자리 (원본 왼쪽 위 기준 px, 알파 실측) ─────
         // 02-04 위쪽 바 (2172×724): 날짜 · 방문자 번호 · 오늘의 규칙 칸 3개가 붙어 있음 → 칸마다 잘라 각 글자 자리에 둠

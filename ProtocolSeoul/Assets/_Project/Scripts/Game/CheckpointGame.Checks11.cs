@@ -150,7 +150,7 @@ namespace ProtocolSeoul.Game
                     {
                         if (stageDay)
                         {
-                            // 정밀은 지금 규칙에 안 나옴 → 그림만 보려고 서류 한 장을 만들어 넣음
+                            // 정밀은 10일차까지 안 나옴 → 그림만 보려고 서류 한 장을 만들어 넣음
                             V.Detail ??= new DetailCert { Name = V.Pass.Name, TestDate = Day.Today, Stamp = Rules.GenuineStamp };
                             if (_docKinds.Contains(Doc.Detail)) continue;
                             _docKinds.Add(Doc.Detail);
@@ -161,7 +161,7 @@ namespace ProtocolSeoul.Game
                         var card = (RectTransform)small.GetComponentInChildren<Button>().transform;
                         var bar = (RectTransform)card.Find("TitleBar");
                         bool ok = AllShown(card.Find("Title").GetComponent<Text>(), Scr(bar), out string note);
-                        Rect c = Scr(card), slot = ReceivedArt.CertFormTitle is var s ? Rect.MinMaxRect(c.xMin + c.width * s.x / ReceivedArt.CertFormW, c.yMax - c.height * s.w / ReceivedArt.CertFormH, c.xMin + c.width * s.z / ReceivedArt.CertFormW, c.yMax - c.height * s.y / ReceivedArt.CertFormH) : default;
+                        Rect c = Scr(card), slot = ReceivedArt.CertFormTitle is var s ? Rect.MinMaxRect(c.xMin + c.width * s.x / ReceivedArt.CertFormW, c.yMax - c.height * s.w / CertPaperH(kind), c.xMin + c.width * s.z / ReceivedArt.CertFormW, c.yMax - c.height * s.y / CertPaperH(kind)) : default;
                         ck.Expect(ok, $"{CertStageNames[CertStage(kind)]}: {note}");
                         ck.Expect(Inside(slot, Scr(bar), 1.5f) && Mathf.Abs(slot.center.x - Scr(bar).center.x) < 1.5f, $"막대가 그림 제목 칸을 가로 가운데로 다 덮음: 그림 제목 칸 {R(slot)} · 막대 {R(Scr(bar))}");
                     }

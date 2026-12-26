@@ -21,6 +21,11 @@ namespace ProtocolSeoul
         [Tooltip("온도계: 체온 37.1~40일 때 다시 재기 (7일차~)")] public bool Thermometer;
         [Tooltip("청진기: 폐잡음이 애매할 때 다시 듣기 (10일차~)")] public bool Stethoscope;
 
+        // 3주차 (C276): 정밀 검역 소견서를 내는 사람. 11 · 12일차 서울지역 외 사람 → 13일차~ 서울사람 (서울지역 외 사람은 심층)
+        [Tooltip("정밀 검역 소견서를 내는 사람: 끄면 서울지역 외 사람 (11 · 12일차), 켜면 서울사람 (13일차~)")] public bool DetailSeoul;
+        // 3주차 2일~ (C277): 펼친 임시통행증의 AI 검사 버튼
+        [Tooltip("임시통행증 AI 검사 버튼 (12일차~)")] public bool PassAi;
+
         // 게임 속 날짜: 일차에서 계산 (C264, 주말 이틀 건너뜀). 에셋에 따로 적지 않음
         public DateTime Today => GameCalendar.DateOf(Day);
         public bool Has(ErrorKind k) => Rules.Contains(k);
@@ -34,7 +39,10 @@ namespace ProtocolSeoul
         public string BriefingText => Fmt.Days(Briefing);
         public string RuleText => Fmt.Days(RuleShort);
         // 위쪽 바 · 하루 시작 창 · 매뉴얼 머리 칸의 한 줄. C255 (12/24 사용자 "'오늘의 규칙: + 혈압'이 무슨 말인지 모르겠음"): "+" 대신 그날 추가된 규칙임을 글로 (1일차는 추가가 아니라 전부)
-        public string RuleLine => (Day <= 1 ? "오늘의 규칙: " : "오늘 추가된 규칙: ") + RuleText;
+        public string RuleLine => (Day <= 1 || SameRules ? "오늘의 규칙: " : "오늘 추가된 규칙: ") + RuleText;
+
+        // 추가된 규칙이 없는 날 (C276 12 · 14 · 15일차): 규칙 한 줄이 "N일차와 같음"으로 끝남
+        public bool SameRules => SameAs.IsMatch(RuleShort ?? "");
 
         // C229 (받은 QA 261213 김도경 6): 일차 선택으로 바로 들어오면 "…: N일차와 같음" 줄만으로는 그날 규칙을 모름 →
         //   그 줄 대신 N일차 안내 글 전체를 붙임 (N일차 안내에도 "같음" 줄이 있으면 또 펼침). 그날 새 줄이 먼저, 펼친 줄은 뒤. 같은 줄은 한 번만.
@@ -88,8 +96,11 @@ namespace ProtocolSeoul
         public bool CertToday => Has(ErrorKind.CertNotToday);
         // 범죄DB (죄명 · 처분 결과 표시, 폭력 → 사살): 9일차~
         public bool HasCrimeDb => Has(ErrorKind.CriminalViolent);
-        // 정밀 검역 소견서 (서울지역 외 사람): 10일차~
+        // 정밀 검역 소견서: 11일차~ (3주차 원문, C276. 내는 사람은 DetailSeoul)
         public bool HasDetail => Has(ErrorKind.DetailMissing) || Has(ErrorKind.DetailNameMismatch) || Has(ErrorKind.DetailNotToday) || Has(ErrorKind.LungNoise);
+
+        // 심층 검역 소견서 (서울지역 외 사람): 13일차~ (3주차 원문, C276)
+        public bool HasDeep => Has(ErrorKind.DeepMissing) || Has(ErrorKind.DeepNameMismatch) || Has(ErrorKind.DeepNotToday);
 
         // 임시통행증 글줄. 생년월일은 모든 일차 (C060 가정: 2일차~ 목록에 없는 것을 뺀 근거로 보지 않음).
         // 범죄기록은 범죄 이력 거부가 켜진 날~ (C207 초안 6-1 "4일 범죄 이력 거부 (DB 범죄기록 칸)". 전에는 2일차~, 스토리 261122)
@@ -97,7 +108,7 @@ namespace ProtocolSeoul
             ? new[] { Field.Name, Field.ResidentId, Field.BirthDate, Field.Address, Field.CriminalRecord, Field.IssueDate }
             : new[] { Field.Name, Field.ResidentId, Field.BirthDate, Field.Address, Field.IssueDate };
 
-        // 기본 10일 (Resources/Days/Day1~10.asset이 없을 때 · ProjectSetup.ResetDays가 에셋에 다시 씀). 규칙이 하루에 하나씩 늘어남 (페이퍼 플리즈 방식)
+        // 기본 15일 (Resources/Days/Day1~15.asset이 없을 때 · ProjectSetup.ResetDays가 에셋에 다시 씀). 규칙이 하루에 하나씩 늘어남 (페이퍼 플리즈 방식)
         // C207: 윤신재 확정 초안 4차 과제 6-1 "요소 분배" (2026-12-19, 12/02 답 · 전 빌드 규칙보다 우선)
         //   1주차 1일 임시통행증 · 얼굴, 서울 사람만 / 2일 주민등록 DB, 모든 도시 / 3일 입성 사유서 / 4일 범죄 이력 거부 / 5일 위조문서 · 신고
         //   2주차 1일 검역 소견서 서류 확인 (있는가 · 이름 · 검사일) / 2일 체온 / 3일 온도계 / 4일 맥박 / 5일 혈압
@@ -142,6 +153,7 @@ namespace ProtocolSeoul
             days[2].ScriptedVisitors = new List<string> { "kang", "jin" };
             days[3].ScriptedVisitors = new List<string> { VisitorGenerator.KangForged };
             days.AddRange(Week2(d5));
+            days.AddRange(Week3(days[9].Rules));
             return days;
         }
 
@@ -177,6 +189,38 @@ namespace ProtocolSeoul
             // 스토리 인물 (C147, 초안 6-1 스토리 열과 같음): 6 한00 · 7 김00 · 8 박00 · 9 한00 · 10 정부여자
             for (int i = 0; i < list.Count; i++) list[i].ScriptedVisitors = new List<string> { Week2Story.Ids[i] };
             return list;
+        }
+
+        // 3주차 11~15일차 (C276, 받은 기획 3주차 원문 "검역소견서". 3주차 1~5일 = 11~15일차는 가정). 나머지 규칙은 10일차를 이어받음
+        //   11 · 12일차: 서울사람 간이 / 서울지역 외 사람 간이, 정밀    13~15일차: 서울사람 간이, 정밀 / 서울지역 외 사람 간이, 심층
+        //   정밀 · 심층 판정은 있는가 · 이름 · 검사날짜 셋만 (채혈 · 폐활량 · PCR · X-ray · 청진기는 회의 대기)
+        const string Same10 = "임시통행증 · 범죄DB · 입성 사유서 · 검역 소견서 · 체온 · 온도계 · 맥박 · 혈압: 10일차와 같음";
+        const string DetailBriefLine = "정밀 검역 소견서: 이름이 DB와 일치하는가? 검사날짜가 오늘인가?";
+        const string DeepBriefLine = "심층 검역 소견서: 이름이 DB와 일치하는가? 검사날짜가 오늘인가?";
+        const string Need11 = "서울사람은 간이 검역 소견서 필요\n서울지역 외 사람은 간이, 정밀 검역 소견서 필요\n" + DetailBriefLine;
+        const string Need13 = "서울사람은 간이, 정밀 검역 소견서 필요\n서울지역 외 사람은 간이, 심층 검역 소견서 필요\n" + DetailBriefLine + "\n" + DeepBriefLine;
+        public const string Day11Briefing = Need11 + "\n" + Same10;
+        public const string Day12Briefing = Need11 + "\n나머지 규칙: 11일차와 같음";
+        public const string Day13Briefing = Need13 + "\n" + Same10;
+        public const string Day14Briefing = Need13 + "\n나머지 규칙: 13일차와 같음";
+        const string Rule11 = "서울지역 외 사람은 간이, 정밀 검역 소견서 필요", Rule13 = "서울사람은 간이, 정밀 · 서울지역 외 사람은 간이, 심층 검역 소견서 필요";
+
+        static List<DayConfig> Week3(List<ErrorKind> d10)
+        {
+            var d11 = new List<ErrorKind>(d10) { ErrorKind.DetailMissing, ErrorKind.DetailNameMismatch, ErrorKind.DetailNotToday };
+            var d13 = new List<ErrorKind>(d11) { ErrorKind.DeepMissing, ErrorKind.DeepNameMismatch, ErrorKind.DeepNotToday };
+            int n = Week2Temp.Week3VisitorCount;
+            float r = Week2Temp.Week3ErrorRate;
+            var list = new List<DayConfig>
+            {
+                Make(11, n, r, Rule11, Day11Briefing, d11.ToArray()),
+                Make(12, n, r, Rule11 + " · 11일차와 같음", Day12Briefing, d11.ToArray()),
+                Make(13, n, r, Rule13, Day13Briefing, d13.ToArray()),
+                Make(14, n, r, Rule13 + " · 13일차와 같음", Day14Briefing, d13.ToArray()),
+                Make(15, n, r, Rule13 + " · 13일차와 같음", Day14Briefing, d13.ToArray()),
+            };
+            foreach (var d in list) { d.Thermometer = true; d.DetailSeoul = d.Day >= 13; d.PassAi = d.Day >= 12; }
+            return list; // 스토리 인물 없음 (3주차 스토리는 회의 뒤)
         }
 
         public static DayConfig Make(int day, int count, float rate, string ruleShort, string briefing, params ErrorKind[] rules)

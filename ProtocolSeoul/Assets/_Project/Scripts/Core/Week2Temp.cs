@@ -10,6 +10,10 @@ namespace ProtocolSeoul
         public static readonly int[] VisitorCount = { 8, 8, 8, 8, 10 };          // 6 · 7 · 8 · 9 · 10일차
         public static readonly float[] ErrorRate = { 0.55f, 0.55f, 0.6f, 0.6f, 0.6f };
 
+        // 11~15일차 (C276): 원문에 없어 10일차 값을 그대로 씀
+        public const int Week3VisitorCount = 10;
+        public const float Week3ErrorRate = 0.6f;
+
         // ───── 체온 판정 경계 (확정: 윤신재 회신 261202 "검역 소견서 판정 기준", C178) ─────
         // 0.1도 단위 정수. 36.0~37.0 통과 / 35.0~35.9 · 37.1~39.9 거부 / 34.9 이하 · 40.0 이상 사살
         public const int NormalMin = 360, NormalMax = 370, KillFrom = 400;

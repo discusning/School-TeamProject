@@ -36,9 +36,9 @@ namespace ProtocolSeoul
         TempFever,          // 체온 35.0~35.9 · 37.1~39.9 (6일차~ 거부. 7일차~ 37.1~39.9는 온도계로 다시 재서 정상이면 통과, 40.0 이상이면 사살)
         TempKill,           // 체온 34.9 이하 · 40.0 이상 (6일차~ 사살)
         CriminalViolent,    // 범죄DB: 폭력적인 행동을 함 (9일차~ 사살)
-        DetailMissing,      // 서울지역 외 사람인데 정밀 검역 소견서 없음 (10일차~ 거부)
-        DetailNameMismatch, // 정밀 검역 소견서 이름 ≠ DB (10일차~ 거부)
-        DetailNotToday,     // 정밀 검역 소견서 검사날짜가 오늘이 아님 (10일차~ 거부)
+        DetailMissing,      // 정밀 검역 소견서 없음 (11일차~ 거부, C276)
+        DetailNameMismatch, // 정밀 검역 소견서 이름 ≠ DB (11일차~ 거부)
+        DetailNotToday,     // 정밀 검역 소견서 검사날짜가 오늘이 아님 (11일차~ 거부)
         LungNoise,          // 정밀 검역 소견서 폐잡음 애매 (10일차~ 청진기로 다시 검사, 정상이면 통과 · 그대로면 거부)
         // 윤신재 회신 261202 "검역 소견서 판정 기준" 간이 검사 (C178). 6일차~
         PulseDeny,          // 맥박 40~59 · 101~140 (서맥 · 빈맥) → 거부
@@ -46,6 +46,10 @@ namespace ProtocolSeoul
         BpDeny,             // 혈압 수축기 70~89 · 140~179 (저혈압 · 고혈압) → 거부
         BpKill,             // 혈압 수축기 69 이하 · 180 이상 (측정 불가 포함) → 사살
         TempRecheckKill,    // 온도계로 다시 잰 체온 40.0 이상 → 사살 (심는 오류 아님. TempFever 방문자의 다시 잰 결과)
+        // 3주차 원문 (C271 · C276): 심층 검역 소견서, 13일차~ 서울지역 외 사람. 정밀(DetailMissing 등)은 11일차~
+        DeepMissing,        // 심층 검역 소견서 없음 → 거부
+        DeepNameMismatch,   // 심층 검역 소견서 이름 ≠ DB → 거부
+        DeepNotToday,       // 심층 검역 소견서 검사날짜가 오늘이 아님 → 거부
     }
 
     // 화면에서 고를 수 있는 칸. 서류 칸과 DB 칸에 같은 종류가 붙어 있어야 비교됨 (보고서 9-6).
@@ -57,7 +61,8 @@ namespace ProtocolSeoul
     // Log = 대화 로그의 방문자 말풍선 (말한 이름 · 나이 · 목적지, C061)
     // QuarantineDetail = 정밀 검역 소견서 (10일차~, C146)
     // TopDate = 위쪽 날짜 칸 (C235)
-    public enum Source { TravelPass, Quarantine, Database, Booth, EntryPermit, Log, QuarantineDetail, TopDate }
+    // QuarantineDeep = 심층 검역 소견서 (13일차~, C276)
+    public enum Source { TravelPass, Quarantine, Database, Booth, EntryPermit, Log, QuarantineDetail, TopDate, QuarantineDeep }
 
     public enum CompareResult { Match, Mismatch, Unrelated }
 
@@ -140,9 +145,12 @@ namespace ProtocolSeoul
             ErrorKind.BpKill => "혈압 위험 (사살 구간)",
             ErrorKind.TempRecheckKill => "다시 잰 체온 40.0 이상",
             ErrorKind.CriminalViolent => "폭력적인 행동을 함",
-            ErrorKind.DetailMissing => "서울지역 외 사람인데 정밀 검역 소견서가 없음",
+            ErrorKind.DetailMissing => "정밀 검역 소견서가 없음",
             ErrorKind.DetailNameMismatch => "정밀 검역 소견서의 이름이 DB와 다름",
             ErrorKind.DetailNotToday => "정밀 검역 소견서의 검사날짜가 오늘이 아님",
+            ErrorKind.DeepMissing => "심층 검역 소견서가 없음",
+            ErrorKind.DeepNameMismatch => "심층 검역 소견서의 이름이 DB와 다름",
+            ErrorKind.DeepNotToday => "심층 검역 소견서의 검사날짜가 오늘이 아님",
             ErrorKind.LungNoise => "폐잡음 (청진기로 다시 들어도 그대로)",
             _ => e.ToString(),
         };

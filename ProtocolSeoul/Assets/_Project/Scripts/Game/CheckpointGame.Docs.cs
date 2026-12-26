@@ -45,30 +45,33 @@ namespace ProtocolSeoul.Game
             float w = passArt != null && i > 0 ? (_docKinds.Count > 3 ? 0.145f : _docKinds.Count > 2 ? 0.2f : 0.22f) : 0.22f;
             float gap = _docKinds.Count > 3 ? 0.16f : _docKinds.Count > 2 ? 0.235f : 0.27f; // 4장 (10일차 정밀 검역 소견서, C146)
             float x0 = i == 0 ? (passArt != null ? 0.14f : 0.05f) : passArt != null ? 0.52f + (i - 1) * gap : 0.05f + i * 0.27f;
+            // C276: 4장인 날(11일차~)은 사유서 자리를 넓혀 제목 "입성 사유서"가 종이 안에 들어오게 (소견서 · 사유서 · 정밀/심층)
+            if (passArt != null && _docKinds.Count > 3 && i > 0) { w = i == 2 ? 0.185f : 0.14f; x0 = i == 1 ? 0.495f : i == 2 ? 0.645f : 0.84f; }
             var formArt = Ui.Art(ReceivedArt.CertForm);
-            if ((kind == Doc.Cert || kind == Doc.Detail) && formArt != null)
+            if (IsCert(kind) && formArt != null)
             {
                 // C212: 03 검역 소견서 양식 (세로 그림). 같은 자리 안에 그림 비율대로. 단계(간이 · 정밀 · 심층)마다 종이 색 · 제목 막대 색이 다름
                 int stage = CertStage(kind);
                 var area = Ui.Rect(_tray, "SmallDoc" + i, x0, 0.08f, x0 + w, 0.86f);
-                var fit = Ui.Fit(area, "Card", 0, 0, 1, 1, ReceivedArt.CertFormW / ReceivedArt.CertFormH);
+                float formH = CertPaperH(kind);
+                var fit = Ui.Fit(area, "Card", 0, 0, 1, 1, ReceivedArt.CertFormW / formH);
                 var card = Ui.Button(fit, "Button", 0, 0, 1, 1, "", Color.white, Ui.Ink, 18, () => OpenDoc(k));
-                card.image.sprite = formArt;
-                card.image.color = CertStageTint[stage];
+                if (CertShort(kind)) { card.image.color = Color.clear; CertShortPaper(card.transform, stage); } // C276 (버튼 그림 = 투명, 누르는 자리만)
+                else { card.image.sprite = formArt; card.image.color = CertStageTint[stage]; }
                 Destroy(card.GetComponentInChildren<Text>().gameObject);
                 // C234: 제목 막대가 작아(화면 약 80×10px) "간이 검역 소견서"가 7px로 줄던 것 → 작은 소견서 막대에는 단계 이름("간이" · "정밀" · "심층")만 20px 기준 이상 (픽셀 글꼴 24px).
                 //   C255 (12/24 사용자 "간이 글자 위치가 이상함"): 전에는 막대가 제목 칸의 왼쪽 2/3만 덮고 위로 밀려 뒤 회색 제목 칸이 삐져나옴
                 //   → 그림 제목 칸(x 363~913 · y 323~392)과 같은 폭으로 다 덮고, 높이는 도장 아래(y 305) ~ 표 위(y 466) 사이. 글자는 막대 한가운데
                 //   서류가 4장이라 종이가 더 작으면(정밀 소견서가 나오는 날) 글자 높이 24px은 남게 막대를 위아래로 조금 넓힘
                 float half = Mathf.Max(76f, 12f * ReceivedArt.CertFormW / Mathf.Max(1f, w * _tray.rect.width));
-                var tb = ReceivedArt.CertFormBox(new Vector4(ReceivedArt.CertFormTitle.x, 382f - half, ReceivedArt.CertFormTitle.z, 382f + half));
+                var tb = ReceivedArt.CertFormBox(new Vector4(ReceivedArt.CertFormTitle.x, 382f - half, ReceivedArt.CertFormTitle.z, 382f + half), formH);
                 Ui.Box(card.transform, "TitleBar", tb.x, tb.y, tb.z, tb.w, CertStageBar[stage]).raycastTarget = false;
                 var ctt = Ui.Label(card.transform, "Title", tb.x, tb.y, tb.z, tb.w, CertStageNames[stage], 20, Color.white, TextAnchor.MiddleCenter);
                 ctt.horizontalOverflow = HorizontalWrapMode.Overflow;
                 // C235: 그림 아래 "클릭" 글 뺌
                 // C188: 도장이 없는 위조 소견서는 작은 소견서에서도 그림의 도장을 빈 종이 조각으로 덮음 (펼친 소견서와 같게)
-                string st = kind == Doc.Detail ? V.Detail?.Stamp : V.Cert?.Stamp;
-                if (string.IsNullOrEmpty(st)) CertStampCover(card.transform, stage);
+                string st = kind == Doc.Detail ? V.Detail?.Stamp : kind == Doc.Deep ? V.Deep?.Stamp : V.Cert?.Stamp;
+                if (string.IsNullOrEmpty(st)) CertStampCover(card.transform, stage, formH);
                 AddDocDrag(card.gameObject, area, kind);
                 return area;
             }
@@ -134,7 +137,7 @@ namespace ProtocolSeoul.Game
                 for (int r = 0; r < 3; r++) Ui.Box(t, "Line" + r, 0.1f, 0.68f - r * 0.12f, 0.9f, 0.72f - r * 0.12f, line);
             }
             // 도장 그림: 도장이 없는 위조 서류(5일차~)면 안 그림
-            string stampText = kind == Doc.Pass ? V.Pass.Stamp : kind == Doc.Cert ? V.Cert?.Stamp : kind == Doc.Detail ? V.Detail?.Stamp : null;
+            string stampText = kind == Doc.Pass ? V.Pass.Stamp : kind == Doc.Cert ? V.Cert?.Stamp : kind == Doc.Detail ? V.Detail?.Stamp : kind == Doc.Deep ? V.Deep?.Stamp : null;
             if (kind != Doc.Permit && !string.IsNullOrEmpty(stampText)) Ui.Circle(t, "Stamp", 0.56f, 0.05f, 0.9f, 0.2f, new Color(0.7f, 0.12f, 0.1f, 0.75f));
             AddDocDrag(b.gameObject, b.image.rectTransform, kind);
             return b.image.rectTransform;
@@ -145,7 +148,7 @@ namespace ProtocolSeoul.Game
         // 집은 모습: 끄는 동안 GrabScale배 확대. C255 (12/24 사용자 "이동 상태가 테이블 UI와 아예 다름"): 서류 4종 모두 탁자 위 그림 그대로
         //   (통행증 = pass_card · 소견서 = cert_form · 사유서 = 탁자 · 펼침과 같은 1.42 종이). 받은 집기 그림 doc_grab_pass · cert · permit 은 안 씀 (파일은 남김)
         const float GrabScale = 1.15f;
-        static string GrabKey(Doc d) => d switch { Doc.Pass => "pass", Doc.Cert => "cert", Doc.Detail => "detail", _ => "permit" };
+        static string GrabKey(Doc d) => d switch { Doc.Pass => "pass", Doc.Cert => "cert", Doc.Detail => "detail", Doc.Deep => "deep", _ => "permit" };
 
         void AddDocDrag(GameObject handle, RectTransform target, Doc kind)
         {
@@ -328,6 +331,7 @@ namespace ProtocolSeoul.Game
 
         void RebuildDocCells()
         {
+            StopAiScan(); // C277
             _cells.RemoveAll(c => IsDocSrc(c.Src));
             Ui.Clear(_docContent);
             if (_tab < 0 || _tab >= _docKinds.Count) return;
@@ -391,6 +395,7 @@ namespace ProtocolSeoul.Game
                     sr.anchorMin = new Vector2(0f, 0.1f); sr.anchorMax = new Vector2(1f, 0.9f);
                 }
                 stv.gameObject.AddComponent<Outline>().effectColor = StampTextEdge; // C188: 도장 그림 위에서도 글자가 읽히게
+                if (Day.PassAi) BuildAiButton(card); // C277
             }
             else if (kind == Doc.Pass)
             {
@@ -404,6 +409,7 @@ namespace ProtocolSeoul.Game
                 bool six = rows.Length > 5;
                 MakeCell(t, 0.03f, six ? 0.01f : 0.04f, 0.6f, six ? 0.12f : 0.22f, Source.TravelPass, Field.Stamp, p.Stamp, Ui.Solid(Ui.Paper * 0.95f), new Color(0.7f, 0.12f, 0.1f), out var st);
                 st.fontSize = Ui.Size(28);
+                if (Day.PassAi) BuildAiButton((RectTransform)t); // C277
             }
             else if (kind == Doc.Permit)
             {
@@ -418,22 +424,23 @@ namespace ProtocolSeoul.Game
                 DocRowW(card, 0.03f, PermitRowTop[1], 0.97f, Source.EntryPermit, Field.Reason, e.Reason);
                 DocRowW(card, 0.03f, PermitRowTop[2], 0.97f, Source.EntryPermit, Field.Destination, e.Destination);
             }
-            else if ((kind == Doc.Cert || kind == Doc.Detail) && Ui.Art(ReceivedArt.CertForm) != null) BuildCertForm(t, kind); // C212: 03 양식
-            else if (kind == Doc.Detail)
+            else if (IsCert(kind) && Ui.Art(ReceivedArt.CertForm) != null) BuildCertForm(t, kind); // C212: 03 양식
+            else if (kind == Doc.Detail || kind == Doc.Deep)
             {
-                // 정밀 검역 소견서 (10일차~ 서울지역 외 사람, 2주차 원문 261130): 이름 · 검사날짜 · 채혈 · 폐활량 · 도장.
-                // 그림이 없어 종이 색 + 글줄 칸 (그림 파일 자리: UI/doc_detail_cert). 채혈 · 폐활량 값은 Week2Temp 임시값
-                var d = V.Detail;
+                // 정밀 · 심층 검역 소견서 (소견서 그림 cert_form이 없을 때만): 이름 · 검사날짜 · 도장. 채혈 · 폐활량은 LungNoise 규칙을 켠 날만 (C276)
+                var d = kind == Doc.Deep ? V.Deep : V.Detail;
+                var dsrc = kind == Doc.Deep ? Source.QuarantineDeep : Source.QuarantineDetail;
+                bool lung = kind == Doc.Detail && Day.Has(ErrorKind.LungNoise);
                 var detailArt = Ui.Art("doc_detail_cert");
                 if (detailArt != null) Ui.Picture(t, "Art", 0, 0, 1, 1, detailArt).raycastTarget = false;
-                Ui.Label(t, "Title", 0.03f, 0.88f, 0.75f, 0.99f, "정밀 검역 소견서", 24, Ui.Ink); // C165: 서류 탭 줄을 없애 제목을 다시 그림
-                DocRowW(t, 0.03f, 0.86f, 0.97f, Source.QuarantineDetail, Field.Name, d.Name);
-                DocRowW(t, 0.03f, 0.73f, 0.97f, Source.QuarantineDetail, Field.TestDate, Fmt.Date(d.TestDate));
-                DocRowW(t, 0.03f, 0.60f, 0.97f, Source.QuarantineDetail, Field.Blood, d.Blood);
-                DocRowW(t, 0.03f, 0.47f, 0.97f, Source.QuarantineDetail, Field.Lung, d.Lung);
-                MakeCell(t, 0.03f, 0.16f, 0.54f, 0.34f, Source.QuarantineDetail, Field.Stamp, d.Stamp ?? "", Ui.Solid(Ui.Paper * 0.95f), new Color(0.7f, 0.12f, 0.1f), out var dst);
+                Ui.Label(t, "Title", 0.03f, 0.88f, 0.75f, 0.99f, DocName(kind), 24, Ui.Ink); // C165: 서류 탭 줄을 없애 제목을 다시 그림
+                DocRowW(t, 0.03f, 0.86f, 0.97f, dsrc, Field.Name, d.Name);
+                DocRowW(t, 0.03f, 0.73f, 0.97f, dsrc, Field.TestDate, Fmt.Date(d.TestDate));
+                if (lung) DocRowW(t, 0.03f, 0.60f, 0.97f, dsrc, Field.Blood, d.Blood);
+                if (lung) DocRowW(t, 0.03f, 0.47f, 0.97f, dsrc, Field.Lung, d.Lung);
+                MakeCell(t, 0.03f, 0.16f, 0.54f, 0.34f, dsrc, Field.Stamp, d.Stamp ?? "", Ui.Solid(Ui.Paper * 0.95f), new Color(0.7f, 0.12f, 0.1f), out var dst);
                 dst.fontSize = Ui.Size(26);
-                Ui.Shrink(Ui.Label(t, "Hint", 0.56f, 0.01f, 0.97f, 0.34f, $"오늘 {Fmt.Date(Day.Today)}\n검사날짜가 오늘이어야 유효\n폐잡음이 애매하면 청진기로 다시 검사", 20, Ui.Ink * 1.6f), 20); // C164: 18 → 20px
+                Ui.Shrink(Ui.Label(t, "Hint", 0.56f, 0.01f, 0.97f, 0.34f, $"오늘 {Fmt.Date(Day.Today)}\n검사날짜가 오늘이어야 유효{(lung ? "\n폐잡음이 애매하면 청진기로 다시 검사" : "")}", 20, Ui.Ink * 1.6f), 20); // C164: 18 → 20px
             }
             else if (CertArt != null)
             {
@@ -569,7 +576,21 @@ namespace ProtocolSeoul.Game
         static readonly Color[] CertStageBar = { new(0.2f, 0.45f, 0.22f), new(0.17f, 0.31f, 0.6f), new(0.62f, 0.15f, 0.13f) };
         static string CertTitle(int stage) => CertStageNames[stage] + " 검역 소견서";
         int _certStageOverride = -1; // 확인 실행 -certstage 0~2: 펼친 · 작은 소견서의 단계 색 · 제목만 바꿈 (정밀은 3주차~, 심층 서류는 아직 없음 → 색 확인용)
-        int CertStage(Doc kind) => _certStageOverride >= 0 ? Mathf.Clamp(_certStageOverride, 0, 2) : kind == Doc.Detail ? 1 : 0;
+        int CertStage(Doc kind) => _certStageOverride >= 0 ? Mathf.Clamp(_certStageOverride, 0, 2) : kind == Doc.Deep ? 2 : kind == Doc.Detail ? 1 : 0;
+
+        // C276 정밀 · 심층 소견서 종이: 채혈 · 폐활량 규칙(LungNoise)을 켜기 전까지 이름 · 생년월일 · 검사일 세 줄만 있는 짧은 종이 (같은 cert_form 그림의 위 · 아래 띠)
+        static bool IsCert(Doc kind) => kind == Doc.Cert || kind == Doc.Detail || kind == Doc.Deep;
+        bool CertShort(Doc kind) => kind == Doc.Deep || kind == Doc.Detail && !Day.Has(ErrorKind.LungNoise);
+        float CertPaperH(Doc kind) => CertShort(kind) ? ReceivedArt.CertFormShortH : ReceivedArt.CertFormH;
+        static void CertShortPaper(Transform card, int stage)
+        {
+            const float Y0 = ReceivedArt.CertCutY0, Y1 = ReceivedArt.CertCutY1, H = ReceivedArt.CertFormShortH;
+            foreach (var (name, y, h, at) in new[] { ("PaperTop", 0f, Y0, 0f), ("PaperBottom", Y1, ReceivedArt.CertFormH - Y1, Y0) })
+            {
+                var part = Ui.ArtPart(ReceivedArt.CertForm, 0, (int)y, (int)ReceivedArt.CertFormW, (int)h);
+                if (part != null) Ui.Picture(card, name, 0f, 1f - (at + h) / H, 1f, 1f - at / H, part).color = CertStageTint[stage];
+            }
+        }
 
         // 도장 글자: 낱말마다 한 줄 ("제1선별소" / "확인"). 칸보다 넓어도 낱말 중간에서 줄을 바꾸지 않음 (C239 통행증 · C252 소견서). 비교 값은 Inspector.Value라 그대로
         static void StampLines(Text t, string stamp)
@@ -579,13 +600,13 @@ namespace ProtocolSeoul.Game
         }
 
         // 그림의 도장(빨간 원 + 십자)을 같은 그림의 빈 종이 조각으로 덮음 (단계 색도 같이 곱함)
-        static void CertStampCover(Transform card, int stage)
+        static void CertStampCover(Transform card, int stage, float h = ReceivedArt.CertFormH)
         {
             var bl = ReceivedArt.CertFormBlank;
             var blank = Ui.ArtPart(ReceivedArt.CertForm, (int)bl.x, (int)bl.y, (int)(bl.z - bl.x), (int)(bl.w - bl.y));
             if (blank == null) return;
             var s = ReceivedArt.CertFormStamp;
-            var cv = ReceivedArt.CertFormBox(new Vector4(s.x - 4, s.y - 4, s.z + 4, s.w + 4));
+            var cv = ReceivedArt.CertFormBox(new Vector4(s.x - 4, s.y - 4, s.z + 4, s.w + 4), h);
             var img = Ui.Picture(card, "StampCover", cv.x, cv.y, cv.z, cv.w, blank);
             img.color = CertStageTint[stage];
         }
@@ -593,14 +614,17 @@ namespace ProtocolSeoul.Game
         void BuildCertForm(Transform t, Doc kind)
         {
             int stage = CertStage(kind);
-            bool detail = kind == Doc.Detail;
-            var src = detail ? Source.QuarantineDetail : Source.Quarantine;
-            var c = V.Cert; var d = V.Detail;
+            bool detail = kind != Doc.Cert, shortForm = CertShort(kind);
+            var src = kind == Doc.Deep ? Source.QuarantineDeep : detail ? Source.QuarantineDetail : Source.Quarantine;
+            var c = V.Cert; var d = kind == Doc.Deep ? V.Deep : V.Detail;
+            float formH = CertPaperH(kind);
             _docView.GetComponent<Image>().color = Color.clear;
             // 세로 그림이라 펼친 칸 높이에 맞춤 (가운데). 양옆 빈 곳 왼쪽에 안내 글
-            var card = Ui.Fit(t, "Card", 0.2f, 0.005f, 0.8f, 0.995f, ReceivedArt.CertFormW / ReceivedArt.CertFormH);
-            Ui.Picture(card, "Art", 0, 0, 1, 1, Ui.Art(ReceivedArt.CertForm)).color = CertStageTint[stage];
-            Vector4 B(float x0, float y0, float x1, float y1) => ReceivedArt.CertFormBox(new Vector4(x0, y0, x1, y1));
+            float half = 0.495f * formH / ReceivedArt.CertFormH; // 짧은 종이(C276)도 간이와 같은 배율
+            var card = Ui.Fit(t, "Card", 0.2f, 0.5f - half, 0.8f, 0.5f + half, ReceivedArt.CertFormW / formH);
+            if (shortForm) CertShortPaper(card, stage);
+            else Ui.Picture(card, "Art", 0, 0, 1, 1, Ui.Art(ReceivedArt.CertForm)).color = CertStageTint[stage];
+            Vector4 B(float x0, float y0, float x1, float y1) => ReceivedArt.CertFormBox(new Vector4(x0, y0, x1, y1), formH);
             // 제목 막대 (사진 옆): 단계 색으로 칠하고 흰 글자
             var tt = ReceivedArt.CertFormTitle;
             var tb = B(tt.x, tt.y, tt.z, tt.w);
@@ -686,14 +710,17 @@ namespace ProtocolSeoul.Game
             {
                 Row(0, "이름", Field.Name, d.Name);
                 Row(1, "생년월일", Field.BirthDate, birth);
-                Row(2, "채혈", Field.Blood, d.Blood);
-                Row(3, "폐활량", Field.Lung, d.Lung);
+                if (!shortForm)
+                {
+                    Row(2, "채혈", Field.Blood, d.Blood);
+                    Row(3, "폐활량", Field.Lung, d.Lung);
+                }
             }
             // 검사일: C226 (받은 QA 261222 버그 8) 혈압 아래 이름 없는 빈 줄(줄 5)에 넣음. 전에는 표 아래 서명줄 (서명줄은 비움)
-            Row(5, "검사일", Field.TestDate, Fmt.Date(detail ? d.TestDate : c.TestDate));
+            Row(shortForm ? 2 : 5, "검사일", Field.TestDate, Fmt.Date(detail ? d.TestDate : c.TestDate));
             // 도장: 그림 도장은 빈 종이로 덮고, 도장이 있으면 도장 이미지(옅게) + 도장 글자 (위조 판정에 글자가 필요, C149 · C188과 같은 방식)
             string stampText = detail ? d.Stamp : c.Stamp;
-            CertStampCover(card, stage);
+            CertStampCover(card, stage, formH);
             var s = ReceivedArt.CertFormStamp;
             var sb2 = B(s.x, s.y, s.z, s.w);
             if (!string.IsNullOrEmpty(stampText)) AddStampArt(card, sb2.x, sb2.y, sb2.z, sb2.w, StampArtAlpha);
@@ -707,7 +734,7 @@ namespace ProtocolSeoul.Game
             cst.lineSpacing = Ui.Spacing(0.85f);
             cst.gameObject.AddComponent<Outline>().effectColor = StampTextEdge;
             // 안내: 소견서 왼쪽 빈 곳 (테이블 바탕 위 밝은 글자)
-            string hintText = detail ? $"오늘 {Fmt.Date(Day.Today)}\n검사날짜가 오늘이어야 유효\n폐잡음이 애매하면 청진기로 다시 검사" : CertHint;
+            string hintText = detail && !shortForm ? $"오늘 {Fmt.Date(Day.Today)}\n검사날짜가 오늘이어야 유효\n폐잡음이 애매하면 청진기로 다시 검사" : CertHint;
             var hint = Ui.Shrink(Ui.Label(t, "Hint", 0.01f, 0.02f, 0.245f, 0.6f, hintText, 22, Ui.Light, TextAnchor.LowerLeft), 20);
             hint.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
         }
@@ -726,7 +753,7 @@ namespace ProtocolSeoul.Game
         string CertLevelText(int level, QuarantineCert c)
         {
             if (level == 0 && Day.HasVitals) return VitalsText(c, " · ");
-            if (level == 1 && Day.HasDetail) return "별지 (서울지역 외 사람)";
+            if (level == 1 && Day.HasDetail || level == 2 && Day.HasDeep) return "별지";
             return "(준비 중)";
         }
 

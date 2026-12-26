@@ -25,13 +25,7 @@ namespace ProtocolSeoul.EditorTools
         public static void Setup()
         {
             // 1) 하루 설정 — 이미 있으면 건드리지 않음 (기획이 바꾼 값 보존)
-            Directory.CreateDirectory(DaysDir);
-            foreach (var day in DayConfig.Defaults())
-            {
-                string path = $"{DaysDir}/Day{day.Day}.asset";
-                if (AssetDatabase.LoadAssetAtPath<DayConfig>(path) == null) AssetDatabase.CreateAsset(day, path);
-            }
-            AssetDatabase.SaveAssets();
+            AddMissingDays();
 
             // 2) 검문소 장면
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -69,7 +63,26 @@ namespace ProtocolSeoul.EditorTools
             BuildWindows();
         }
 
-        // C207: 기획 확정으로 일차 규칙이 바뀌었을 때 Resources/Days/Day1~10.asset을 DayConfig.Defaults() 값으로 덮어씀 (에셋 파일 이름 · guid 그대로)
+        // C276: 없는 일차 에셋만 새로 만듦 (있는 에셋은 그대로)
+        // 배치: -executeMethod ProtocolSeoul.EditorTools.ProjectSetup.AddMissingDaysAndBuild
+        public static void AddMissingDays()
+        {
+            Directory.CreateDirectory(DaysDir);
+            foreach (var day in DayConfig.Defaults())
+            {
+                string path = $"{DaysDir}/Day{day.Day}.asset";
+                if (AssetDatabase.LoadAssetAtPath<DayConfig>(path) == null) AssetDatabase.CreateAsset(day, path);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        public static void AddMissingDaysAndBuild()
+        {
+            AddMissingDays();
+            BuildWindows();
+        }
+
+        // C207: 기획 확정으로 일차 규칙이 바뀌었을 때 Resources/Days/Day1~15.asset을 DayConfig.Defaults() 값으로 덮어씀 (에셋 파일 이름 · guid 그대로)
         // 메뉴: Protocol Seoul > Reset Days From Code / 배치: -executeMethod ProtocolSeoul.EditorTools.ProjectSetup.ResetDaysAndBuild
         [MenuItem("Protocol Seoul/Reset Days From Code")]
         public static void ResetDays()

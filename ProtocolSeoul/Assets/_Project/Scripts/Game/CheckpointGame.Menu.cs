@@ -175,7 +175,7 @@ namespace ProtocolSeoul.Game
             // C149: 한 줄 5개씩 (1~5 · 6~10일차). 10개를 한 줄에 두면 버튼 폭이 좁아 "10일차" 글자가 작아짐
             int n = _days.Count, cols = Mathf.Min(n, 5), lines = (n + cols - 1) / cols;
             float gap = 0.025f, x0 = 0.06f, w = (0.88f - gap * (cols - 1)) / cols;
-            float rowH = 0.15f, rowGap = 0.03f, top = 0.8f;
+            float rowH = lines > 2 ? 0.12f : 0.15f, rowGap = lines > 2 ? 0.02f : 0.03f, top = 0.8f; // C276: 15일차까지 세 줄 → 아래 저장 안내 자리
             for (int i = 0; i < n; i++)
             {
                 int k = i;
@@ -207,6 +207,7 @@ namespace ProtocolSeoul.Game
             _runTotal = 0;
             _jinChoice = null; _kangChoice = null; _kangSuicide = false;
             _w2 = new Week2State();
+            _ai = new AiUse(); // C277
             ClearBooth();
             _introDirect = true; // C229: 바로 들어온 날 → 하루 시작 창에 그날 규칙 전체
             ShowDayIntro();
@@ -272,6 +273,7 @@ namespace ProtocolSeoul.Game
                 KangChoice = _kangChoice.HasValue ? (int)_kangChoice.Value : -1,
                 KangSuicide = _kangSuicide,
                 Week2 = _w2.Clone(),
+                Ai = _ai.Clone(),
             };
             if (inDay)
             {
@@ -467,6 +469,7 @@ namespace ProtocolSeoul.Game
             _runTotal = s.RunTotal;
             _kangSuicide = s.KangSuicide;
             _w2 = s.Week2 != null ? s.Week2.Clone() : new Week2State();
+            _ai = s.Ai != null ? s.Ai.Clone() : new AiUse(); // C277
             if (!s.InDay)
             {
                 _jinChoice = s.JinChoice == "" ? null : s.JinChoice;
