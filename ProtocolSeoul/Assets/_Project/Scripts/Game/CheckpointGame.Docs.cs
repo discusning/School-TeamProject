@@ -57,8 +57,11 @@ namespace ProtocolSeoul.Game
                 card.image.color = CertStageTint[stage];
                 Destroy(card.GetComponentInChildren<Text>().gameObject);
                 // C234: 제목 막대가 작아(화면 약 80×10px) "간이 검역 소견서"가 7px로 줄던 것 → 작은 소견서 막대에는 단계 이름("간이" · "정밀" · "심층")만 20px 기준 이상 (픽셀 글꼴 24px).
-                //   막대를 그림 제목 칸(y 323~392)보다 위아래로 넓힘 (y 280~445, 사진 오른쪽 · 도장 왼쪽 · 표 위). 펼친 소견서 제목은 전체 이름 그대로
-                var tb = ReceivedArt.CertFormBox(new Vector4(355f, 280f, 728f, 445f));
+                //   C255 (12/24 사용자 "간이 글자 위치가 이상함"): 전에는 막대가 제목 칸의 왼쪽 2/3만 덮고 위로 밀려 뒤 회색 제목 칸이 삐져나옴
+                //   → 그림 제목 칸(x 363~913 · y 323~392)과 같은 폭으로 다 덮고, 높이는 도장 아래(y 305) ~ 표 위(y 466) 사이. 글자는 막대 한가운데
+                //   서류가 4장이라 종이가 더 작으면(정밀 소견서가 나오는 날) 글자 높이 24px은 남게 막대를 위아래로 조금 넓힘
+                float half = Mathf.Max(76f, 12f * ReceivedArt.CertFormW / Mathf.Max(1f, w * _tray.rect.width));
+                var tb = ReceivedArt.CertFormBox(new Vector4(ReceivedArt.CertFormTitle.x, 382f - half, ReceivedArt.CertFormTitle.z, 382f + half));
                 Ui.Box(card.transform, "TitleBar", tb.x, tb.y, tb.z, tb.w, CertStageBar[stage]).raycastTarget = false;
                 var ctt = Ui.Label(card.transform, "Title", tb.x, tb.y, tb.z, tb.w, CertStageNames[stage], 20, Color.white, TextAnchor.MiddleCenter);
                 ctt.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -139,20 +142,49 @@ namespace ProtocolSeoul.Game
 
         // 서류 끌어 옮기기 (4차 회의 261124 안건 2 "서류 드래그 이동 채택", C114): 누른 채 끌면 서류 검토 칸 안에서 옮겨지고 놓은 자리에 남음.
         //   짧게 누르면 지금처럼 확대. 내려오는 중 · 스토리 대사 중 · 겹친 창(정산 등) · 서류 확대 중에는 안 끌림. 새 방문자가 오면 칸을 새로 만들어 다시 위에서 내려옴
-        // 집은 모습: 끄는 동안 GrabScale배 확대 (지금 서류 그림 그대로). 집기 그림 파일이 UI 폴더에 있으면 그 그림으로 바뀜
-        //   이름 (Art/UI/Resources/UI): doc_grab_pass · doc_grab_cert · doc_grab_permit (서류별), 없으면 doc_grab (모든 서류 공통). 확대 배율은 가정
+        // 집은 모습: 끄는 동안 GrabScale배 확대. C255 (12/24 사용자 "이동 상태가 테이블 UI와 아예 다름"): 서류 4종 모두 탁자 위 그림 그대로
+        //   (통행증 = pass_card · 소견서 = cert_form · 사유서 = 탁자 · 펼침과 같은 1.42 종이). 받은 집기 그림 doc_grab_pass · cert · permit 은 안 씀 (파일은 남김)
         const float GrabScale = 1.15f;
         static string GrabKey(Doc d) => d switch { Doc.Pass => "pass", Doc.Cert => "cert", Doc.Detail => "detail", _ => "permit" };
 
         void AddDocDrag(GameObject handle, RectTransform target, Doc kind)
         {
+            var hb = handle.GetComponent<Button>();
+            if (hb != null)
+            {
+                // C258: 마우스를 대거나 눌러도 종이 색 그대로 (소견서 단계 색 유지). 올림 표시는 종이 바깥선을 따라 그린 노란 테두리만
+                var cb = hb.colors; cb.highlightedColor = cb.pressedColor = cb.selectedColor = Color.white; hb.colors = cb;
+                var hs = handle.AddComponent<HoverShow>();
+                hs.Line = PaperLine(handle.transform, target, kind);
+                hs.Show(false);
+            }
             var d = handle.AddComponent<DragMove>();
             d.Target = target;
             d.Bounds = _desk; // C188 (4차 회의 버그 3): 서류 검토 칸 전체. 전에는 Tray(칸 아래 90%)까지만이라 위 10%가 투명 벽처럼 막힘
             d.GrabScale = GrabScale;
-            d.GrabArt = new[] { "doc_grab_" + GrabKey(kind), "doc_grab" };
             d.CanDrag = () => _dropCo == null && _overlay == null && !DocOpen && !TalkBlocked();
             d.Dropped = () => Play(_tick);
+        }
+
+        // C258 (11/22 UI 제작 요청 "마우스 오버"): 작은 서류의 노란 바깥선. 받은 종이 그림은 그 그림에서 딴 윤곽 (pass_card_line · cert_form_line, 둘레 여백 12px 포함),
+        //   사유서처럼 코드로 그린 네모 종이는 종이 바깥에 붙는 선 4개. 화면에서 약 4px
+        const float PaperLineW = 4f, PaperLinePad = 12f;
+        static readonly Color PaperLineColor = new Color32(255, 236, 130, 255); // 그림 윤곽 · 온도계 윤곽과 같은 노랑
+        static GameObject PaperLine(Transform card, RectTransform target, Doc kind)
+        {
+            var parent = card == target ? card : card.parent; // 종이 그림과 같은 칸 (끌 때 함께 커짐)
+            var img = card.GetComponent<Image>();
+            string paper = img != null && img.sprite != null ? img.sprite.texture.name : null;
+            var art = paper == "pass_card" || paper == ReceivedArt.CertForm ? Ui.Art(paper + "_line") : null;
+            if (art != null)
+            {
+                float px = PaperLinePad / (art.rect.width - 2f * PaperLinePad), py = PaperLinePad / (art.rect.height - 2f * PaperLinePad);
+                return Ui.Picture(parent, "HoverLine", -px, -py, 1f + px, 1f + py, art).gameObject;
+            }
+            var f = Ui.LineFrame(parent, "HoverLine", PaperLineW, PaperLineColor);
+            var r = (RectTransform)f.transform;
+            r.offsetMin = new Vector2(-PaperLineW, -PaperLineW); r.offsetMax = new Vector2(PaperLineW, PaperLineW);
+            return f;
         }
 
         IEnumerator DropDocs(List<RectTransform> docs)
@@ -195,7 +227,7 @@ namespace ProtocolSeoul.Game
         // 확대된 서류 다시 클릭: 작은 서류 자리로 줄어드는 움직임 뒤 닫힘 (커질 때의 반대)
         void ShrinkDoc()
         {
-            if (_overlay != null || _talking || !DocOpen || _docHome.HasValue) return;
+            if (_overlay != null || _talking || Measuring || !DocOpen || _docHome.HasValue) return;
             if (_tab < 0 || _tab >= _smallDocs.Count) { CloseDoc(); Play(_tick); return; }
             if (_zoomCo != null) StopCoroutine(_zoomCo);
             _zoomCo = StartCoroutine(ShrinkTo(_smallDocs[_tab]));
@@ -286,6 +318,7 @@ namespace ProtocolSeoul.Game
         void RebuildDoc()
         {
             RebuildDocCells();
+            if (_rulePick != null) MarkRuleTargets(); // C255: 고른 매뉴얼 항목의 대상 칸을 새 칸에 다시 칠함
             if (_pickA == null || !IsDocSrc(_pickA.Src)) return;
             var again = _cells.FirstOrDefault(c => c.Src == _pickA.Src && c.Field == _pickA.Field);
             if (again == null) return;
@@ -353,10 +386,9 @@ namespace ProtocolSeoul.Game
                 //   "제1선별소"(5글자 · 20px = 약 100px)도 원 안 칸(약 80px)보다 넓어 글자 칸을 도장 칸 가로 전체로 넓히고 줄은 낱말에서만 바뀌게 (가로 넘침 허용)
                 if (!string.IsNullOrEmpty(p.Stamp))
                 {
-                    stv.text = p.Stamp.Replace(' ', '\n');
+                    StampLines(stv, p.Stamp);
                     stv.lineSpacing = Ui.Spacing(0.85f);
                     sr.anchorMin = new Vector2(0f, 0.1f); sr.anchorMax = new Vector2(1f, 0.9f);
-                    stv.horizontalOverflow = HorizontalWrapMode.Overflow;
                 }
                 stv.gameObject.AddComponent<Outline>().effectColor = StampTextEdge; // C188: 도장 그림 위에서도 글자가 읽히게
             }
@@ -498,6 +530,7 @@ namespace ProtocolSeoul.Game
                 csr.anchorMin = new Vector2(0.03f, 0.1f); csr.anchorMax = new Vector2(0.97f, 0.9f); // C164: 17px → 원 안 글자 칸 넓혀 20px 이상
                 cst.alignment = TextAnchor.MiddleCenter;
                 cst.fontSize = cst.resizeTextMaxSize = Ui.Size(26); cst.resizeTextMinSize = 20;
+                StampLines(cst, c.Stamp);
                 cst.lineSpacing = Ui.Spacing(0.85f);
                 cst.color = new Color(0.6f, 0.08f, 0.06f);
                 cst.gameObject.AddComponent<Outline>().effectColor = StampTextEdge; // C188: 도장 그림 위에서도 글자가 읽히게
@@ -537,6 +570,13 @@ namespace ProtocolSeoul.Game
         static string CertTitle(int stage) => CertStageNames[stage] + " 검역 소견서";
         int _certStageOverride = -1; // 확인 실행 -certstage 0~2: 펼친 · 작은 소견서의 단계 색 · 제목만 바꿈 (정밀은 3주차~, 심층 서류는 아직 없음 → 색 확인용)
         int CertStage(Doc kind) => _certStageOverride >= 0 ? Mathf.Clamp(_certStageOverride, 0, 2) : kind == Doc.Detail ? 1 : 0;
+
+        // 도장 글자: 낱말마다 한 줄 ("제1선별소" / "확인"). 칸보다 넓어도 낱말 중간에서 줄을 바꾸지 않음 (C239 통행증 · C252 소견서). 비교 값은 Inspector.Value라 그대로
+        static void StampLines(Text t, string stamp)
+        {
+            t.text = (stamp ?? "").Replace(' ', '\n');
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        }
 
         // 그림의 도장(빨간 원 + 십자)을 같은 그림의 빈 종이 조각으로 덮음 (단계 색도 같이 곱함)
         static void CertStampCover(Transform card, int stage)
@@ -604,7 +644,7 @@ namespace ProtocolSeoul.Game
                 {
                     var vb = RowBox(i);
                     var box = Ui.Rect(card, "Row" + i, vb.x, vb.y, vb.z, vb.w);
-                    Value(box, "Value", 0.06f, 0.98f, value, Ui.Ink * 2.2f, TextAnchor.MiddleLeft);
+                    if (value != null) Value(box, "Value", 0.06f, 0.98f, value, Ui.Ink, TextAnchor.MiddleLeft); // C242: 판정 전 값도 열린 값과 같은 글자색
                     return box;
                 }
                 var cell = RowCell(i, f.Value);
@@ -612,29 +652,20 @@ namespace ProtocolSeoul.Game
                 return cell.Bg.transform;
             }
             string birth = V.Pass != null ? Fmt.Date(V.Pass.BirthDate) : "";
-            const string SoonText = "(준비 중)";
             if (!detail)
             {
                 Row(0, "이름", Field.Name, c.Name);
                 Row(1, "생년월일", Field.BirthDate, birth);
-                if (Day.HasPulse) Row(2, "맥박", Field.Pulse, Fmt.Pulse(c.Pulse)); else Row(2, "맥박", null, SoonText);
-                if (Day.HasTemp) Row(3, "체온", Field.Temp, Fmt.Temp(c.TempX10)); else Row(3, "체온", null, SoonText);
+                // C242 (2026-12-22 사용자): 판정을 시작하기 전 날에도 "(준비 중)" 대신 숫자를 보임. 칸(Field)이 없어 검사 모드로 고를 수 없음 (맥박 9 · 체온 7 · 혈압 10일차~ 고를 수 있음)
+                Row(2, "맥박", Day.HasPulse ? Field.Pulse : (Field?)null, Fmt.Pulse(c.Pulse));
+                Row(3, "체온", Day.HasTemp ? Field.Temp : (Field?)null, Fmt.Temp(c.TempX10));
                 // 혈압: 두 막대 (수축기 / 이완기). 칸은 혈압 하나 (판정은 수축기)
-                if (Day.HasBp)
                 {
-                    var bp = Row(4, "혈압", Field.BloodPressure, null);
+                    var bp = Row(4, "혈압", Day.HasBp ? Field.BloodPressure : (Field?)null, null);
                     float vx0 = ReceivedArt.CertFormValueX0 + 8, vw = ReceivedArt.CertFormValueX1 - vx0;
                     Vector2 b1 = ReceivedArt.CertFormBp1, b2 = ReceivedArt.CertFormBp2;
                     Value(bp, "Value", (b1.x - vx0) / vw, (b1.y - vx0) / vw, c.Systolic > 0 ? c.Systolic.ToString() : "-", Ui.Ink, TextAnchor.MiddleCenter);
                     Value(bp, "Value2", (b2.x - vx0) / vw, (b2.y - vx0) / vw, c.Diastolic > 0 ? c.Diastolic.ToString() : "-", Ui.Ink, TextAnchor.MiddleCenter);
-                }
-                else
-                {
-                    Row(4, "혈압", null, SoonText);
-                    // C226 (받은 QA 261222 버그 8): 잠긴 혈압 "(준비 중)" 뒤에 그림의 두 막대 사이 "/"가 남음 → 같은 줄 오른쪽 빈 종이 조각으로 덮음
-                    var paper = Ui.ArtPart(ReceivedArt.CertForm, 850, 848, 47, 60);
-                    var sc = B(598, 848, 645, 908);
-                    if (paper != null) { var img = Ui.Picture(card, "BpSlashCover", sc.x, sc.y, sc.z, sc.w, paper); img.color = CertStageTint[stage]; img.raycastTarget = false; img.transform.SetSiblingIndex(1); }
                 }
                 // 결과: 정상 · 위험 네모 (음성 = 정상에 V)
                 {
@@ -668,7 +699,11 @@ namespace ProtocolSeoul.Game
             if (!string.IsNullOrEmpty(stampText)) AddStampArt(card, sb2.x, sb2.y, sb2.z, sb2.w, StampArtAlpha);
             var stb = B(s.x - 30, s.y + 5, Mathf.Min(s.z + 22, 967f), s.w - 5);
             var stampCell = MakeCell(card, stb.x, stb.y, stb.z, stb.w, src, Field.Stamp, null, new Color(1f, 1f, 1f, 0f), Ui.Ink, out _);
-            var cst = Ui.Shrink(Ui.Label(stampCell.Bg.transform, "Value", 0f, 0f, 1f, 1f, stampText ?? "", 24, new Color(0.6f, 0.08f, 0.06f), TextAnchor.MiddleCenter), 20);
+            var cst = Ui.Shrink(Ui.Label(stampCell.Bg.transform, "Value", 0f, 0f, 1f, 1f, stampText ?? "", 20, new Color(0.6f, 0.08f, 0.06f), TextAnchor.MiddleCenter), 20);
+            // C252 (C249 QA): "제1선별 / 소 확인"처럼 낱말 중간에서 줄이 바뀜 → 통행증 도장과 같게 낱말 두 줄. 24px면 "제1선별소"가 종이 테두리에 닿아 20px 고정
+            cst.resizeTextForBestFit = false; cst.fontSize = 20;
+            cst.verticalOverflow = VerticalWrapMode.Overflow;
+            StampLines(cst, stampText);
             cst.lineSpacing = Ui.Spacing(0.85f);
             cst.gameObject.AddComponent<Outline>().effectColor = StampTextEdge;
             // 안내: 소견서 왼쪽 빈 곳 (테이블 바탕 위 밝은 글자)
@@ -682,9 +717,9 @@ namespace ProtocolSeoul.Game
             ? $"오늘 {Fmt.Date(Day.Today)}\n오늘 검사한 소견서만 유효"
             : $"오늘 {Fmt.Date(Day.Today)}\n검사일 {Rules.QuarantineValidDays}일 이내만 유효";
 
-        // 간이 칸 맥박 · 혈압 값. C207 (초안 6-1): 맥박 9일차~ · 혈압 10일차~ → 그 전에는 "(준비 중)" (체온 7일차~는 소견서 셋째 줄)
+        // 간이 칸 맥박 · 혈압 값. C242: 판정 전 날(맥박 9일차 · 혈압 10일차 전)에도 값을 보임 (전에는 "(준비 중)")
         string VitalsText(QuarantineCert c, string sep) =>
-            $"맥박 {(Day.HasPulse ? Fmt.Pulse(c.Pulse) : "(준비 중)")}{sep}혈압 {(Day.HasBp ? c.BloodPressure : "(준비 중)")}";
+            $"맥박 {Fmt.Pulse(c.Pulse)}{sep}혈압 {c.BloodPressure}";
 
         // 검역 소견서 오른쪽 칸 (간이 · 정밀 · 심층). 간이 칸 = 맥박 · 혈압 값 (체온이 나오는 7일차~ 열림, C207).
         // 10일차~ 정밀 칸 = 별지 안내. 그 밖은 전처럼 "(준비 중)"

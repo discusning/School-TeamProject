@@ -16,6 +16,14 @@ namespace ProtocolSeoul
             "통행증 여기 있습니다.", "강남 쪽 배급소에 가야 해요.", "오늘 안에 들어가야 합니다.", "선별소에서 바로 왔어요.",
             "가족이 안에서 기다리고 있어요.", "줄이 너무 길었네요… 여기요.", "검사는 다 받았습니다.", "빨리 좀 부탁드려요.",
         };
+        // C250 (받은 QA 261222 윤신재 버그 2): 통행증을 안 낸 방문자는 통행증을 낸다는 말을 하지 않음 → 같은 목록의 다른 말로 바꿈.
+        //   난수는 전과 같이 한 번만 뽑음 → 같은 seed의 방문자 · 오류 순서가 전과 같음
+        public static bool HandsOverPass(string line) => line != null && (line.Contains("여기 있습니다") || line.Contains("여기. 있습니다") || line.Contains("여기요"));
+        static string LineAt(int i, bool passMissing)
+        {
+            while (passMissing && HandsOverPass(Lines[i])) i = (i + 2) % Lines.Length;
+            return Lines[i];
+        }
         static readonly string[] OutsiderLines = { "안녕하세요. 저는 이 구역 주민입니다.", "통행증. 여기. 있습니다.", "들여보내 주세요. 집에… 가야 해요." };
         static readonly string[] Strangers = { "백도현", "남궁별", "마서진", "탁지후", "여은솔", "편하람" };
         // 3일차~ 말한 목적지 · 사유서 목적지 (목적지 이름은 가정)
@@ -26,6 +34,14 @@ namespace ProtocolSeoul
 
         // C239 확인 실행 전용: 켜면 온도계 날 발열 방문자 최소 1명 보장을 끔 (고치기 전과 비교). 게임에서는 늘 꺼짐(false)
         public static bool NoFeverFloor;
+
+        // C250 (받은 QA 261222 윤신재 결정 4): 새 게임마다 방문자 seed를 새로 뽑음 (0~65535, 지금 seed와 다른 값)
+        public static int NewSeed(int old)
+        {
+            int s;
+            do s = Guid.NewGuid().GetHashCode() & 0xffff; while (s == old);
+            return s;
+        }
 
         public VisitorGenerator(ResidentDatabase db, int seed) { _db = db; _rng = new Random(seed); }
 
@@ -170,6 +186,7 @@ namespace ProtocolSeoul
                     v.Cert.Diastolic = _rng.Next(Week2Temp.DiaMin, Week2Temp.DiaMax + 1);
                 }
             }
+            else if (v.Cert != null) CalmVitals(v);
             // 10일차~ 서울지역 외 사람은 정밀 검역 소견서도 냄
             if (day.HasDetail && !ResidentDatabase.IsSeoul(r.Address))
                 v.Detail = new DetailCert { Name = r.Name, TestDate = day.Today, Blood = Week2Temp.BloodNormal, Lung = Week2Temp.LungNormal, Stamp = Rules.GenuineStamp };
@@ -186,6 +203,19 @@ namespace ProtocolSeoul
             return v;
         }
 
+        // C242 (2026-12-22 사용자): 간이 검사 판정이 없는 날(6일차)도 소견서에 정상 숫자를 보임 (전에는 "(준비 중)").
+        // _rng를 쓰지 않고 주민번호로 정함 → 같은 seed의 방문자 · 오류 순서가 전과 같음
+        static void CalmVitals(Visitor v)
+        {
+            int h = 17;
+            foreach (char ch in v.Pass.ResidentId) h = unchecked(h * 31 + ch);
+            var r = new Random(h);
+            v.BodyTempX10 = v.Cert.TempX10 = r.Next(Week2Temp.NormalMin, Week2Temp.NormalMax + 1);
+            v.Cert.Pulse = r.Next(Week2Temp.PulseMin, Week2Temp.PulseMax + 1);
+            v.Cert.Systolic = r.Next(Week2Temp.SysMin, Week2Temp.SysMax + 1);
+            v.Cert.Diastolic = r.Next(Week2Temp.DiaMin, Week2Temp.DiaMax + 1);
+        }
+
         // 첫마디: 1일차는 이름 · 나이를 말함, 3일차~는 목적지를 말함 (문장은 가정. 원문은 "나이를 물어보고", "방문자가 말한 목적지")
         string MakeLine(Visitor v)
         {
@@ -193,7 +223,7 @@ namespace ProtocolSeoul
             if (v.SaidName != null) parts.Add($"{v.SaidName}입니다.");
             if (v.SaidAge >= 0) parts.Add($"나이는 {v.SaidAge}살이에요.");
             if (v.SaidDest != null) parts.Add($"{v.SaidDest}에 가야 합니다.");
-            else parts.Add(Lines[_rng.Next(Lines.Length)]);
+            else parts.Add(LineAt(_rng.Next(Lines.Length), v.PassMissing));
             return string.Join(" ", parts);
         }
 

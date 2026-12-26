@@ -25,7 +25,7 @@ namespace ProtocolSeoul
         {
             var want = new HashSet<ErrorKind>(kinds);
             var one = UnityEngine.ScriptableObject.CreateInstance<DayConfig>();
-            one.Day = day.Day; one.Date = day.Date;
+            one.Day = day.Day;
             one.Thermometer = day.Thermometer && thermoUsed;
             one.Stethoscope = day.Stethoscope && stethoUsed;
             one.Rules = day.Rules.Where(want.Contains).ToList();
@@ -63,7 +63,7 @@ namespace ProtocolSeoul
             ErrorKind.SpokenNameMismatch => "말한 이름이 임시통행증과 다르다",
             ErrorKind.NotSeoul => "주소가 서울과 다르다",
             ErrorKind.CriminalRecord => "DB에 범죄 기록이 있다",
-            ErrorKind.CriminalViolent => "범죄 DB에 폭력 행동 기록이 있다",
+            ErrorKind.CriminalViolent => "방문자가 위협하는 말을 했다",
             ErrorKind.QuarantineExpired => "검역 소견서 검사일이 지났다",
             ErrorKind.CertNameMismatch => "검역 소견서 이름이 DB와 다르다",
             ErrorKind.CertNotToday => "검역 소견서 검사일이 오늘과 다르다",

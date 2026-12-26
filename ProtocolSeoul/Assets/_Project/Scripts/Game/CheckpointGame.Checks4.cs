@@ -12,8 +12,8 @@ namespace ProtocolSeoul.Game
     // 확인 실행 4: C226 받은 QA(261222 윤신재) 바로 수정 확인 (-qafixcheck <폴더>)
     //   장면 (일차 · 이름): 4 manual (사유서 이름 줄) · 4 kang (강00 대사 · 로그 이름) · 2 nopass (통행증 없는 방문자 로그 이름) ·
     //   8 intro · 9 intro (하루 시작 문구) · 1 intro (날짜 " · ") · 1 newgame (새 게임 → 일차 선택 뒤 비움) · 8 toolbox (청진기 뺌) ·
-    //   6 cert · 9 cert (소견서 빈 줄 · "/" · 사진 · 맥박 단위) · 2 settle (판정 띠 · 정산 괄호)
-    //   -day N 으로 그 일차 장면만, -visitor K 로 그 일차 K번째 방문자 (cert · nopass · settle 띠), -stay 로 창을 남김
+    //   6~10 cert (소견서 빈 줄 · 사진 · 맥박 · 체온 · 혈압 숫자) · 2 settle (판정 띠 · 정산 괄호)
+    //   -day N 으로 그 일차 장면만, -visitor K 로 그 일차 K번째 방문자 (cert · nopass · settle 띠 · newgame), -stay 로 창을 남김
     public partial class CheckpointGame
     {
         IEnumerator QaFixCheckRun(string dir)
@@ -120,7 +120,7 @@ namespace ProtocolSeoul.Game
                 var tx = _overlay.GetComponentsInChildren<Text>(true).Where(t => !string.IsNullOrEmpty(t.text)).ToList();
                 string title = tx.FirstOrDefault(t => t.name == "Title")?.text, brief = tx.FirstOrDefault(t => t.name == "Brief")?.text;
                 log.AppendLine($"  제목 \"{title}\" / 안내 \"{brief?.Replace("\n", " / ")}\"");
-                ck.Expect(title == $"{Fmt.DayName(d)} · 2050.03.{d:00}" && _header.text == title, $"{d}일차 하루 시작 창 · 위쪽 날짜 \"{title}\" (하이픈 없음)");
+                ck.Expect(title == $"{Fmt.DayName(d)} · {Fmt.Date(GameCalendar.DateOf(d))}" && _header.text == title, $"{d}일차 하루 시작 창 · 위쪽 날짜 \"{title}\" (하이픈 없음)");
                 if (d == 8) ck.Expect(brief != null && brief.Contains("다시 재서 정상이면 통과 · 그대로면 거부 · 40.0 이상 사살") && !brief.Contains("정상온도"), "2주차 3일 온도계 설명 문구");
                 if (d == 9) ck.Expect(brief != null && brief.Contains("범죄DB에 처분 결과 칸 추가") && !brief.Contains("범죄DB 추가"), "2주차 4일 \"범죄DB에 처분 결과 칸 추가\"");
                 ck.Expect(Paren(brief) == 0, $"{d}일차 안내 글 괄호 {Paren(brief)}개");
@@ -141,9 +141,51 @@ namespace ProtocolSeoul.Game
                 yield return ck.Shot("새게임_일차선택_하루시작", 0.4f);
                 log.AppendLine($"  하루 시작 창 뒤: 얼굴 {_boothFace.childCount} · 대사 \"{_speech.text}\" · 서류 {_tray.childCount} · 로그 {_logContent.childCount} · 단말기 {_termContent.childCount} · 방문자 수 \"{_counter.text}\" · 시계 {_clock.text}");
                 ck.Expect(_boothFace.childCount == 0 && _speech.text == "" && _tray.childCount == 0 && _logContent.childCount == 0 && _termContent.childCount == 0 && _clock.text == ClockText(0), "새 게임 일차 선택 뒤 이전 판 얼굴 · 대사 · 서류 · 로그 · 단말기 없음, 시계 08:00");
-                StartDay(); StopTalk();
+                // C265: 전에는 서류가 1장 이상이어야 통과 → 첫 방문자가 통행증을 안 낸 seed(4242 박다은)에서 정상 동작인데 실패로 나옴.
+                //   지금: 낸 서류와 탁자 서류가 똑같아야 통과 (통행증을 냈으면 1장, 안 냈으면 0장. 1일차 서류는 통행증뿐).
+                //   이 seed의 첫 방문자를 본 뒤, 반대 경우(냄 ↔ 안 냄)가 첫 방문자인 seed로도 봄 → "서류가 다시 나옴"은 어느 seed로 켜도 늘 확인됨.
+                //   실제 게임처럼 걸어 들어오는 움직임을 켜고 봄. -visitor K면 그 방문자도
+                bool walkWas = _walkOn;
+                int seedWas = _seed;
+                _walkOn = true;
+                IEnumerator Booth(string who)
+                {
+                    int want = V.PassMissing ? 0 : 1;
+                    ck.Expect(V.PassMissing == (V.Planted == ErrorKind.PassMissing), $"{who} {V.Pass.Name}: 통행증 {(V.PassMissing ? "안 냄" : "냄")} = 심은 오류 {V.Planted}");
+                    yield return ck.Shot($"{who}_직후", 0.1f);
+                    yield return new WaitForSeconds(VisitorWalk.EnterTime + DropTime + 0.3f);
+                    var img = FaceView.LastTopImage;
+                    ck.Expect(_boothFace.childCount > 0 && img != null && img.sprite != null && img.color == Color.white && Mathf.Abs(FaceView.LastTop.anchoredPosition.x) < 1f && !_entering, $"{who} 얼굴 다시 나옴 (초상 {V.Face.Portrait} · 그림 {(img != null && img.sprite != null ? img.sprite.name : "없음")}, 제자리 · 원래 색)");
+                    var tray = Scr(_tray);
+                    int seen = _smallDocs.Count(d => d != null && d.gameObject.activeInHierarchy && tray.Contains(Scr(d).center));
+                    ck.Expect(_tray.childCount == want && seen == want && _docKinds.Count(x => x == Doc.Pass) == want, $"{who} 탁자 서류 {_tray.childCount}장 (보임 {seen}) = 낸 서류 {want}장");
+                    ck.Expect(_speech.text == V.Line && _logContent.childCount > 0 && _passBtn.interactable, $"{who} 대사 \"{_speech.text}\" · 로그 {_logContent.childCount} · 판정 버튼 켜짐 {_passBtn.interactable}");
+                    yield return ck.Shot($"{who}_들어온뒤", 0.1f);
+                }
+                StartDay();
                 yield return null;
-                ck.Expect(_boothFace.childCount > 0 && _tray.childCount > 0, "근무 시작 뒤 첫 방문자 얼굴 · 서류 다시 나옴");
+                bool firstMissing = V.PassMissing;
+                yield return Booth("첫방문자");
+                if (argVisitor >= 1 && argVisitor <= _visitors.Count) { Show(argVisitor - 1); yield return null; yield return Booth($"{argVisitor}번째방문자"); }
+                // 반대 경우: 다른 seed로 처음으로 → 새 게임 → 일차 선택 → 근무 시작
+                int other = Enumerable.Range(1, 500).Select(s => seedWas + s).FirstOrDefault(s => new VisitorGenerator(_db, s * 31 + 1).GenerateDay(_days[0])[0].PassMissing != firstMissing);
+                ck.Expect(other != 0, $"첫 방문자가 통행증을 {(firstMissing ? "낸" : "안 낸")} seed {other}");
+                if (other != 0)
+                {
+                    GoHome();
+                    ShowStartScreen(true);
+                    _seed = other;
+                    ChooseDay(0);
+                    yield return null;
+                    ck.Expect(_boothFace.childCount == 0 && _tray.childCount == 0, $"seed {other} 하루 시작 창 뒤 얼굴 · 서류 없음");
+                    StartDay();
+                    yield return null;
+                    ck.Expect(V.PassMissing != firstMissing, $"seed {other} 첫 방문자 {V.Pass.Name} 통행증 {(V.PassMissing ? "안 냄" : "냄")}");
+                    yield return Booth("다른seed_첫방문자");
+                }
+                StopTalk(); StopWalk();
+                _walkOn = walkWas;
+                _seed = seedWas;
             }
 
             // ⑥ 버그 8: 2주차 3일 소품 상자에서 청진기 뺌
@@ -160,8 +202,8 @@ namespace ProtocolSeoul.Game
                 CloseToolBox();
             }
 
-            // ⑦ 버그 8 · 글자: 소견서 (2주차 1일 = 맥박 · 혈압 잠김 / 2주차 4일 = 맥박 열림, 혈압 잠김)
-            foreach (int d in new[] { 6, 9 })
+            // ⑦ 버그 8 · 글자: 소견서. C242: 2주차 1~5일 모두, 판정 전 맥박 · 체온 · 혈압도 숫자 (고를 수 있는 칸은 체온 7 · 맥박 9 · 혈압 10일차~)
+            foreach (int d in new[] { 6, 7, 8, 9, 10 })
             {
                 if (!On(d)) continue;
                 log.AppendLine($"── ⑦ {Fmt.DayName(d)} 검역 소견서");
@@ -182,8 +224,23 @@ namespace ProtocolSeoul.Game
                 log.AppendLine($"  글자: {string.Join(" / ", texts.Select(t => t.text.Replace("\n", " ")))}");
                 ck.Expect(Label(5) == "검사일" && texts.Any(t => t.text == Fmt.Date(V.Cert.TestDate)), $"혈압 아래 줄 5 = 검사일 ({Fmt.Date(V.Cert.TestDate)}), 이름 없는 빈 줄 없음");
                 ck.Expect((card?.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == "Photo")?.childCount ?? 0) > 0, "사진 칸에 방문자 사진 (그림자 아님)");
-                ck.Expect(Day.HasBp || names.Contains("BpSlashCover"), $"혈압 잠김 {!Day.HasBp} → \"/\" 덮개 {names.Contains("BpSlashCover")}");
-                if (Day.HasPulse) ck.Expect(texts.Any(t => t.text == Fmt.Pulse(V.Cert.Pulse)) && (V.Cert.Pulse <= 0 || Fmt.Pulse(V.Cert.Pulse).EndsWith("회/분")), $"맥박 값 \"{Fmt.Pulse(V.Cert.Pulse)}\" 단위 있음");
+                {
+                    var q = V.Cert;
+                    string RowText(int i, Field f, string name = "Value")
+                    {
+                        var cell = _cells.FirstOrDefault(c => c.Src == Source.Quarantine && c.Field == f);
+                        var row = cell != null ? cell.Bg.transform : card?.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == "Row" + i); // 판정 전 줄 (Card 안쪽 칸 아래에 있음)
+                        return row?.Find(name)?.GetComponent<Text>()?.text;
+                    }
+                    string p = RowText(2, Field.Pulse), t = RowText(3, Field.Temp), b1 = RowText(4, Field.BloodPressure), b2 = RowText(4, Field.BloodPressure, "Value2");
+                    bool Can(Field f) => _cells.Any(c => c.Src == Source.Quarantine && c.Field == f);
+                    ck.Expect(!texts.Any(x => x.text.Contains("준비 중")) && !names.Contains("BpSlashCover"), "소견서 \"(준비 중)\" 0 · 혈압 \"/\" 덮개 없음");
+                    ck.Expect(p == Fmt.Pulse(q.Pulse) && (q.Pulse <= 0 || p.EndsWith("회/분")), $"맥박 \"{p}\"");
+                    ck.Expect(t == Fmt.Temp(q.TempX10), $"체온 \"{t}\"");
+                    ck.Expect(b1 == (q.Systolic > 0 ? q.Systolic.ToString() : "-") && b2 == (q.Diastolic > 0 ? q.Diastolic.ToString() : "-"), $"혈압 두 막대 \"{b1}\" / \"{b2}\"");
+                    ck.Expect(Can(Field.Temp) == (d >= 7) && Can(Field.Pulse) == (d >= 9) && Can(Field.BloodPressure) == (d >= 10), $"고를 수 있는 칸: 체온 {Can(Field.Temp)} · 맥박 {Can(Field.Pulse)} · 혈압 {Can(Field.BloodPressure)}");
+                    ck.Expect((d >= 7 || Rules.TempNormal(q.TempX10)) && (d >= 9 || Rules.PulseVerdict(q.Pulse) == Verdict.Pass) && (d >= 10 || Rules.BpVerdict(q.Systolic) == Verdict.Pass), "판정 전 값은 통과 범위");
+                }
                 ck.Expect(!texts.Any(t => t.text.Contains("검역소견서")), "소견서 글자 띄어쓰기 \"검역 소견서\"");
                 ck.Fonts($"{d}일차 검역 소견서", _docView);
                 CloseDoc();

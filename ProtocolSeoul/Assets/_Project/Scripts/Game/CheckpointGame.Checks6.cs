@@ -135,7 +135,7 @@ namespace ProtocolSeoul.Game
                     if (_boxArea.gameObject.activeSelf) { OpenToolBox(); yield return null; Scan("소품 상자"); if (d == 8) yield return ck.Shot($"hint_day{d}_toolbox"); CloseToolBox(); }
                     SetInspect(true); Scan("검사 모드"); SetInspect(false);
                     _termTab = 1; RebuildTerminal(); yield return null;
-                    if (_ruleItems.Count > 0) { PickRule(_ruleItems[0]); yield return null; Scan("매뉴얼 항목 고름"); if (d == 8) yield return ck.Shot($"hint_day{d}_rulepick"); ClearRulePick(); }
+                    if (_ruleItems.Count > 0) { SetInspect(true); PickRule(_ruleItems[0]); yield return null; Scan("매뉴얼 항목 고름"); if (d == 8) yield return ck.Shot($"hint_day{d}_rulepick"); SetInspect(false); }
                     total += found.Count;
                     log.AppendLine($"  {Fmt.DayName(d)}: \"클릭\" 글 {found.Count}개{(found.Count > 0 ? " — " + string.Join(" | ", found) : "")}");
                 }
@@ -150,7 +150,7 @@ namespace ProtocolSeoul.Game
                 ShowAt(Pick(v => true));
                 string line = V.Line;
                 float hold = SpeechHold(line), t0 = Time.time;
-                log.AppendLine($"── ③ 첫마디 말풍선 ({Day.DayLabel} {_vi + 1}번째 {Who(V)}) \"{line}\" {line.Length}자 → {hold:0.0}초 뒤 사라짐 (글자당 {SpeechPerChar}초, {SpeechMin}~{SpeechMax}초 × 대사 속도 {GameSettings.TalkScale})");
+                log.AppendLine($"── ③ 첫마디 말풍선 ({Day.DayLabel} {_vi + 1}번째 {Who(V)}) \"{line}\" {line.Length}자 → {hold:0.0}초 뒤 사라짐 (글자당 {SpeechPerChar}초, {SpeechMin}~{SpeechMax}초 × 말풍선 속도 {GameSettings.TalkScale})");
                 yield return new WaitForSeconds(0.5f);
                 bool shown = _bubble.activeInHierarchy && _speech.text == line;
                 yield return ck.Shot("speech_0.5s");

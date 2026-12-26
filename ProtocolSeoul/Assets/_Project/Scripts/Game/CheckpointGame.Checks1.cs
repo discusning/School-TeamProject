@@ -22,7 +22,7 @@ namespace ProtocolSeoul.Game
         {
             Directory.CreateDirectory(dir);
             var log = new StringBuilder();
-            _seed = PickShotSeed();
+            _fixedSeed = _seed = PickShotSeed();
             log.AppendLine($"seed {_seed}");
             int n = 0;
             IEnumerator Shot(string name)
@@ -1206,7 +1206,6 @@ namespace ProtocolSeoul.Game
             Vector2 Scr(int i) { var r = Btn(i).image.rectTransform; return RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center)); }
             DragMove Dm(int i) => Btn(i).GetComponent<DragMove>();
             string Pos(int i) => $"{_smallDocs[i].anchoredPosition.x:0},{_smallDocs[i].anchoredPosition.y:0}";
-            int Shown(int i) => Btn(i).transform.Cast<Transform>().Count(c => c.gameObject.activeSelf);
             Vector2 step = new(Screen.width * 0.12f, -Screen.height * 0.12f);
             Vector2 a;
 
@@ -1254,7 +1253,9 @@ namespace ProtocolSeoul.Game
                     }
                     return (hidden, string.Join(" · ", parts));
                 }
-                bool UnderHidden() => !_tray.gameObject.activeInHierarchy; // C211: 온도계 · 청진기는 서류 아래가 아니라 테이블 위 상자 안
+                // C252: 기준을 C235에 맞춤 — 서류를 열어도 탁자 위 서류는 모두 원래 자리 · 크기 그대로 보임 (전 기준: 연 동안 숨김)
+                bool UnderKept(List<string> was) => _tray.gameObject.activeInHierarchy && _smallDocs.Count == was.Count
+                    && Enumerable.Range(0, was.Count).All(j => Btn(j).gameObject.activeInHierarchy && Pos(j) == was[j] && Mathf.Approximately(_smallDocs[j].localScale.x, 1f));
                 Vector2 ScrOf(RectTransform r) => RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center));
                 IEnumerator Esc()
                 {
@@ -1308,9 +1309,10 @@ namespace ProtocolSeoul.Game
                                 yield return new WaitForSeconds(0.15f);
                                 moved = $" (자리 {pBefore} → {Pos(i)})";
                             }
+                            var was = Enumerable.Range(0, _smallDocs.Count).Select(Pos).ToList();
                             yield return Click(Scr(i));
                             yield return new WaitForSeconds(ZoomTime + 0.15f);
-                            bool opened = DocOpen && _tab == i, under = UnderHidden();
+                            bool opened = DocOpen && _tab == i, under = UnderKept(was);
                             if (w == 0 || w == 3) yield return Click(ScrOf(_docView));
                             else if (w == 1) yield return Click(ScrOf((RectTransform)_docView.Find("Close")));
                             else yield return Esc();
@@ -1318,7 +1320,7 @@ namespace ProtocolSeoul.Game
                             var s = Seen();
                             dayHidden += s.hidden;
                             Check($"{d}일차 {DocName(_docKinds[i])} {ways[w]}{moved}", opened && under && !DocOpen && s.hidden == 0,
-                                $"열림 {opened} · 연 동안 아래층 숨김 {under} · 닫힘 {!DocOpen} / 닫은 뒤 {s.text}");
+                                $"열림 {opened} · 연 동안 탁자 서류 그대로 {under} · 닫힘 {!DocOpen} / 닫은 뒤 {s.text}");
                         }
                     }
                     hiddenTotal += dayHidden;
@@ -1334,6 +1336,8 @@ namespace ProtocolSeoul.Game
             // 1) 1일차: 끌기 → 끄는 동안 확대, 놓은 자리 유지 (확대 창은 안 열림)
             Press("Day1");
             Press("Start");
+            // C252: 1일차 첫 방문자가 통행증을 안 낸 seed(4242 등)면 끌 서류가 없어 멈춤 → 서류 있는 방문자로 바꿈 (4번과 같게)
+            if (V.PassMissing) { StopTalk(); _visitors[_vi] = new VisitorGenerator(_db, _seed + 77).Generate(Day, ErrorKind.None); ShowVisitor(); }
             yield return new WaitForSeconds(DropTime + DropStagger * 2 + 0.2f);
             log.AppendLine($"1일차 {_counter.text} / 서류 {string.Join(",", _docKinds)}");
             string p0 = Pos(0);
@@ -1368,29 +1372,14 @@ namespace ProtocolSeoul.Game
             Check("짧게 누르면 확대", DocOpen && Pos(0) == p1, $"확대 열림 {DocOpen}, 자리 {p1} → {Pos(0)}");
             yield return ck.Shot("04_click_open", 0.1f);
             CloseDoc();
-            // 3) 집기 그림 파일이 있을 때 (파일을 넣은 것과 같게 그림을 끼움) → 집는 동안 그 그림, 놓으면 원래 그림
-            var tex = new Texture2D(300, 200);
-            var px = new Color[300 * 200];
-            for (int y = 0; y < 200; y++)
-                for (int x = 0; x < 300; x++)
-                    px[y * 300 + x] = x < 12 || x > 287 || y < 12 || y > 187 ? new Color(0.2f, 0.1f, 0.05f) : (x / 20 + y / 20) % 2 == 0 ? new Color(1f, 0.6f, 0.2f) : new Color(1f, 0.85f, 0.5f);
-            tex.SetPixels(px);
-            tex.Apply();
-            Ui.PutArt("doc_grab", Sprite.Create(tex, new Rect(0, 0, 300, 200), new Vector2(0.5f, 0.5f)));
-            int before = Shown(0);
-            bool grabOn = false; int shownHeld = -1;
+            // 3) C255: 집는 동안에도 탁자 위 서류 그림 그대로 (전에는 집기 그림 doc_grab_* 으로 바뀜)
+            string Look() => $"{Btn(0).image.sprite?.name} {Btn(0).image.color} [{string.Join(",", Btn(0).transform.Cast<Transform>().Where(c => c.gameObject.activeSelf).Select(c => c.name))}]";
+            string before = Look(), held = "";
             a = Scr(0);
-            yield return Drag(a, a - step, "05_grab_art_holding", () =>
-            {
-                var g = Btn(0).transform.Find("Grab");
-                grabOn = g != null && g.gameObject.activeSelf;
-                shownHeld = Shown(0);
-            });
+            yield return Drag(a, a - step, "05_grab_same_art_holding", () => held = Look());
             yield return new WaitForSeconds(0.1f);
-            var g2 = Btn(0).transform.Find("Grab");
-            Check("집기 그림 보임 → 놓으면 원래 그림", grabOn && shownHeld == 1 && g2 != null && !g2.gameObject.activeSelf && Shown(0) == before, $"집는 동안 집기 그림 {grabOn} (보이는 칸 {shownHeld}) / 놓은 뒤 집기 그림 {g2 != null && g2.gameObject.activeSelf} (보이는 칸 {before} → {Shown(0)})");
-            yield return ck.Shot("06_grab_art_dropped", 0.1f);
-            Ui.PutArt("doc_grab", null);
+            Check("집는 동안 탁자 위 서류 그림 그대로", held == before && Look() == before, $"탁자 {before} / 집는 동안 {held} / 놓은 뒤 {Look()}");
+            yield return ck.Shot("06_grab_same_art_dropped", 0.1f);
             // 4) 새 방문자: 내려오는 중에는 안 끌림 → 다 내려오면 처음 자리
             Decide(V.Correct);
             Next();

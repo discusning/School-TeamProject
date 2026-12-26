@@ -180,7 +180,7 @@ namespace ProtocolSeoul.Game
             {
                 int k = i;
                 float x = x0 + (i % cols) * (w + gap), y1 = top - (i / cols) * (rowH + rowGap);
-                Ui.Shrink(Ui.Button(t, $"Day{_days[i].Day}", x, y1 - rowH, x + w, y1, _days[i].DayName, Ui.PassGreen, Color.white, 36, () => ChooseDay(k)).GetComponentInChildren<Text>(), 20);
+                Ui.Shrink(Ui.Button(t, $"Day{_days[i].Day}", x, y1 - rowH, x + w, y1, _days[i].DayName, Ui.PassGreen, Color.white, 36, () => { if (fromMenu) NewGameSeed(); ChooseDay(k); }).GetComponentInChildren<Text>(), 20);
             }
             float below = top - lines * (rowH + rowGap); // 버튼 줄 아래 (10일차면 0.44)
             if (fromMenu)
@@ -232,6 +232,7 @@ namespace ProtocolSeoul.Game
             StopSpeechTimer(); // C235
             SetBand(false);
             _speech.text = "";
+            SetSpeaker("");
             _counter.text = "";
             _clock.text = ClockText(0);
             _nextBtn.gameObject.SetActive(false);
@@ -360,7 +361,7 @@ namespace ProtocolSeoul.Game
         }
 
         // ───────────── C214 설정 창 (ESC 메뉴 "설정") ─────────────
-        // 전체 음량 · 배경음 · 효과음 (슬라이더) · 대사 속도 (느림 · 보통 · 빠름) · 화면 모드 (전체 화면 · 창) · 해상도 (◀ ▶). 바꾸면 바로 적용 · PlayerPrefs 저장
+        // 전체 음량 · 배경음 · 효과음 (슬라이더) · 말풍선 속도 (느림 · 보통 · 빠름) · 화면 모드 (전체 화면 · 창) · 해상도 (◀ ▶). 바꾸면 바로 적용 · PlayerPrefs 저장
         // Esc · 뒤로: ESC 메뉴로. 계속하기: 게임으로 (ESC 메뉴처럼 시간 멈춤 유지)
         bool _screenLocked; // -shots · -window 실행: 화면 모드 · 해상도는 값만 저장하고 창은 그대로
         Transform _settingsRoot; // 지금 떠 있는 설정 창 (확인 실행용)
@@ -405,7 +406,7 @@ namespace ProtocolSeoul.Game
             Volume(0, "Master", "전체 음량", GameSettings.Master, x => GameSettings.Master = x);
             Volume(1, "Bgm", "배경음", GameSettings.Bgm, x => GameSettings.Bgm = x);
             Volume(2, "Sfx", "효과음", GameSettings.Sfx, x => GameSettings.Sfx = x);
-            Choice(3, "대사 속도", new[] { "TalkSlow", "TalkNormal", "TalkFast" }, GameSettings.TalkNames, GameSettings.TalkSpeed, k => GameSettings.TalkSpeed = k);
+            Choice(3, "말풍선 속도", new[] { "TalkSlow", "TalkNormal", "TalkFast" }, GameSettings.TalkNames, GameSettings.TalkSpeed, k => GameSettings.TalkSpeed = k);
             Choice(4, "화면 모드", new[] { "Fullscreen", "Windowed" }, new[] { "전체 화면", "창" }, GameSettings.Fullscreen ? 0 : 1, k =>
             {
                 GameSettings.Fullscreen = k == 0;
@@ -497,11 +498,12 @@ namespace ProtocolSeoul.Game
             var es = EventSystem.current;
             if (es != null && es.currentSelectedGameObject != null) es.SetSelectedGameObject(null);
             FitScreen();
+            TickDim(); // C262
             if (_pause != null && _pause.GetSiblingIndex() != _pause.parent.childCount - 1) _pause.SetAsLastSibling(); // ESC 메뉴는 늘 맨 위
             var kb = Keyboard.current;
             if (kb == null) return;
             bool free = _overlay == null && _pause == null;
-            if (kb.spaceKey.wasPressedThisFrame && free) ToggleInspect();
+            if (kb.spaceKey.wasPressedThisFrame && free) SpaceKey(); // C262: 스토리 대사 중이면 다음 줄, 아니면 검사 모드
             if (kb.tabKey.wasPressedThisFrame && free) SetLog(!LogOpen);
             if (kb.escapeKey.wasPressedThisFrame) { OnEsc(); _escCount++; }
             if (kb.f11Key.wasPressedThisFrame) ToggleFullScreen();

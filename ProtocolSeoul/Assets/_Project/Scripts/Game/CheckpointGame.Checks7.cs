@@ -109,7 +109,7 @@ namespace ProtocolSeoul.Game
                 log.AppendLine("  판정 버튼: " + string.Join(", ", new[] { _passBtn, _denyBtn, _killBtn, _reportBtn }.Select(b => $"{b.name}=\"{b.GetComponentInChildren<Text>()?.text}\" {Px(b.GetComponentInChildren<Text>())}px")));
                 Check("판정 버튼", VerdictRoot());
                 Check("탁자 위 작은 서류", _tray);
-                if (_boxArea.gameObject.activeSelf) { OpenToolBox(); yield return null; UseThermometer(); yield return null; yield return ck.Shot("toolbox"); Check("소품 상자", _toolBox); CloseToolBox(); }
+                if (_boxArea.gameObject.activeSelf) { OpenToolBox(); yield return null; UseThermometer(); yield return ThermoDone(); OpenToolBox(); yield return null; yield return ck.Shot("toolbox"); Check("소품 상자", _toolBox); CloseToolBox(); }
                 SetLog(true); yield return null;
                 yield return ck.Shot("talk_log");
                 Check("대화 로그", _logPanel);

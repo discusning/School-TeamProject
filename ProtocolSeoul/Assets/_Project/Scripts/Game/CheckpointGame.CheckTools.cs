@@ -87,6 +87,13 @@ namespace ProtocolSeoul.Game
             while (_talking) { _talkSkip = true; yield return null; }
         }
 
+        // C260: 온도계 재는 움직임이 끝날 때까지 (안 재는 중이면 바로). 상자는 닫혀 있음
+        IEnumerator ThermoDone()
+        {
+            while (Measuring) yield return null;
+            yield return null;
+        }
+
         // N일차로 바로 들어감 (대사 멈춤 → 일차 선택 → 하루 시작)
         void Enter(int day) { StopTalk(); ChooseDay(day - 1); StartDay(); }
 

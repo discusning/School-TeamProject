@@ -79,7 +79,7 @@ namespace ProtocolSeoul.Game
                 }
                 if (_thermoBtn != null)
                 {
-                    _thermoBtn.onClick.Invoke(); log.AppendLine($"  온도계: {_thermoText.text}"); yield return ck.Shot($"{tag}_thermometer");
+                    _thermoBtn.onClick.Invoke(); yield return ThermoDone(); log.AppendLine($"  온도계: {_thermoText.text}"); yield return ck.Shot($"{tag}_thermometer");
                     log.AppendLine($"  글자 크기 (C153): 온도계 버튼 제목 {Px(FindText(_thermoBtn.transform, "Title"))} · 결과 {Px(_thermoText)}" + (_stethoBtn != null ? $" · 청진기 버튼 제목 {Px(FindText(_stethoBtn.transform, "Title"))}" : ""));
                 }
                 if (_stethoBtn != null) { _stethoBtn.onClick.Invoke(); log.AppendLine($"  청진기: {_stethoText.text}"); yield return ck.Shot($"{tag}_stethoscope"); }
@@ -182,6 +182,7 @@ namespace ProtocolSeoul.Game
                         yield return new WaitForSeconds(settle);
                         if (normal) { OpenDoc(_docKinds.IndexOf(Doc.Cert)); yield return ck.Shot("day8_cert_fever", ZoomTime + 0.3f); CloseDoc(); }
                         _thermoBtn.onClick.Invoke();
+                        yield return ThermoDone(); // C260
                         log.AppendLine($"  {Info(V)} → 온도계 \"{_thermoText.text}\" / 안내 줄 \"{_inspectLine.text}\"");
                         ck.Expect(_thermoText.text.Contains(normal ? "(정상)" : "(그대로)") && V.Correct == (normal ? Verdict.Pass : Verdict.Deny), $"8일차 온도계 다시 재기 → {(normal ? "정상 · 통과" : "그대로 · 거부")}");
                         yield return ck.Shot(normal ? "day8_thermometer_normal" : "day8_thermometer_same");
@@ -1456,7 +1457,7 @@ namespace ProtocolSeoul.Game
             IEnumerator Thermo(string tag)
             {
                 _thermoBtn.onClick.Invoke();
-                yield return null;
+                yield return ThermoDone(); // C260
                 log.AppendLine($"  온도계 누름 → 버튼 결과 \"{_thermoText.text}\" · 버튼 제목 \"{FindTitle()}\" · 누를 수 있음 {_thermoBtn.interactable} · 안내 줄 \"{_inspectLine.text}\"");
                 yield return ck.Shot(tag, 0.3f);
             }

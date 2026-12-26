@@ -131,7 +131,7 @@ namespace ProtocolSeoul.Tests
             foreach (var day in DayConfig.Defaults())
             {
                 StringAssert.EndsWith(" · " + Fmt.Date(day.Today), day.DayLabel);
-                Assert.AreEqual($"{(day.Day - 1) / 5 + 1}주차 {(day.Day - 1) % 5 + 1}일 · 2050.03.{day.Day:00}", day.DayLabel); // C191 "N주차 N일"
+                Assert.AreEqual($"{(day.Day - 1) / 5 + 1}주차 {(day.Day - 1) % 5 + 1}일 · {Fmt.Date(GameCalendar.DateOf(day.Day))}", day.DayLabel); // C191 "N주차 N일"
                 foreach (var kind in day.Rules.Prepend(ErrorKind.None))
                     for (int i = 0; i < 10; i++)
                     {
@@ -144,6 +144,35 @@ namespace ProtocolSeoul.Tests
                 foreach (var v in new VisitorGenerator(db, 5).GenerateDay(day).Where(x => x.Story != null))
                     Assert.AreEqual(day.Today, v.Pass.IssueDate, $"{v.Story} 발급일");
             }
+        }
+
+        // C264 (2026-12-25 사용자): 5일 일하고 주말 이틀은 건너뜀. 기대 날짜는 계산하지 않고 직접 적음
+        [Test]
+        public void Dates_SkipWeekend()
+        {
+            var want = new[] { "2050.03.01", "2050.03.02", "2050.03.03", "2050.03.04", "2050.03.05", "2050.03.08", "2050.03.09", "2050.03.10", "2050.03.11", "2050.03.12" };
+            CollectionAssert.AreEqual(want, DayConfig.Defaults().Select(d => Fmt.Date(d.Today)).ToList());
+            Assert.AreEqual("2050.03.15", Fmt.Date(GameCalendar.DateOf(11)), "3주차 1일");
+            Assert.AreEqual("2050.03.26", Fmt.Date(GameCalendar.DateOf(20)), "4주차 5일");
+            Assert.AreEqual("2050.04.01", Fmt.Date(GameCalendar.DateOf(24)), "5주차 4일 (월 넘어감)");
+        }
+
+        // C264: 틀린 발급일 · 검사일은 오늘과 같은 날이 나오지 않고 며칠 전 · 후 범위 그대로, 판정도 그 오류. 월이 바뀌는 날(3/1 · 4/1 앞뒤)도 같음
+        [Test]
+        public void WrongDates_NeverToday_AcrossMonths()
+        {
+            var db = Db();
+            var gen = new VisitorGenerator(db, 264);
+            var rules = Day(10).Rules.ToArray();
+            foreach (var day in DayConfig.Defaults().Concat(new[] { 22, 23, 24, 25 }.Select(n => DayConfig.Make(n, 8, 0.5f, "", "", rules))))
+                foreach (var kind in new[] { ErrorKind.PassDateWrong, ErrorKind.CertNotToday }.Where(day.Has))
+                    for (int i = 0; i < 100; i++)
+                    {
+                        var v = gen.Generate(day, kind);
+                        int off = ((kind == ErrorKind.PassDateWrong ? v.Pass.IssueDate : v.Cert.TestDate) - day.Today).Days;
+                        Assert.IsTrue(off is >= -3 and <= -1 || kind == ErrorKind.PassDateWrong && off is 1 or 2, $"{day.Day}일차 {kind} {off}일");
+                        Assert.AreEqual((Verdict.Deny, kind), Rules.Judge(v, day, db), $"{day.Day}일차 {off}일");
+                    }
         }
 
         // C191 (4차 회의 261201 안건 2): 일차 표기 "N주차 N일" (5일 단위). 안내 · 규칙 글 속 "N일차"도 화면에서는 바뀜
@@ -160,6 +189,19 @@ namespace ProtocolSeoul.Tests
             {
                 StringAssert.DoesNotMatch(@"\d+일차", day.BriefingText ?? "", $"{day.Day}일 안내 글");
                 StringAssert.DoesNotMatch(@"\d+일차", day.RuleText ?? "", $"{day.Day}일 규칙 글");
+            }
+        }
+
+        // C255 (12/24 사용자): 오늘의 규칙 한 줄은 풀어 쓴 글 ("+" · 괄호 · 화살표 없음). 에셋도 코드 기본값과 같음
+        [Test]
+        public void RuleLine_ReadsAsSentence()
+        {
+            foreach (var day in DayConfig.Defaults())
+            {
+                StringAssert.DoesNotMatch(@"[+()→]", day.RuleLine, $"{day.Day}일");
+                StringAssert.StartsWith(day.Day == 1 ? "오늘의 규칙: " : "오늘 추가된 규칙: ", day.RuleLine);
+                var asset = UnityEngine.Resources.Load<DayConfig>($"Days/Day{day.Day}");
+                if (asset != null) Assert.AreEqual(day.RuleShort, asset.RuleShort, $"{day.Day}일 에셋");
             }
         }
 
@@ -215,7 +257,7 @@ namespace ProtocolSeoul.Tests
             for (int i = 0; i < defs.Count; i++)
             {
                 Assert.AreEqual(defs[i].Day, assets[i].Day);
-                Assert.AreEqual(defs[i].Date, assets[i].Date, $"{defs[i].Day}일차 날짜");
+                Assert.AreEqual(defs[i].Today, assets[i].Today, $"{defs[i].Day}일차 날짜");
                 CollectionAssert.AreEqual(defs[i].Rules, assets[i].Rules, $"{defs[i].Day}일차 규칙");
                 CollectionAssert.AreEqual(defs[i].PassFields, assets[i].PassFields);
                 Assert.AreEqual(defs[i].Thermometer, assets[i].Thermometer, $"{defs[i].Day}일차 온도계");
@@ -335,7 +377,7 @@ namespace ProtocolSeoul.Tests
             var db = Db();
             CollectionAssert.IsSubsetOf(Day(3).Rules, Day(4).Rules);
             CollectionAssert.AreEqual(new[] { ErrorKind.CriminalRecord }, Day(4).Rules.Except(Day(3).Rules).ToList(), "4일차에 새로 켜지는 규칙 = 범죄 이력 (C207)");
-            Assert.AreEqual("2050-03-04", Day(4).Date);
+            Assert.AreEqual(GameCalendar.DateOf(4), Day(4).Today);
             var day3Kang = new VisitorGenerator(db, 2).GenerateDay(Day(3)).Single(v => v.Story == "kang");
             for (int seed = 0; seed < 20; seed++)
             {
@@ -525,7 +567,7 @@ namespace ProtocolSeoul.Tests
         {
             var db = Db();
             CollectionAssert.IsSubsetOf(Day(4).Rules, Day(5).Rules);
-            Assert.AreEqual("2050-03-05", Day(5).Date);
+            Assert.AreEqual(GameCalendar.DateOf(5), Day(5).Today);
             var gen = new VisitorGenerator(db, 49);
             foreach (var stamp in new[] { "", Rules.ForgedStamps[0], Rules.ForgedStamps[3] })
             {
@@ -739,6 +781,23 @@ namespace ProtocolSeoul.Tests
             Assert.IsFalse(Day(7).Thermometer, "7일차 온도계 없음");
         }
 
+        // C242: 6~10일차 소견서 체온 · 맥박 · 혈압은 늘 값이 있고, 판정을 시작하기 전 날(체온 7 · 맥박 9 · 혈압 10일차 전)은 통과 범위
+        [Test]
+        public void C242_VitalsShown_PassRangeBeforeRule()
+        {
+            var db = Db();
+            for (int d = 6; d <= 10; d++)
+                for (int seed = 0; seed < 200; seed++)
+                    foreach (var v in new VisitorGenerator(db, seed).GenerateDay(Day(d)).Where(x => x.Cert != null))
+                    {
+                        string who = $"{d}일차 seed {seed} {v.Pass.Name}: 체온 {v.Cert.TempX10} 맥박 {v.Cert.Pulse} 혈압 {v.Cert.BloodPressure}";
+                        Assert.IsTrue(v.Cert.TempX10 > 0 && v.Cert.Diastolic > 0, who);
+                        if (d < 7) Assert.IsTrue(Rules.TempNormal(v.Cert.TempX10), who);
+                        if (d < 9) Assert.AreEqual(Verdict.Pass, Rules.PulseVerdict(v.Cert.Pulse), who);
+                        if (d < 10) Assert.AreEqual(Verdict.Pass, Rules.BpVerdict(v.Cert.Systolic), who);
+                    }
+        }
+
         // C189 (4차 회의 261201 안건 3): 검역 소견서 검사일 오늘만 · DB 미등록자 사살 · 방문자당 불일치 1항목
         [Test]
         public void C189_CertToday_NotInDbKill_OneMismatch()
@@ -797,6 +856,33 @@ namespace ProtocolSeoul.Tests
             CollectionAssert.Contains(d10, DayConfig.ReasonLine);
             CollectionAssert.Contains(d10, "입성 사유서: 이름, 사유");
             StringAssert.DoesNotContain("일차", DayConfig.FullBriefingText(days, 9));
+        }
+
+        // C250 (받은 QA 261222 윤신재 버그 2): 통행증을 안 낸 방문자는 통행증을 낸다는 말을 하지 않음 (게임과 같은 seed 1~200 × 1~10일차)
+        [Test]
+        public void PassMissing_NeverSaysHandingOver()
+        {
+            var db = Db();
+            var days = DayConfig.Defaults();
+            int missing = 0, others = 0;
+            for (int seed = 1; seed <= 200; seed++)
+                foreach (var day in days)
+                    foreach (var v in new VisitorGenerator(db, seed * 31 + day.Day).GenerateDay(day).Where(v => v.Story == null))
+                    {
+                        if (!v.PassMissing) { if (VisitorGenerator.HandsOverPass(v.Line)) others++; continue; }
+                        missing++;
+                        Assert.IsFalse(VisitorGenerator.HandsOverPass(v.Line), $"seed {seed} {day.Day}일차 {v.Pass.Name}: {v.Line}");
+                    }
+            Assert.Greater(missing, 0);
+            Assert.Greater(others, 0, "통행증을 낸 방문자는 그대로 말함");
+            TestContext.WriteLine($"통행증 없는 방문자 {missing}명 중 통행증을 낸다는 말 0명 · 통행증을 낸 방문자 {others}명은 그대로");
+        }
+
+        // C250: 새 게임 seed는 지금 seed와 다름
+        [Test]
+        public void NewSeed_DiffersFromOld()
+        {
+            for (int i = 0; i < 1000; i++) { int s = VisitorGenerator.NewSeed(i); Assert.AreNotEqual(i, s); Assert.That(s, Is.InRange(0, 0xffff)); }
         }
     }
 }

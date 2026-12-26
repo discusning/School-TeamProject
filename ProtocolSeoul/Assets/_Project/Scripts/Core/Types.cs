@@ -74,12 +74,21 @@ namespace ProtocolSeoul
         public override string ToString() => $"F{Skin}{Hair}{EyeOffset}{Neck}P{Portrait}";
     }
 
+    // 게임 속 달력 (C264, 2026-12-25 사용자): 5일 일하고 주말 이틀은 쉼 → 주마다 7일 간격. 1주차 3/1~3/5, 2주차 3/8~3/12, 3주차 3/15~
+    //   날짜는 모두 여기서 일차로 계산함 (저장 파일 · 일차 에셋에는 날짜가 없음). 시작일을 바꾸려면 Start 한 줄만. 실제 달력의 요일은 따지지 않음
+    public static class GameCalendar
+    {
+        public static readonly DateTime Start = new(2050, 3, 1); // 1주차 1일
+        public const int WorkDays = 5, WeekDays = 7;              // 한 주에 일하는 날 · 다음 주까지 간격
+        public static DateTime DateOf(int day) => Start.AddDays((day - 1) / WorkDays * WeekDays + (day - 1) % WorkDays);
+    }
+
     public static class Fmt
     {
         // 지역 설정(달력·구분 기호)과 상관없이 같은 글자 (C060)
         public static string Date(DateTime d) => d.ToString("yyyy.MM.dd", System.Globalization.CultureInfo.InvariantCulture);
         // 화면의 일차 표기 (C191, 4차 회의 261201 안건 2): "10일차" 대신 "2주차 5일". 5일 단위로 주가 넘어감
-        public const int DaysPerWeek = 5;
+        public const int DaysPerWeek = GameCalendar.WorkDays;
         public static string DayName(int day) => day < 1 ? $"{day}일차" : $"{(day - 1) / DaysPerWeek + 1}주차 {(day - 1) % DaysPerWeek + 1}일";
         static readonly System.Text.RegularExpressions.Regex DayWord = new(@"(\d+)일차(와|는|를|가)?");
         // 글 속 "N일차"를 모두 "N주차 N일"로 (일차 설정 파일의 안내 글 · 규칙 글처럼 기획 원문 그대로 둔 글을 화면에 낼 때).

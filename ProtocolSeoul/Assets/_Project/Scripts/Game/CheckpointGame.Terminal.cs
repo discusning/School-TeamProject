@@ -31,7 +31,7 @@ namespace ProtocolSeoul.Game
             if (_termTab == 1) { BuildManual(t); return; }
             if (_termTab == 2) { BuildCrimeDb(t); return; }
             var r = Record;
-            var dbArt = Ui.Art(r != null ? "db_found" : NoSearch ? "db_search" : "db_noresult"); // 16번 그림 3상태 (C161). 옛 db_screen·db_none 은 안 씀
+            var dbArt = Ui.Art(r != null ? "db_found" : V.PassMissing ? "db_search" : "db_noresult"); // C250: 통행증이 없으면 검색한 적이 없으므로 "no result" 그림 대신 빈 검색 화면 // 16번 그림 3상태 (C161). 옛 db_screen·db_none 은 안 씀
             if (dbArt != null)
             {
                 BuildDbScreen(t, r, dbArt);
@@ -77,7 +77,7 @@ namespace ProtocolSeoul.Game
             Ui.Shrink(Ui.Label(scr, "Search", sb.x, sb.y, sb.z, sb.w, $"이름 검색 > {(V.PassMissing ? "" : V.Pass.Name)}_", 26, Ui.TermText), 20);
             if (r == null)
             {
-                var nb = B(ReceivedArt.DbNoneC);
+                var nb = B(V.PassMissing ? new Vector4(ReceivedArt.DbRowX0, 298, ReceivedArt.DbRowX1, 721) : ReceivedArt.DbNoneC); // 통행증 없음: 사진 칸 오른쪽
                 var none = NoResultLabel(scr, nb.x, nb.y, nb.z, nb.w);
                 if (none != null) Ui.Shrink(none, 20);
                 return;
@@ -87,7 +87,7 @@ namespace ProtocolSeoul.Game
             var photo = MakeCell(scr, pb.x, pb.y, pb.z, pb.w, Source.Database, Field.Photo, null, new Color(1f, 1f, 1f, 0f), Ui.TermText, out _);
             FaceView.Draw(Ui.Rect(photo.Bg.transform, "Face", 0, 0, 1, 1, 6), r.Face, new Color(0.25f, 0.32f, 0.27f));
             AddFrame(photo, PhotoFrameArt); // 사진 칸 점선 틀 (24번, C123). 통행증과 같은 그림을 칸 크기에 맞춰 줄여 씀
-            // 글줄 막대 4개 위에 이름 · 값 (막대 그림이 칸 바탕. 옛 항목 칸 그림 cell_db_* 는 안 씀)
+            // 글줄 막대 4개 위에 이름 · 값 (막대 그림이 칸 바탕. 항목 칸 그림 cell_db_* 는 범죄 DB에만 씀, C258)
             (Field f, string v)[] rows = { (Field.Name, r.Name), (Field.ResidentId, r.ResidentId), (Field.BirthDate, BirthWithAge(r.BirthDate)), (Field.Address, r.Address) };
             for (int i = 0; i < rows.Length; i++)
             {
@@ -155,8 +155,10 @@ namespace ProtocolSeoul.Game
         // 범죄 DB 화면 그림이 없어 단말기 색 + 글줄 칸 (그림 파일 자리: UI/term_crime_db). 처분 결과 값은 Week2Temp 임시값
         // C167: 그림이 없을 때는 주민등록 DB 그림의 빈 틀을 칸 가로 전체에 깔고 (매뉴얼·주민등록 DB와 같은 양끝), 글줄은 틀 안쪽에 둠
         // "검색 결과 없음" 안내 (주민등록 DB 그림 · 그림 없을 때 · 범죄 DB 같은 글, C218에서 3곳을 모음). 검색할 이름이 없는 스토리 인물은 빈 화면 (C151) → null
+        // C250 (받은 QA 261222 윤신재 결정 1): 통행증을 안 낸 방문자는 조회할 것이 없음 (전에는 DB에 있는 주민인데 "등록되지 않은 이름"이라고 나옴)
+        const string NoPassText = "조회할 통행증 없음";
         Text NoResultLabel(Transform t, float x0 = 0.05f, float y0 = 0.35f, float x1 = 0.95f, float y1 = 0.75f) =>
-            NoSearch ? null : Ui.Label(t, "None", x0, y0, x1, y1, "검색 결과 없음\n등록되지 않은 이름입니다.", 28, new Color(1f, 0.5f, 0.45f), TextAnchor.MiddleCenter);
+            NoSearch ? null : Ui.Label(t, "None", x0, y0, x1, y1, V.PassMissing ? NoPassText : "검색 결과 없음\n등록되지 않은 이름입니다.", 28, new Color(1f, 0.5f, 0.45f), TextAnchor.MiddleCenter);
 
         void BuildCrimeDb(Transform t)
         {
@@ -179,14 +181,21 @@ namespace ProtocolSeoul.Game
             }
             bool crime = r.CriminalRecord != null;
             var red = new Color(1f, 0.5f, 0.45f);
+            // C258: 항목 칸 = 받은 초록 칸 그림 cell_db_normal · pick · bad (기본 · 고름 노랑 · 불일치 빨강). 주민등록 DB 화면은 그대로
             // C167: 틀 안쪽이 낮아져 글줄 칸 높이 0.11 → 0.125 (글자 20px 유지)
-            MakeCell(t, 0.02f, 0.725f, 0.98f, 0.85f, Source.Database, Field.Name, r.Name, Ui.Terminal * 2.2f, Ui.TermText, out _);
-            MakeCell(t, 0.02f, 0.585f, 0.98f, 0.71f, Source.Database, Field.CriminalRecord, crime ? r.CriminalRecord : "범죄 기록 없음", Ui.Terminal * 2.2f, crime ? red : Ui.TermText, out _);
+            MakeCell(t, 0.02f, 0.725f, 0.98f, 0.85f, Source.Database, Field.Name, r.Name, Ui.Terminal * 2.2f, Ui.TermText, out _, DbCellArt);
+            MakeCell(t, 0.02f, 0.585f, 0.98f, 0.71f, Source.Database, Field.CriminalRecord, crime ? r.CriminalRecord : "범죄 기록 없음", Ui.Terminal * 2.2f, crime ? red : Ui.TermText, out _, DbCellArt);
             // C212: 4~8일차 (범죄 DB 탭을 앞당겨 엶)는 죄명만. 처분 결과 · 폭력 사살 줄은 범죄DB 규칙이 켜진 9일차~
             bool full = Day.HasCrimeDb;
-            if (full) MakeCell(t, 0.02f, 0.445f, 0.98f, 0.57f, Source.Database, Field.Disposition, crime ? r.Disposition ?? "-" : "-", Ui.Terminal * 2.2f, crime ? red : Ui.TermText, out _);
-            Ui.Shrink(Ui.Label(t, "Rule", 0.02f, 0.14f, 0.98f, full ? 0.42f : 0.56f, full ? "■ 범죄 이력이 있는 모든 시민 거부\n■ 만약 폭력적인 행동을 할 경우 - 사살" : "■ 범죄 이력이 있는 모든 시민 거부", 22, Ui.TermText, TextAnchor.UpperLeft), 20);
-            // C235: 아래 설명 글 "※ 죄명 (연도) · 처분 결과" 뺌 (기획에 없는 부가 설명). 위 규칙 2줄은 2주차 기획 원문(261130 9일차) 문장이라 남김
+            if (full) MakeCell(t, 0.02f, 0.445f, 0.98f, 0.57f, Source.Database, Field.Disposition, crime ? r.Disposition ?? "-" : "-", Ui.Terminal * 2.2f, crime ? red : Ui.TermText, out _, DbCellArt);
+            // C258: 그림의 칸 나눔 선(가로 0.225 ~ 0.25)에 글자가 붙지 않게 이름 · 값 자리를 칸 안쪽으로
+            if (DbCellArt != null)
+                foreach (var c in _cells.Where(c => c.Src == Source.Database))
+                {
+                    if (c.Bg.transform.Find("Name") is RectTransform n) { n.anchorMin = new Vector2(0.01f, 0f); n.anchorMax = new Vector2(0.225f, 1f); }
+                    if (c.Bg.transform.Find("Value") is RectTransform v) v.anchorMin = new Vector2(0.262f, 0f);
+                }
+            // C255 (12/24 사용자): 아래 규칙 글 2줄(범죄 이력 거부 · 폭력 사살) 뺌. 같은 규칙은 매뉴얼의 "범죄 DB" · "방문자" 줄에 있음 (ManualItems)
         }
 
         // 규칙 및 매뉴얼: 오늘의 규칙 · 필수 제출 서류 목록은 지금 규칙에서 채움. 위조 판별 예시(5일차~)·검역 판독 기준(검역 소견서 나오는 날)은 원문 예시로 채움.
@@ -196,7 +205,7 @@ namespace ProtocolSeoul.Game
             var manualArt = Ui.Art(ReceivedArt.Name("manual", ReceivedArt.Manual));
             if (manualArt != null) { BuildManualArt(t, manualArt); return; }
             // C213: 그림이 없을 때도 오늘의 규칙 + 부분 · 설명 · 판단 3칸 표 (줄마다 클릭해 대조)
-            Ui.Shrink(Ui.Label(t, "Rules", 0.03f, 0.88f, 0.97f, 0.98f, "■ 오늘의 규칙: " + Day.RuleText, 22, Ui.TermText, TextAnchor.MiddleLeft), 12);
+            Ui.Shrink(Ui.Label(t, "Rules", 0.03f, 0.88f, 0.97f, 0.98f, "■ " + Day.RuleLine, 22, Ui.TermText, TextAnchor.MiddleLeft), 12);
             ManualTable(t, 0.03f, 0.02f, 0.97f, 0.87f, ManualItems(), NewManualRows());
         }
 
@@ -253,7 +262,8 @@ namespace ProtocolSeoul.Game
             }
             if (d.HasPulse) { Add("검역 소견서", DayConfig.PulseDenyRow, "거부", PulseItem, ErrorKind.PulseDeny, ErrorKind.PulseKill); Add("검역 소견서", DayConfig.PulseKillRow, "사살", PulseItem, ErrorKind.PulseDeny, ErrorKind.PulseKill); }
             if (d.HasBp) { Add("검역 소견서", DayConfig.BpDenyRow, "거부", BpItem, ErrorKind.BpDeny, ErrorKind.BpKill); Add("검역 소견서", DayConfig.BpKillRow, "사살", BpItem, ErrorKind.BpDeny, ErrorKind.BpKill); }
-            if (d.HasCrimeDb) Add("범죄 DB", "폭력적인 행동을 하는가?", "사살", "범죄 DB 폭력", ErrorKind.CriminalViolent);
+            // C255 재작업: 판정은 DB 죄명이 아니라 첫마디 위협(Visitor.Violent)이라 부분 이름을 "범죄 DB" → "방문자"로
+            if (d.HasCrimeDb) Add("방문자", "폭력적인 행동을 하는가?", "사살", "폭력적인 행동", ErrorKind.CriminalViolent);
             if (d.HasDetail) Add("정밀 검역 소견서", "서울지역 외 사람은 간이와 정밀 검역 소견서가 모두 있고 이름과 검사날짜가 맞는가?", "거부", "정밀 검역 소견서", ErrorKind.DetailMissing, ErrorKind.DetailNameMismatch, ErrorKind.DetailNotToday, ErrorKind.LungNoise);
             if (d.Stethoscope) Add("청진기", "폐잡음이 애매할 때 다시 검사해도 그대로인가?", "거부", "청진기", ErrorKind.LungNoise);
             return a;
@@ -334,7 +344,7 @@ namespace ProtocolSeoul.Game
         }
 
         // ───────────── 대조 상호작용 (4차 회의 261201 안건 3, C190) ─────────────
-        // 매뉴얼 항목(글줄)을 클릭 → 서류 검토 칸(테이블)이 밝아짐 → 테이블 아무 곳이나 클릭 → 안내 줄 + 대화 로그에 "~가 없다" · "~가 다르다" · "이상 없다".
+        // 검사 모드에서만 (C255). 매뉴얼 항목(글줄)을 클릭 → 그 항목이 보는 서류 테두리 · 칸만 노랗게 → 테이블 아무 곳이나 클릭 → 안내 줄 + 대화 로그에 "~가 없다" · "~가 다르다" · "이상 없다".
         // 같은 항목을 다시 누르면 취소. 새 방문자가 오면 선택이 풀림 (단말기 탭을 바꿔도 남음 — DB를 보고 와서 테이블을 눌러도 됨).
         // 판정은 Core/Contrast.cs (Rules.Judge를 그 항목 규칙만 켜서 부름)
         // 서류 누락 반응 3종(추가 제출 · 난동 · 돌아감)은 대화 시스템 설계 뒤 (넣지 않음)
@@ -347,7 +357,9 @@ namespace ProtocolSeoul.Game
         }
         readonly List<RuleItem> _ruleItems = new();
         RuleItem _rulePick;
-        Image _contrastCatch; // 테이블 위 투명 칸 (항목을 고른 동안만 켜짐, 클릭 = 테이블 클릭)
+        Image _contrastCatch; // 테이블 위 투명 칸 (항목을 고른 동안만 켜짐, 클릭 = 테이블 클릭). C255: 색 없음 — 강조는 대상 서류 테두리 · 대상 칸에만 (MarkRuleTargets)
+        readonly List<FieldCell> _ruleMarks = new();      // 고른 항목 때문에 노랗게 칠한 칸
+        readonly List<GameObject> _ruleFrames = new();    // 고른 항목 때문에 테두리를 그린 작은 서류
         public const string ContrastTag = "[대조]";
 
         bool StethoUsed => _stethoText != null && !string.IsNullOrEmpty(_stethoText.text);
@@ -373,14 +385,95 @@ namespace ProtocolSeoul.Game
             if (_rulePick != null) _rulePick.Paint(false);
             _rulePick = null;
             if (_contrastCatch != null) _contrastCatch.gameObject.SetActive(false);
+            UnmarkRuleTargets();
+        }
+
+        // C255: 매뉴얼 항목이 보는 서류 · 칸 (대조할 때 노랗게 되는 곳). 서류가 없는지 보는 항목은 칸 없이 서류만
+        //   doc이 null이면 서류를 보지 않는 항목 (C259 폭력적인 행동 = 방문자의 말, SpeechRule)
+        static (Doc? doc, Field[] fields) RuleTarget(ErrorKind k) => k switch
+        {
+            ErrorKind.OutsiderAppearance or ErrorKind.PhotoMismatch => (Doc.Pass, new[] { Field.Photo }),
+            ErrorKind.PassDateWrong => (Doc.Pass, new[] { Field.IssueDate, Field.Today }),
+            ErrorKind.AgeMismatch or ErrorKind.BirthMismatch => (Doc.Pass, new[] { Field.BirthDate }),
+            ErrorKind.SpokenNameMismatch or ErrorKind.NotInDatabase => (Doc.Pass, new[] { Field.Name }),
+            ErrorKind.IdDigitMismatch => (Doc.Pass, new[] { Field.ResidentId }),
+            ErrorKind.NotSeoul or ErrorKind.AddressMismatch => (Doc.Pass, new[] { Field.Address }),
+            ErrorKind.CriminalRecord => (Doc.Pass, new[] { Field.CriminalRecord }),
+            ErrorKind.CriminalViolent => (null, new Field[0]), // C259: 판정은 첫마디 위협(Visitor.Violent) → 통행증 범죄기록 칸이 아니라 방문자의 말
+            ErrorKind.ForgedStamp => (Doc.Pass, new[] { Field.Stamp }),
+            ErrorKind.EntryMissing => (Doc.Permit, new Field[0]),
+            ErrorKind.EntryNameMismatch => (Doc.Permit, new[] { Field.Name }),
+            ErrorKind.EntryReasonDenied => (Doc.Permit, new[] { Field.Reason }),
+            ErrorKind.EntryDestMismatch => (Doc.Permit, new[] { Field.Destination }),
+            ErrorKind.QuarantineMissing => (Doc.Cert, new Field[0]),
+            ErrorKind.CertNameMismatch => (Doc.Cert, new[] { Field.Name }),
+            ErrorKind.QuarantineExpired or ErrorKind.CertNotToday => (Doc.Cert, new[] { Field.TestDate, Field.Today }),
+            ErrorKind.CertStampForged => (Doc.Cert, new[] { Field.Stamp }),
+            ErrorKind.TempFever or ErrorKind.TempKill or ErrorKind.TempRecheckKill => (Doc.Cert, new[] { Field.Temp }),
+            ErrorKind.PulseDeny or ErrorKind.PulseKill => (Doc.Cert, new[] { Field.Pulse }),
+            ErrorKind.BpDeny or ErrorKind.BpKill => (Doc.Cert, new[] { Field.BloodPressure }),
+            ErrorKind.DetailMissing => (Doc.Detail, new Field[0]),
+            ErrorKind.DetailNameMismatch => (Doc.Detail, new[] { Field.Name }),
+            ErrorKind.DetailNotToday => (Doc.Detail, new[] { Field.TestDate, Field.Today }),
+            ErrorKind.LungNoise => (Doc.Detail, new[] { Field.Lung }),
+            _ => (Doc.Pass, new Field[0]),
+        };
+
+        // C259: 방문자의 말을 보는 항목을 골랐는가. 강조 · 대조하는 곳 = 대화창(떠 있을 때) · 대화 로그의 방문자 말풍선
+        bool SpeechRule => _rulePick != null && Day.Has(ErrorKind.CriminalViolent) && _rulePick.Kinds.Contains(ErrorKind.CriminalViolent);
+
+        // 대화창이 사라지거나 대화 로그를 여닫을 때 강조 자리를 다시 맞춤
+        void RefreshSpeechMarks() { if (SpeechRule) MarkRuleTargets(); }
+
+        // 대화창이 보이면 대화창 테두리, 로그를 열면 그 말풍선, 둘 다 안 보이면 대화 로그 책 테두리 (로그를 열면 그 말이 있음)
+        void MarkSpeech()
+        {
+            foreach (var c in _cells.Where(c => c.Src == Source.Log && c.Bg != null)) { Paint(c, 1); _ruleMarks.Add(c); }
+            if (LogOpen) { if (!IsStory(V)) _logScroll.verticalNormalizedPosition = 1f; } // 첫마디는 로그 맨 위. 대조 줄이 쌓여 밀려 올라가도 보이게
+            else _ruleFrames.Add(Ui.LineFrame(_bubble.activeSelf ? _speech.transform.parent : _logBook.transform, "PickFrame", 4f, Ui.Pick));
+        }
+
+        // 고른 항목의 대상만 강조: 탁자 위 그 서류의 테두리 + 펼친 서류 · 부스 초상 · 날짜 칸 중 그 항목이 보는 칸
+        void MarkRuleTargets()
+        {
+            UnmarkRuleTargets();
+            if (_rulePick == null) return;
+            var targets = _rulePick.Kinds.Where(k => Day.Has(k) || k == ErrorKind.PassMissing).Select(RuleTarget).ToList();
+            for (int i = 0; i < _docKinds.Count && i < _smallDocs.Count; i++)
+            {
+                if (!targets.Any(x => x.doc == _docKinds[i])) continue;
+                var card = _smallDocs[i].GetComponentInChildren<Button>();
+                if (card != null) _ruleFrames.Add(Ui.LineFrame(card.transform, "PickFrame", 4f, Ui.Pick));
+            }
+            bool Hit(FieldCell c) => c?.Bg != null && targets.Any(x => x.fields.Contains(c.Field) && (c.Src switch
+            {
+                Source.TravelPass => x.doc == Doc.Pass,
+                Source.Quarantine => x.doc == Doc.Cert,
+                Source.QuarantineDetail => x.doc == Doc.Detail,
+                Source.EntryPermit => x.doc == Doc.Permit,
+                Source.Booth or Source.TopDate => true,
+                _ => false,
+            }));
+            foreach (var c in AllCells.Where(Hit).ToList()) { Paint(c, 1); _ruleMarks.Add(c); }
+            if (SpeechRule) MarkSpeech();
+        }
+
+        void UnmarkRuleTargets()
+        {
+            foreach (var c in _ruleMarks) Paint(c, 0);
+            _ruleMarks.Clear();
+            foreach (var g in _ruleFrames) if (g != null) Destroy(g);
+            _ruleFrames.Clear();
         }
 
         void PickRule(RuleItem it)
         {
             if (_overlay != null || TalkBlocked()) return;
+            if (!_inspect) return; // C255 (12/24 사용자): 검사 모드는 Space · 검사 모드 버튼으로만 켜짐. 꺼져 있으면 매뉴얼 글을 눌러도 아무 일 없음
             bool same = _rulePick == it;
             ClearRulePick();
-            if (_inspect && !C239OldInspect) SetInspect(false); // C239: 대조 항목(탁자 전체 칸)과 검사 모드(칸 하나씩)는 함께 켜지지 않음
+            foreach (var c in AllCells) Paint(c, 0);
+            _pickA = null; // 고르던 칸 비교는 풀림
             _inspectLine.color = Ui.Pick;
             LineKind(0);
             if (same) { _inspectLine.text = ""; return; }
@@ -388,6 +481,7 @@ namespace ProtocolSeoul.Game
             it.Paint(true);
             _contrastCatch.gameObject.SetActive(true);
             _contrastCatch.transform.SetAsLastSibling();
+            MarkRuleTargets();
             _inspectLine.text = $"「{it.Name}」 선택"; // C235: 조작 안내 뺌
             Play(_tick);
         }
@@ -421,7 +515,7 @@ namespace ProtocolSeoul.Game
         //   manual 1·2: 머리 칸 2개 (도장 아이콘 y 77~197 · 달력 아이콘 y 458~578), 글머리 3개씩, 잠금 줄 2개 (y 830~925 · 942~1035)
         //   manual 3·4: 머리 칸 1개 (y 77~197), 글머리 6개, 잠금 줄 2개 (같음)
         //   C213 (12/20 사용자): 머리 칸 1 = 오늘의 규칙 (그대로). 그 아래 = 부분 · 설명 · 판단 3칸 표 (ManualTable, 머리 줄 없음, 그날 추가된 줄 강조).
-        //   잠금 줄 2개 = 자물쇠 그림만, 글자 없음 (전: 정상 도장 · 체온 기준 → 표 줄로 옮김)
+        //   C255 (12/24 사용자): 그림 아래 자물쇠 줄 2개를 덮개로 가리고 표를 그 자리까지 내림
         void BuildManualArt(Transform t, Sprite art)
         {
             const float W = 1448f, H = 1086f;
@@ -448,14 +542,24 @@ namespace ProtocolSeoul.Game
             Text Put(string name, float x0, float y0, float x1, float y1, string text, int size, Color c, int min = 8) =>
                 Ui.Shrink(Ui.Label(scr, name, X(x0), 1f - y1 / H, X(x1), 1f - y0 / H, text, size, c, TextAnchor.MiddleLeft, 2), min);
             var headInk = new Color(0.92f, 1f, 0.86f);
+            // C255: 오늘의 규칙 글이 길어져 두 줄이 띠(y 77~198) 위아래에 닿음 → 띠를 같은 그림 조각으로 위아래로 조금 키움 (y 64~212)
+            string mart = ReceivedArt.Name("manual", ReceivedArt.Manual);
+            foreach (var (x0, x1) in new[] { (44, 232), (232, 1404) })
+            {
+                var strip = Ui.ArtPart(mart, x0, 74, x1 - x0, 127);
+                if (strip != null) Ui.Picture(scr, "HeadStrip", X(x0), 1f - 212f / H, X(x1), 1f - 62f / H, strip);
+            }
             // 머리 칸 = 오늘의 규칙 (C164: 두 줄까지, 글자 최소 20px)
-            if (wide) TwoLines(Put("Rule", 262, 70, 1395, 204, "오늘의 규칙: " + Day.RuleText, 24, headInk, 20), (X(1395) - X(262)) * sw);
-            else Put("Rule", 262, 85, 1390, 190, "오늘의 규칙: " + Day.RuleText, 24, headInk);
+            if (wide) TwoLines(Put("Rule", 262, 70, 1395, 204, Day.RuleLine, 24, headInk, 20), (X(1395) - X(262)) * sw);
+            else Put("Rule", 262, 85, 1390, 190, Day.RuleLine, 24, headInk);
             // 그림의 글머리(초록 네모) · 두 묶음 그림의 아래 머리 칸은 같은 그림 빈 바탕 조각으로 덮음 → 표만 보임
             string mname = ReceivedArt.Name("manual", ReceivedArt.Manual);
             var cover = Ui.ArtPart(mname, 300, 230, 1000, 540);
-            if (cover != null) Ui.Picture(scr, "BulletCover", X(60), 1f - 800f / H, X(1404), 1f - 208f / H, cover);
-            ManualTable(scr, X(70), 1f - 800f / H, X(1400), 1f - 212f / H, ManualItems(), NewManualRows());
+            if (cover != null) Ui.Picture(scr, "BulletCover", X(60), 1f - 800f / H, X(1404), 1f - 214f / H, cover);
+            // C255: 가름줄 · 자물쇠 줄 2개 (y 805~1040)도 같은 바탕 조각으로 덮음
+            var cover2 = Ui.ArtPart(mname, 300, 520, 1000, 250);
+            if (cover2 != null) Ui.Picture(scr, "BulletCoverLock", X(36), 1f - 1044f / H, X(1412), 1f - 796f / H, cover2);
+            ManualTable(scr, X(70), 1f - 1036f / H, X(1400), 1f - 220f / H, ManualItems(), NewManualRows());
 
             // C164: 20px 한 줄에 다 들어가면(width 안) 그대로 칸에 맞춰 줄임(최대 처음 크기), 아니면 20px 고정 두 줄.
             //   두 줄은 줄 간격을 좁히고 글자 칸 여백을 없앰 (칸은 그림 띠보다 조금 크게 잡아 둠. 글자는 가운데라 그림 띠 안에 보임)

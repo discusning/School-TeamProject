@@ -11,7 +11,7 @@ namespace ProtocolSeoul.Game
 
         // 테이블 위 물건 자리 (테이블 칸 기준 x0, y0, x1, y1. y가 1을 넘으면 테이블 위로 솟음). 물건이 늘면 자리만 더함
         //   0 소품 상자 (왼쪽) · 1 빈 자리 (나중 물건) · 2 대화 로그 책 (오른쪽)
-        public static readonly Vector4[] TableSlots = { new(0.03f, 0.25f, 0.32f, 1.1f), new(0.36f, 0.25f, 0.68f, 1.1f), new(0.72f, 0.12f, 0.94f, 1.2f) };
+        public static readonly Vector4[] TableSlots = { new(0.03f, 0.25f, 0.32f, 1.1f), new(0.36f, 0.25f, 0.68f, 1.1f), new(0.72f, 0.12f, 0.94f, 1.03f) }; // C269: 책 위 끝 1.2 → 1.03 (대화창 모서리를 덮지 않게)
 
         // 대화창 · 판정 결과 띠 (같은 자리, 인물 창 아래)
         public const float BubbleX0 = 0.02f, BubbleX1 = 0.98f, BubbleBottom = 0.22f, BubbleTop = 0.395f;
@@ -27,7 +27,10 @@ namespace ProtocolSeoul.Game
         // 벽시계 (05 그림): 날짜 칸 바로 아래, 인물 창 왼쪽 위 모서리에 겹침
         public const float ClockX0 = 0.01f, ClockX1 = 0.3f, ClockBottom = 0.875f, ClockTop = 0.993f;
 
-        // 펼친 대화 로그: 테이블 위 ~ NPC 영역 맨 위 (아래 끝 = TableTop)
+        // 2주차 선택지 창 (C269): 대화창 · 이름표 바로 위에서 위로 쌓음 (전: 0.31에서 시작 → 대사 첫 줄과 이름표를 덮음). 얼굴을 덜 덮게 줄 높이 · 간격을 줄임
+        public const float ChoiceBottom = 0.402f, ChoicePad = 0.01f, ChoiceH = 0.055f, ChoiceGap = 0.008f, ChoiceTitle = 0.04f;
+
+        // 펼친 대화 로그: 인물 창 아래 끝 ~ NPC 영역 맨 위 (덮개 아래 끝 = WinBottom, 글 아래 끝 = InspectTop. C269: 전에는 TableTop → 대화창을 덮음)
         // 펼친 소품 상자: 안내 줄 위 ~ NPC 영역 맨 위 (아래 끝 = InspectTop. C216 대화창 글자, C220 안내 줄과 겹치지 않게)
     }
 }

@@ -341,7 +341,8 @@ namespace ProtocolSeoul.Game
                 float pTop = Mathf.Max(p[0].y, p[1].y), pBottom = Mathf.Min(p[0].y, p[1].y);
                 float border = fr[1].y - f[1].y, frameH = fr[1].y - fr[0].y, winH = f[1].y - f[0].y;
                 log.AppendLine($"  부스 초상 p{V.Face.Portrait:00}: 틀 위 y {fr[1].y:0} · 창 위 y {f[1].y:0} (위 테두리 {border:0}px) · 창 {f[2].x - f[0].x:0}×{winH:0}px / 그림 위 y {pTop:0} · 그림 높이 {pTop - pBottom:0}px → 창 안에 보이는 그림 위쪽 {Mathf.Clamp01(winH / Mathf.Max(1f, pTop - pBottom)) * 100f:0}%");
-                ck.Expect((FaceView.IsBottomAlign(V.Face.Portrait) || Mathf.Abs(pTop - f[1].y) <= 1.5f) && border >= frameH * 0.04f, "부스 초상 머리 위 = 틀 안쪽 창 위 끝 (틀 테두리 밑에 안 가림. C211 인물 창 틀은 위 테두리가 얇아 기준 0.1 → 0.04)");
+                bool fits = BoothFaceFits(out string fit);
+                ck.Expect(fits && border >= frameH * 0.04f, $"부스 초상 머리 끝 ~ 턱 끝이 창 안 (C250 재작업: 초상마다 올림 · 크기) {fit}");
             }
             else ck.Expect(false, "부스 초상 · 틀 없음");
             yield return ck.Shot($"day{pd}_v{_vi + 1}_photo_center");
@@ -635,9 +636,10 @@ namespace ProtocolSeoul.Game
                     bool thermo = Day.Thermometer && Rules.ThermometerUsable(v, Day) && _thermoBtn != null;
                     for (int pass = 0; pass < (thermo ? 2 : 1); pass++)
                     {
-                        if (pass == 1) { _thermoBtn.onClick.Invoke(); RebuildTerminal(); it = _ruleItems.FirstOrDefault(r => r.Kinds.Contains(Covers(v.Reason))); }
+                        if (pass == 1) { _thermoBtn.onClick.Invoke(); yield return ThermoDone(); RebuildTerminal(); it = _ruleItems.FirstOrDefault(r => r.Kinds.Contains(Covers(v.Reason))); }
                         string when = thermo ? (pass == 0 ? " (온도계 전)" : " (온도계 후)") : "";
                         var exp = Contrast.Check(V, Day, _db, it.Kinds, _thermoUsed, StethoUsed);
+                        if (!_inspect) SetInspect(true); // C255: 대조는 검사 모드에서만
                         it.Hit.GetComponent<Button>().onClick.Invoke(); // C213: 클릭 칸 = 표 한 줄
                         bool picked = _rulePick != null && _contrastCatch.gameObject.activeSelf;
                         string pickLine = _inspectLine.text;
@@ -845,20 +847,67 @@ namespace ProtocolSeoul.Game
         }
 
         // ───────────── C214 ESC 설정 창 확인 (-settingscheck <폴더>) ─────────────
-        // 같은 폴더로 두 번 실행. 설정 키는 "settingscheck." 앞말 (실제 플레이 설정은 그대로, -settingskey로 바꿈)
+        // 같은 폴더로 두 번 실행. 설정 키는 "settingscheck.tmp." 앞말 (실제 플레이 설정은 그대로, -settingskey X면 "X" + "tmp.")
+        //   C274: 원래 앞말 키는 읽기만 하고 안 씀 → 강제로 꺼져도 실행 전 저장값 그대로. 예외가 나면 기록하고 임시 키를 지운 뒤 종료 코드 1로 끔
         //   1번 (폴더에 settingscheck_state.txt 없음 · "done"): 메인 메뉴 → 새 게임 → N일차 K번째 방문자 → 서류 펼침 → Esc = 서류만 닫힘 (ESC 메뉴 안 뜸)
-        //        → 로그 열기 → Esc = 로그만 닫힘 → Esc = ESC 메뉴 (시간 멈춤 · 게임 시각 그대로) → 설정 → 음량 · 대사 속도 · 화면 모드 · 해상도 바꿈
+        //        → 로그 열기 → Esc = 로그만 닫힘 → Esc = ESC 메뉴 (시간 멈춤 · 게임 시각 그대로) → 설정 → 음량 · 말풍선 속도 · 화면 모드 · 해상도 바꿈
         //        → 실제 소리 크기 (AudioListener · 효과음 AudioSource) 확인 → Esc = 메뉴 → Esc = 닫힘 (시간 다시 감) → 나가기
         //   2번: 다시 켬 → 켜자마자 소리 크기 · 설정 값이 1번 값 그대로인지 → N일차 → Esc → 설정 창 표시 값 확인 → 설정 키 지움 → 종료
         // 한 장면 (E9): -day N -visitor K (기본 2일차 3번째). -stay: 1번 실행에서 설정 창을 연 채 멈춤
+        //   C274: -visitor가 없고 3번째가 서류를 안 냈으면 서류를 낸 다음 방문자로 감. -visitor K가 서류 0장이면 서류 펼침 확인만 건너뜀
+        //   -settingsbreak throw|hang: 1번 실행에서 바꾼 값을 저장한 뒤 일부러 예외를 냄 | 멈춰 있음 (저장값이 그대로인지 보는 용도)
         // 글자 크기 목록 (X23, 기준 20px, 1920×1080 창): ESC 메뉴 · 설정 창 (처음 · 바꾼 뒤 · 다시 켠 뒤)
+        const string SettingsTmp = "tmp.";
+        // 이 확인 실행이 쓰는 임시 키 앞말 (Awake에서 씀). 다른 실행이면 null
+        static string SettingsCheckKey() => ArgStr("-settingscheck") == null ? null : (ArgStr("-settingskey") ?? "settingscheck.") + SettingsTmp;
+        // 원래 앞말에 저장돼 있는 값 (읽기만)
+        static string SettingsSaved()
+        {
+            string p = ArgStr("-settingskey") ?? "settingscheck.";
+            string F(string k) => PlayerPrefs.HasKey(p + k) ? PlayerPrefs.GetFloat(p + k).ToString() : "없음";
+            string I(string k) => PlayerPrefs.HasKey(p + k) ? PlayerPrefs.GetInt(p + k).ToString() : "없음";
+            return $"\"{p}\" {F("master")}|{F("bgm")}|{F("sfx")}|{I("talk")}|{I("fullscreen")}|{I("resw")}|{I("resh")}";
+        }
+
+        // 확인 순서를 한 단계씩 돌림. 안쪽 코루틴에서 난 예외도 여기서 잡음 (Unity에 맡기면 바깥이 끝없이 기다림)
         IEnumerator SettingsCheckRun(string dir)
         {
             Directory.CreateDirectory(dir);
             var ck = new CheckLog(dir);
+            string saved = SettingsSaved();
+            var steps = new Stack<IEnumerator>();
+            steps.Push(SettingsCheckSteps(dir, ck, saved));
+            while (steps.Count > 0)
+            {
+                object wait;
+                try
+                {
+                    if (!steps.Peek().MoveNext()) { steps.Pop(); continue; }
+                    wait = steps.Peek().Current;
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                    GameSettings.ClearKeys(); // 임시 키만
+                    ck.Expect(false, $"예외로 멈춤: {e.GetType().Name}: {e.Message}");
+                    ck.Expect(SettingsSaved() == saved, $"실행 전 저장값 그대로 (전 {saved} / 지금 {SettingsSaved()})");
+                    ck.Log.AppendLine($"  임시 키 지움 · 종료 코드 1 / 실패 {ck.Fails}건");
+                    File.AppendAllText(Path.Combine(dir, "settingscheck_log.txt"), ck.Log.ToString());
+                    File.WriteAllText(Path.Combine(dir, "settingscheck_state.txt"), "done\n"); // 다음 실행은 다시 1번부터
+                    Time.timeScale = 1f;
+                    Application.Quit(1);
+                    yield break;
+                }
+                if (wait is IEnumerator inner && wait is not CustomYieldInstruction) { steps.Push(inner); continue; }
+                yield return wait;
+            }
+        }
+
+        IEnumerator SettingsCheckSteps(string dir, CheckLog ck, string saved)
+        {
             var log = ck.Log;
             int argDay = Mathf.Clamp(ArgInt("-day", 2), 1, _days.Count), argVisitor = Mathf.Max(1, ArgInt("-visitor", 3));
-            bool stay = HasArg("-stay");
+            bool stay = HasArg("-stay"), anyVisitor = ArgStr("-visitor") == null;
             string statePath = Path.Combine(dir, "settingscheck_state.txt");
             string logPath = Path.Combine(dir, "settingscheck_log.txt");
             bool second = File.Exists(statePath) && File.ReadAllText(statePath).Trim() != "done";
@@ -880,12 +929,21 @@ namespace ProtocolSeoul.Game
             }
             string Values() => $"전체 {GameSettings.Master:0.00} · 배경음 {GameSettings.Bgm:0.00} · 효과음 {GameSettings.Sfx:0.00} · 대사 {GameSettings.TalkNames[GameSettings.TalkSpeed]} (배율 {GameSettings.TalkScale}) · {(GameSettings.Fullscreen ? "전체 화면" : "창")} · 해상도 {GameSettings.Resolution.x}x{GameSettings.Resolution.y}";
             string Sound() => $"AudioListener.volume {AudioListener.volume:0.00} · 효과음 AudioSource.volume {_audio.volume:0.00}";
+            // C246: 이 확인 실행도 스피커로 소리가 나가지 않음. 있는 AudioSource를 모두 찍음
+            void Silent(string when)
+            {
+                var all = Resources.FindObjectsOfTypeAll<AudioSource>();
+                string each = string.Join(" / ", all.Select(a => $"{a.name} mute {a.mute} · 멈춤 무시 {a.ignoreListenerPause}"));
+                ck.Expect(GameSettings.Mute && AudioListener.pause && _audio.mute && all.All(a => a.mute || !a.ignoreListenerPause),
+                    $"{when} 소리 끔: 전체 재생 멈춤 {AudioListener.pause} · 재생 AudioSource mute {_audio.mute} · AudioSource {all.Length}개 ({each})");
+            }
             IEnumerator StartDay()
             {
                 ck.Press(_overlay, "NewGame");
                 ck.Press(_overlay, $"Day{argDay}");
                 ck.Press(_overlay, "Start");
-                for (int guard = 0; guard < 3000 && _overlay == null && _vi < argVisitor - 1 && _vi < _visitors.Count - 1; guard++)
+                // C274: 서류를 안 낸 방문자(무작위)면 펼칠 서류가 없음 → -visitor로 고르지 않았으면 서류를 낸 다음 방문자까지
+                for (int guard = 0; guard < 3000 && _overlay == null && (_vi < argVisitor - 1 || anyVisitor && _smallDocs.Count == 0) && _vi < _visitors.Count - 1; guard++)
                 {
                     if (_talking) { _talkSkip = true; yield return null; continue; }
                     if (!_decided) Decide(V.Correct);
@@ -898,8 +956,10 @@ namespace ProtocolSeoul.Game
 
             yield return null; yield return null;
             log.AppendLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] 실행 {tag} / 화면 {Screen.width}x{Screen.height} / 설정 키 앞말 \"{GameSettings.Prefix}\" / 목표 {argDay}일차 {argVisitor}번째 방문자");
+            log.AppendLine($"  실행 전 저장값: {saved} / seed {_seed}");
             log.AppendLine("  켰을 때 설정: " + Values());
             log.AppendLine("  켰을 때 소리: " + Sound());
+            Silent("켰을 때");
 
             if (!second)
             {
@@ -908,14 +968,18 @@ namespace ProtocolSeoul.Game
                 GameSettings.ApplyAudio(_audio);
                 log.AppendLine("  기본값: " + Values());
                 yield return StartDay();
-                ck.Expect(_overlay == null && _vi == argVisitor - 1, $"{argDay}일차 {argVisitor}번째 방문자 도착 (지금 {_vi + 1}번째)");
+                ck.Expect(_overlay == null && (_vi == argVisitor - 1 || anyVisitor && _vi >= argVisitor), $"{argDay}일차 {argVisitor}번째 방문자 도착 (지금 {_vi + 1}번째{(_vi >= argVisitor ? ", 앞 방문자가 서류를 안 내 넘어감" : "")})");
 
                 // 서류 펼침 → Esc = 서류만 닫힘
-                OpenDoc(0);
-                ck.Expect(DocOpen, $"서류 펼침 (작은 서류 {_smallDocs.Count}장)");
-                yield return ck.Shot("doc_open");
-                yield return Esc();
-                ck.Expect(!DocOpen && _pause == null, $"서류 열린 상태 Esc → 서류만 닫힘 (서류 {(DocOpen ? "열림" : "닫힘")} · ESC 메뉴 {(_pause == null ? "없음" : "열림")})");
+                if (_smallDocs.Count == 0) log.AppendLine("  건너뜀 — 서류 펼침 · Esc로 서류 닫기 (이 방문자는 서류 0장)");
+                else
+                {
+                    OpenDoc(0);
+                    ck.Expect(DocOpen, $"서류 펼침 (작은 서류 {_smallDocs.Count}장)");
+                    yield return ck.Shot("doc_open");
+                    yield return Esc();
+                    ck.Expect(!DocOpen && _pause == null, $"서류 열린 상태 Esc → 서류만 닫힘 (서류 {(DocOpen ? "열림" : "닫힘")} · ESC 메뉴 {(_pause == null ? "없음" : "열림")})");
+                }
                 // 로그 열기 → Esc = 로그만 닫힘
                 SetLog(true);
                 ck.Expect(LogOpen, "대화 로그 열림");
@@ -950,14 +1014,24 @@ namespace ProtocolSeoul.Game
                 _settingSliders["Bgm"].value = 0.3f;
                 _settingSliders["Sfx"].value = 0.7f;
                 ck.Expect(Mathf.Approximately(AudioListener.volume, 0.5f) && Mathf.Approximately(_audio.volume, 0.7f), $"슬라이더 → 실제 소리 크기 ({Sound()})");
+                Silent("슬라이더 바꾼 뒤");
                 ck.Press(_settingsRoot, "TalkFast");
                 ck.Press(_settingsRoot, "Windowed");
                 ck.Press(_settingsRoot, "ResPrev");
-                ck.Expect(GameSettings.TalkSpeed == 2 && !GameSettings.Fullscreen, "대사 속도 빠름 · 화면 모드 창 고름");
+                ck.Expect(GameSettings.TalkSpeed == 2 && !GameSettings.Fullscreen, "말풍선 속도 빠름 · 화면 모드 창 고름");
                 ck.Expect(FindButton(_settingsRoot, "TalkFast")?.GetComponent<Image>().color == Ui.PassGreen && FindButton(_settingsRoot, "Windowed")?.GetComponent<Image>().color == Ui.PassGreen, "고른 칸 초록 표시");
                 log.AppendLine("  바꾼 값: " + Values());
                 ck.Fonts("설정 창 (바꾼 뒤)", _settingsRoot);
                 yield return ck.Shot("settings_changed");
+                string breakAt = ArgStr("-settingsbreak");
+                if (breakAt != null)
+                {
+                    GameSettings.Save();
+                    log.AppendLine($"  일부러 멈춤 ({breakAt})");
+                    if (breakAt == "throw") throw new InvalidOperationException("-settingsbreak throw");
+                    File.WriteAllText(logPath, log.ToString());
+                    while (true) yield return null;
+                }
 
                 // Esc = 메뉴 → Esc = 닫힘
                 yield return Esc();
@@ -968,6 +1042,7 @@ namespace ProtocolSeoul.Game
                 yield return new WaitForSecondsRealtime(0.5f);
                 ck.Expect(Time.time - t0 > 0.3f, $"닫은 뒤 게임 시각 흐름 ({t0:0.000} → {Time.time:0.000})");
                 File.WriteAllText(statePath, $"{GameSettings.Master}\n{GameSettings.Bgm}\n{GameSettings.Sfx}\n{GameSettings.TalkSpeed}\n{(GameSettings.Fullscreen ? 1 : 0)}\n{GameSettings.ResW}\n{GameSettings.ResH}\n");
+                ck.Expect(SettingsSaved() == saved, $"실행 전 저장값 그대로 ({SettingsSaved()})");
                 log.AppendLine($"  나가기 (다음 실행 2에서 유지 확인) / 실패 {ck.Fails}건 / 글자 {MinPx}px 미만 {ck.Below}개");
                 File.WriteAllText(logPath, log.ToString());
                 yield return Esc();
@@ -990,11 +1065,12 @@ namespace ProtocolSeoul.Game
                 "설정 창 표시 = 저장 값 (슬라이더 50 · 30 · 70% · 빠름 · 창)");
             ck.Fonts("설정 창 (다시 켠 뒤)", _settingsRoot);
             yield return ck.Shot("settings_restart");
+            ClosePause(); // 설정 창이 닫힐 때 값을 저장하므로 키를 지우기 전에 닫음 (C274, 전에는 지운 키가 다시 생김)
             GameSettings.ClearKeys();
+            ck.Expect(SettingsSaved() == saved, $"실행 전 저장값 그대로 ({SettingsSaved()})");
             File.WriteAllText(statePath, "done\n"); // 다음 실행은 다시 1번부터
             log.AppendLine($"  설정 키 지움 · 종료 / 실패 {ck.Fails}건 / 글자 {MinPx}px 미만 {ck.Below}개");
             File.AppendAllText(logPath, log.ToString());
-            ClosePause();
             QuitGame();
         }
 
@@ -1361,14 +1437,26 @@ namespace ProtocolSeoul.Game
                         var cv = Make(ErrorKind.None, 7000 + d, x => x.Cert != null && x.Story == null);
                         yield return ShowAs(cv, $"day{d}_cert_visitor");
                         yield return OpenKind(Doc.Cert, $"day{d}_cert");
-                        // C216: C212 03 양식 — 간이 칸(Level0 · Soon) 대신 맥박(줄 2) · 체온(줄 3) · 혈압(줄 4) 줄. 열리기 전 줄 값 = "(준비 중)"
+                        // C216: C212 03 양식 — 맥박(줄 2) · 체온(줄 3) · 혈압(줄 4) 줄. C242: 판정 전 날에도 숫자, 고를 수 있는 칸은 판정하는 날부터
                         string hint = Find(_docView, "Hint");
                         var certCells = _cells.Where(c => c.Src == Source.Quarantine).Select(c => Fmt.FieldName(c.Field)).ToList();
-                        bool RowSoon(int row) => _docView.GetComponentsInChildren<Text>(true).Any(t => t.name == "Value" && t.transform.parent.name == "Row" + row && t.text == "(준비 중)");
-                        level = string.Join(" · ", new[] { (2, "맥박"), (3, "체온"), (4, "혈압") }.Select(r => $"{r.Item2} {(RowSoon(r.Item1) ? "(준비 중)" : "열림")}"));
+                        var certTexts = _docView.GetComponentsInChildren<Text>(true).Where(t => t.name == "Value" || t.name == "Value2").Select(t => t.text).ToList();
+                        var qc = V.Cert;
+                        var vit = new (string name, bool shown, bool pass, int from)[]
+                        {
+                            ("맥박", certTexts.Contains(Fmt.Pulse(qc.Pulse)), Rules.PulseVerdict(qc.Pulse) == Verdict.Pass, 9),
+                            ("체온", certTexts.Contains(Fmt.Temp(qc.TempX10)), Rules.TempNormal(qc.TempX10), 7),
+                            ("혈압", certTexts.Contains(qc.Systolic.ToString()) && certTexts.Contains(qc.Diastolic.ToString()), Rules.BpVerdict(qc.Systolic) == Verdict.Pass, 10),
+                        };
+                        level = $"맥박 {Fmt.Pulse(qc.Pulse)} · 체온 {Fmt.Temp(qc.TempX10)} · 혈압 {qc.BloodPressure} / 고를 수 있는 칸 {string.Join(" · ", vit.Where(x => certCells.Contains(x.name)).Select(x => x.name).DefaultIfEmpty("없음"))}";
                         C(hint != null && hint.EndsWith("오늘 검사한 소견서만 유효"), $"소견서 하단 \"{hint}\"");
-                        C(certCells.Contains("체온") == (d >= 7), "소견서 체온 칸 (7일차~)");
-                        C(RowSoon(3) == (d < 7) && RowSoon(2) == (d < 9) && RowSoon(4) == (d < 10), $"소견서 줄 \"{level}\" (체온 7 · 맥박 9 · 혈압 10일차~ 열림)");
+                        C(!_docView.GetComponentsInChildren<Text>(true).Any(t => t.text.Contains("준비 중")), "소견서 \"(준비 중)\" 0곳");
+                        foreach (var x in vit)
+                        {
+                            C(x.shown, $"소견서 {x.name} 숫자 표시 ({level})");
+                            C(certCells.Contains(x.name) == (d >= x.from), $"소견서 {x.name} 고를 수 있는 칸 ({x.from}일차~)");
+                            C(d >= x.from || x.pass, $"소견서 {x.name} 판정 전 값이 통과 범위 ({level})");
+                        }
                         Fonts($"{d}일차 검역 소견서", _docView);
                         CloseDoc();
                     }
@@ -1546,6 +1634,7 @@ namespace ProtocolSeoul.Game
                     // C216: 상자 글자 (도구 이름 · 준비 중 · 결과) 와 대화창 글자 겹침 0
                     void NoOverlap(string scene)
                     {
+                        StopSpeechTimer(); _bubble.SetActive(true); // C255: 첫마디가 2초 뒤 사라지게 되어, 겹침을 재는 동안은 띄워 둠
                         Canvas.ForceUpdateCanvases();
                         var speechR = Scr(_speech.rectTransform);
                         var popR = Scr(_toolBox);
@@ -1580,7 +1669,8 @@ namespace ProtocolSeoul.Game
                             yield return new WaitForSeconds(settle);
                             OpenToolBox();
                             _thermoBtn.onClick.Invoke();
-                            yield return null;
+                            yield return ThermoDone(); // C260: 다 잰 뒤 상자를 다시 열어 봄
+                            OpenToolBox(); yield return null;
                             string shown = _thermoPic.gameObject.activeInHierarchy ? _thermoPic.sprite.texture.name : "없음";
                             log.AppendLine($"  {Who(V)} 소견서 {Fmt.Temp(V.Cert.TempX10)} → 결과 \"{_thermoText.text}\" · 화면 \"{_thermoLcd.text}\" 그림 {shown} · 안내 줄 \"{_inspectLine.text}\"");
                             ck.Expect(_thermoText.text.Contains(cases[c].tag) && shown == cases[c].art, $"온도계 {cases[c].name} → {cases[c].art} 그림 · \"{cases[c].tag}\"");
@@ -1673,7 +1763,7 @@ namespace ProtocolSeoul.Game
                     log.AppendLine($"    {(hot ? "[추가] " : "")}{string.Join(" | ", cells)}");
                 }
                 // ② 괄호 0
-                var ruleTexts = new List<string> { Day.RuleText, _rule != null ? _rule.text : null };
+                var ruleTexts = new List<string> { Day.RuleLine, _rule != null ? _rule.text : null };
                 ruleTexts.AddRange(introRule);
                 int p = texts.Sum(t => Paren(t.text)) + ruleTexts.Sum(Paren) + items.Sum(x => Paren(x.text));
                 parens += p;
@@ -1690,6 +1780,8 @@ namespace ProtocolSeoul.Game
                 }
                 lockTexts += lk;
                 ck.Expect(manual != null && lk == 0, $"{d}일차 잠금 줄 글자 {lk}개");
+                // C255: 자물쇠 줄을 가리고 표가 그 자리까지 내려옴
+                ck.Expect(manual != null && manual.Find("BulletCoverLock") != null && view != null && Scr(view).yMin <= Scr(manual).yMin + Scr(manual).height * (1f - 1030f / 1086f), $"{d}일차 자물쇠 줄 가림 · 표가 그 자리까지 내려옴");
                 // ④ 그날 추가된 줄 강조
                 var fresh = NewManualRows();
                 var prev = d >= 2 ? new HashSet<string>(ManualItems(_days[d - 2]).Select(x => x.text)) : new HashSet<string>();

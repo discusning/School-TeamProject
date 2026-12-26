@@ -152,7 +152,7 @@ namespace ProtocolSeoul
         {
             var items = new System.Collections.Generic.List<ErrorKind>();
             var one = UnityEngine.ScriptableObject.CreateInstance<DayConfig>();
-            one.Day = day.Day; one.Date = day.Date; one.Thermometer = day.Thermometer; one.Stethoscope = day.Stethoscope;
+            one.Day = day.Day; one.Thermometer = day.Thermometer; one.Stethoscope = day.Stethoscope;
             try
             {
                 foreach (var k in day.Rules)

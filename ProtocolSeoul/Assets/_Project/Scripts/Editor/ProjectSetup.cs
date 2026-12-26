@@ -14,7 +14,12 @@ namespace ProtocolSeoul.EditorTools
     {
         const string DaysDir = "Assets/_Project/Resources/Days";
         const string ScenePath = "Assets/_Project/Scenes/Checkpoint.unity";
-        const string BuildPath = "Builds/Windows/ProtocolSeoul.exe";
+        const string DefaultBuildPath = "Builds/Windows/ProtocolSeoul.exe";
+        // 배치 인자 -buildPath <exe> 로 다른 폴더에 빌드 (확인용 빌드, C255)
+        static string BuildPath
+        {
+            get { var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-buildPath"); return i >= 0 && i + 1 < a.Length ? a[i + 1] : DefaultBuildPath; }
+        }
 
         [MenuItem("Protocol Seoul/Setup Project")]
         public static void Setup()

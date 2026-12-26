@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using UnityEngine;
 
@@ -12,7 +11,6 @@ namespace ProtocolSeoul
     public class DayConfig : ScriptableObject
     {
         [Tooltip("몇 일차")] public int Day = 1;
-        [Tooltip("게임 속 날짜 (yyyy-MM-dd)")] public string Date = "2050-03-01";
         [Tooltip("하루 방문자 수 (5~9)")] [Range(1, 15)] public int VisitorCount = 6;
         [Tooltip("방문자 1명에게 오류를 심을 확률")] [Range(0f, 1f)] public float ErrorRate = 0.4f;
         [Tooltip("이날 켜진 규칙 (= 심을 수 있는 오류)")] public List<ErrorKind> Rules = new();
@@ -23,18 +21,20 @@ namespace ProtocolSeoul
         [Tooltip("온도계: 체온 37.1~40일 때 다시 재기 (7일차~)")] public bool Thermometer;
         [Tooltip("청진기: 폐잡음이 애매할 때 다시 듣기 (10일차~)")] public bool Stethoscope;
 
-        // 날짜 글자는 PC 지역 설정과 상관없이 같은 값으로 읽음 (C060)
-        public DateTime Today => DateTime.ParseExact(Date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        // 게임 속 날짜: 일차에서 계산 (C264, 주말 이틀 건너뜀). 에셋에 따로 적지 않음
+        public DateTime Today => GameCalendar.DateOf(Day);
         public bool Has(ErrorKind k) => Rules.Contains(k);
 
         // 화면 왼쪽 위 날짜 = 임시통행증 정상 발급일 (C060, 사용자 2026-11-23 "2일차-2050.03.02" 형식)
-        // C191 (4차 회의 261201 안건 2): 일차 표기 "N주차 N일" → "2주차 5일-2050.03.10"
+        // C191 (4차 회의 261201 안건 2): 일차 표기 "N주차 N일" → "2주차 5일-2050.03.12"
         // C226 (받은 QA 261222): 하이픈 대신 " · " → "1주차 1일 · 2050.03.01" (하루 시작 창 · 위쪽 날짜 같은 글)
         public string DayLabel => $"{Fmt.DayName(Day)} · {Fmt.Date(Today)}";
         public string DayName => Fmt.DayName(Day);
         // 화면에 내는 안내 글 · 규칙 글: 원문 속 "N일차"를 "N주차 N일"로 (Briefing · RuleShort 원문은 그대로 둠, C191)
         public string BriefingText => Fmt.Days(Briefing);
         public string RuleText => Fmt.Days(RuleShort);
+        // 위쪽 바 · 하루 시작 창 · 매뉴얼 머리 칸의 한 줄. C255 (12/24 사용자 "'오늘의 규칙: + 혈압'이 무슨 말인지 모르겠음"): "+" 대신 그날 추가된 규칙임을 글로 (1일차는 추가가 아니라 전부)
+        public string RuleLine => (Day <= 1 ? "오늘의 규칙: " : "오늘 추가된 규칙: ") + RuleText;
 
         // C229 (받은 QA 261213 김도경 6): 일차 선택으로 바로 들어오면 "…: N일차와 같음" 줄만으로는 그날 규칙을 모름 →
         //   그 줄 대신 N일차 안내 글 전체를 붙임 (N일차 안내에도 "같음" 줄이 있으면 또 펼침). 그날 새 줄이 먼저, 펼친 줄은 뒤. 같은 줄은 한 번만.
@@ -128,15 +128,15 @@ namespace ProtocolSeoul
             var d5 = new List<ErrorKind>(d4) { ErrorKind.ForgedStamp };
             var days = new List<DayConfig>
             {
-                Make(1, 6, 0.4f, "얼굴 · 임시통행증 확인",
+                Make(1, 6, 0.4f, "서울 사람이고 얼굴과 통행증에 이상이 없으면 통과",
                     "통과, 거부, 사살 버튼 활성화\n주민등록 DB 없음\n얼굴과 임시통행증을 보고 판단", d1),
-                Make(2, 7, 0.45f, "+ DB 대조 · 모든 도시 사람",
+                Make(2, 7, 0.45f, "통행증이 주민등록 DB와 다르면 거부, DB에 없으면 사살 · 모든 도시 사람 입성 가능",
                     "주민등록 DB 복구\n임시통행증: 이름, 얼굴, 주민번호, 주소\nDB복구로 모든 도시 사람 받을 수 있음.", d2.ToArray()),
-                Make(3, 8, 0.5f, "+ 입성 사유서",
+                Make(3, 8, 0.5f, "입성 사유서가 없거나 이름 · 사유 · 목적지가 맞지 않으면 거부",
                     "주민등록 DB 정상 가동\n임시통행증: 이름, 얼굴, 주민번호, 주소\n입성 사유서: 이름, 사유\n" + ReasonLine, d3.ToArray()),
-                Make(4, 8, 0.5f, "+ 범죄DB: 범죄 이력 거부",
+                Make(4, 8, 0.5f, "범죄 DB에 범죄 이력이 있으면 거부",
                     "주민등록 DB 정상 가동\n임시통행증: 이름, 얼굴, 주민번호, 주소, 범죄기록\n입성 사유서: 이름, 사유\n" + ReasonLine + "\nDB에 범죄 이력이 있으면 거부", d4.ToArray()),
-                Make(5, 8, 0.5f, "+ 위조문서 판별 → 신고",
+                Make(5, 8, 0.5f, "통행증의 선별소 도장이 없거나 위조됐으면 신고",
                     Day5Briefing, d5.ToArray()),
             };
             days[2].ScriptedVisitors = new List<string> { "kang", "jin" };
@@ -166,11 +166,11 @@ namespace ProtocolSeoul
             float R(int day) => Week2Temp.ErrorRate[day - 6];
             var list = new List<DayConfig>
             {
-                Make(6, N(6), R(6), "+ 검역 소견서 서류 확인", Day6Briefing, d6.ToArray()),
-                Make(7, N(7), R(7), "+ 검역 소견서: 체온", Day7Briefing, d7.ToArray()),
-                Make(8, N(8), R(8), "+ 온도계: 체온 37.1~39.9 다시 재기", Day8Briefing, d8.ToArray()),
-                Make(9, N(9), R(9), "+ 맥박 · 범죄DB: 죄명 · 처분 결과, 폭력 → 사살", Day9Briefing, d9.ToArray()),
-                Make(10, N(10), R(10), "+ 혈압", Day10Briefing, d10.ToArray()),
+                Make(6, N(6), R(6), "검역 소견서가 없거나 이름 · 검사일이 틀리면 거부, 도장이 없거나 위조됐으면 신고", Day6Briefing, d6.ToArray()),
+                Make(7, N(7), R(7), "검역 소견서의 체온이 37.1 ~ 39.9면 거부, 40.0 이상이면 사살", Day7Briefing, d7.ToArray()),
+                Make(8, N(8), R(8), "체온 37.1 ~ 39.9면 온도계로 다시 재기: 정상 통과, 그대로 거부, 40.0 이상 사살", Day8Briefing, d8.ToArray()),
+                Make(9, N(9), R(9), "검역 소견서의 맥박이 60 ~ 100일 때만 통과 · 위협하는 말을 하는 방문자는 사살", Day9Briefing, d9.ToArray()),
+                Make(10, N(10), R(10), "검역 소견서에 적힌 혈압의 앞 숫자가 90 ~ 139일 때만 통과", Day10Briefing, d10.ToArray()),
             };
             for (int i = 2; i < list.Count; i++) list[i].Thermometer = true; // 온도계: 8일차~ (C207. 전에는 7일차~)
             // 청진기: 정밀 검역 소견서와 함께 3주차 이후 (C188). 전에는 10일차~
@@ -184,7 +184,6 @@ namespace ProtocolSeoul
             var c = CreateInstance<DayConfig>();
             c.name = $"Day{day}";
             c.Day = day;
-            c.Date = $"2050-03-{day:00}";
             c.VisitorCount = count;
             c.ErrorRate = rate;
             c.Rules = new List<ErrorKind>(rules);

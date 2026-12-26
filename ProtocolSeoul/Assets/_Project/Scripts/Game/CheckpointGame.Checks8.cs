@@ -10,13 +10,11 @@ using UnityEngine.UI;
 namespace ProtocolSeoul.Game
 {
     // 확인 실행 8: C239 버그 2개 + C234 남은 문제 (-c239check <폴더>)
-    //   장면: db (DB 검사 모드에서 탁자 전체가 대상으로 뜸 — 고치기 전 재현 · 고친 뒤 주민등록 · 범죄 DB, 검색 결과 있음 · 없음, 서류 펼침 · 소품 상자 · 매뉴얼)
+    //   장면: db (DB 검사 모드에서 탁자 전체가 대상으로 뜸 — 주민등록 · 범죄 DB, 검색 결과 있음 · 없음, 서류 펼침 · 소품 상자 · 매뉴얼)
     //         temp (온도계 날 재검 대상 방문자 수 · 재검 → 정상 통과 · 그대로 거부 · 40.0 이상 사살 판정) · stamp (통행증 도장 글자 줄 바뀜)
     //   -scene 이름 으로 한 장면만, -day N 으로 그 일차, -visitor K 로 K번째 방문자, -seeds S 로 temp 방문자 수 표의 seed 수 (기본 40), -stay 로 창을 남김
     public partial class CheckpointGame
     {
-        // 확인 실행 전용: 켜면 검사 모드를 켜도 대조 항목 선택이 안 풀림 (고치기 전 동작 재현). 게임에서는 늘 false
-        static bool C239OldInspect;
 
         IEnumerator C239CheckRun(string dir)
         {
@@ -73,10 +71,9 @@ namespace ProtocolSeoul.Game
             if (On("db"))
             {
                 log.AppendLine("── ① DB 검사 모드 (매뉴얼 항목을 고른 채 DB 탭 → 검사 모드 켬 → 통행증 펼쳐 이름 칸 클릭 자리 확인)");
-                // 한 장면: tab 0 주민등록 · 2 범죄. old = 고치기 전 동작
-                IEnumerator Scene(string tag, int tab, bool old, bool shot)
+                // 한 장면: tab 0 주민등록 · 2 범죄. C255: 검사 모드가 꺼져 있으면 매뉴얼 항목이 골라지지 않음 → 고치기 전 재현 장면 뺌
+                IEnumerator Scene(string tag, int tab, bool shot)
                 {
-                    C239OldInspect = old;
                     SetInspect(false); ClearRulePick(); if (DocOpen) { CloseDoc(); yield return null; }
                     _termTab = 1; RebuildTerminal(); yield return null;
                     string rule = _ruleItems.Count > 0 ? _ruleItems[0].Name : "(없음)";
@@ -91,30 +88,26 @@ namespace ProtocolSeoul.Game
                     bool dbIn = db == null || TopIn(db, out _);
                     string big = BigCells();
                     if (shot) yield return ck.Shot(tag);
-                    log.AppendLine($"  [{tag}] {(old ? "고치기 전 동작" : "고친 뒤")} {Day.DayLabel} {_vi + 1}번째 {Who(V)} DB {(Record != null ? "있음" : "없음")} · 탭 {(tab == 0 ? "주민등록 DB" : "범죄 DB")} · 고른 매뉴얼 항목 \"{rule}\" · 대조 칸(탁자 전체 노랑) 검사 모드 전 {catchBefore} → 검사 모드 뒤 {CatchOn()} · 통행증 이름 칸 클릭 자리 {hit} (칸 안 {inCell}) · DB 이름 칸 {(db == null ? "없음" : dbIn ? "눌림" : "가림")} · 탁자 40% 넘는 칸 {(big == "" ? "0" : big)}");
-                    if (!old) ck.Expect(!CatchOn() && inCell && dbIn && big == "", $"{tag} 검사 모드에서 탁자 전체 칸 없음 · 서류 칸 · DB 칸만 눌림");
-                    else log.AppendLine($"  재현 {(CatchOn() && !inCell ? "됨" : "안 됨")} — 대조 칸이 탁자 전체를 덮고 서류 칸 클릭을 가로챔");
+                    log.AppendLine($"  [{tag}] {Day.DayLabel} {_vi + 1}번째 {Who(V)} DB {(Record != null ? "있음" : "없음")} · 탭 {(tab == 0 ? "주민등록 DB" : "범죄 DB")} · 고른 매뉴얼 항목 \"{rule}\" · 대조 칸(탁자 전체 노랑) 검사 모드 전 {catchBefore} → 검사 모드 뒤 {CatchOn()} · 통행증 이름 칸 클릭 자리 {hit} (칸 안 {inCell}) · DB 이름 칸 {(db == null ? "없음" : dbIn ? "눌림" : "가림")} · 탁자 40% 넘는 칸 {(big == "" ? "0" : big)}");
+                    ck.Expect(!catchBefore && !CatchOn() && inCell && dbIn && big == "", $"{tag} 검사 모드에서 탁자 전체 칸 없음 · 서류 칸 · DB 칸만 눌림");
                     SetInspect(false); ClearRulePick(); CloseDoc();
-                    C239OldInspect = false;
                 }
                 var days = argDay >= 1 ? new[] { argDay } : new[] { 4, 9 };
-                bool first = true;
                 foreach (int d in days)
                 {
                     Enter(d); StopTalk();
                     int found = argVisitor >= 1 ? argVisitor - 1 : _visitors.FindIndex(v => !IsStory(v) && !v.PassMissing && _db.FindByName(v.Pass.Name) != null);
                     ShowAt(Mathf.Max(0, found));
                     yield return new WaitForSeconds(settle);
-                    if (first) { yield return Scene($"before_db_day{d}", 0, true, true); if (CrimeTabDay) yield return Scene($"before_crimedb_day{d}", 2, true, true); first = false; }
-                    yield return Scene($"after_db_day{d}_found", 0, false, true);
-                    if (CrimeTabDay) yield return Scene($"after_crimedb_day{d}_found", 2, false, true);
+                    yield return Scene($"after_db_day{d}_found", 0, true);
+                    if (CrimeTabDay) yield return Scene($"after_crimedb_day{d}_found", 2, true);
                     // 검색 결과 없음 (DB에 없는 사람)
                     var none = MakeVisitor(ErrorKind.NotInDatabase, _seed, v => !v.PassMissing && _db.FindByName(v.Pass.Name) == null);
                     if (none != null)
                     {
                         Put(none); yield return new WaitForSeconds(settle);
-                        yield return Scene($"after_db_day{d}_none", 0, false, d == 9);
-                        if (CrimeTabDay) yield return Scene($"after_crimedb_day{d}_none", 2, false, d == 9);
+                        yield return Scene($"after_db_day{d}_none", 0, d == 9);
+                        if (CrimeTabDay) yield return Scene($"after_crimedb_day{d}_none", 2, d == 9);
                     }
                     else log.AppendLine($"  {Fmt.DayName(d)} DB에 없는 방문자를 못 만듦");
                 }
@@ -130,11 +123,11 @@ namespace ProtocolSeoul.Game
                     log.AppendLine($"  [매뉴얼 탭] 항목 고른 채 검사 모드 → 대조 칸 {CatchOn()} · 탁자 40% 넘는 칸 {(BigCells() == "" ? "0" : BigCells())}");
                     ck.Expect(!CatchOn() && BigCells() == "", "매뉴얼 탭에서 검사 모드: 탁자 전체 칸 없음");
                     yield return ck.Shot("after_manual_inspect");
-                    // 검사 모드 중 매뉴얼 항목 고르면 검사 모드가 꺼짐 (둘이 함께 켜지지 않음)
+                    // C255: 검사 모드 중 매뉴얼 항목을 고르면 검사 모드는 그대로, 탁자 위 칸은 투명 (강조는 대상 서류 · 칸만)
                     if (_ruleItems.Count > 0) PickRule(_ruleItems[0]);
                     log.AppendLine($"  [매뉴얼 탭] 검사 모드 중 항목 고름 → 검사 모드 {_inspect} · 대조 칸 {CatchOn()}");
-                    ck.Expect(!_inspect && CatchOn(), "검사 모드 중 매뉴얼 항목 고름 → 검사 모드 꺼지고 대조 칸만");
-                    ClearRulePick();
+                    ck.Expect(_inspect && CatchOn() && _contrastCatch.color.a == 0f, "검사 모드 중 매뉴얼 항목 고름 → 검사 모드 유지 · 탁자 전체 칸은 투명");
+                    SetInspect(false);
                     foreach (var kd in _docKinds.ToList())
                     {
                         _termTab = 1; RebuildTerminal(); yield return null;
@@ -223,7 +216,7 @@ namespace ProtocolSeoul.Game
                     }
                     yield return new WaitForSeconds(settle);
                     OpenToolBox(); yield return null;
-                    UseThermometer(); yield return null;
+                    UseThermometer(); yield return ThermoDone(); OpenToolBox(); yield return null; // C260
                     string reading = _thermoText != null ? _thermoText.text : "";
                     yield return ck.Shot(tag + "_thermo");
                     CloseToolBox();

@@ -253,14 +253,28 @@ namespace ProtocolSeoul.Game
             return t;
         }
 
-        // 확인 실행용: 그림 파일을 UI 폴더에 넣은 것과 같게 그림을 끼움 (파일 없이 그림 바뀜 경로 확인, C114)
-        public static void PutArt(string name, Sprite s) => _art[name + "|0"] = s;
-
         public static Sprite[] ArtSet(params string[] names)
         {
             var a = new Sprite[names.Length];
             for (int i = 0; i < names.Length; i++) a[i] = Art(names[i]);
             return a;
+        }
+
+        // 칸 가장자리 안쪽에 선 4개로 그린 테두리 (C255 대조 대상 서류). 두께 w = 화면 기준 px. 클릭은 받지 않음
+        public static GameObject LineFrame(Transform parent, string name, float w, Color c)
+        {
+            var f = Rect(parent, name, 0, 0, 1, 1);
+            void Line(string n, float x0, float y0, float x1, float y1, Vector2 min, Vector2 max)
+            {
+                var img = Box(f, n, x0, y0, x1, y1, c);
+                img.raycastTarget = false;
+                img.rectTransform.offsetMin = min; img.rectTransform.offsetMax = max;
+            }
+            Line("Top", 0, 1, 1, 1, new Vector2(0, -w), Vector2.zero);
+            Line("Bottom", 0, 0, 1, 0, Vector2.zero, new Vector2(0, w));
+            Line("Left", 0, 0, 0, 1, Vector2.zero, new Vector2(w, 0));
+            Line("Right", 1, 0, 1, 1, new Vector2(-w, 0), Vector2.zero);
+            return f.gameObject;
         }
 
         public static void Clear(Transform t)
@@ -331,7 +345,7 @@ namespace ProtocolSeoul.Game
     // 끌어 옮기기 (4차 회의 261124 안건 2, C114): 누른 채 끌면 Target이 부모 칸 안에서 따라 움직이고 놓은 자리에 남음.
     //   짧게 누르기만 하면 끌기가 시작되지 않음 → 같은 물체의 버튼 클릭이 그대로 됨. 끌기가 시작되면 그 누름의 클릭은 취소.
     //   집는 동안 GrabScale 배율로 커지고, 놓으면 원래 크기로 돌아옴.
-    //   집기 그림(GrabArt 이름 순서대로 처음 있는 파일)이 UI 폴더에 있으면 집는 동안 그 그림으로 바꿔 보여 줌. 없으면 지금 그림 그대로 확대
+    //   C255 (12/24 사용자): 집는 동안에도 탁자 위 서류 그림 그대로 (전에는 받은 집기 그림 doc_grab_* 으로 바뀌어 서류가 달라 보임)
     public class DragMove : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         public RectTransform Target;
@@ -340,14 +354,9 @@ namespace ProtocolSeoul.Game
         public Func<bool> CanDrag;      // false면 끌리지 않음 (누름은 클릭으로 처리)
         public Action Dropped;
         public float GrabScale = 1.15f;
-        public string[] GrabArt;
         public bool Dragging { get; private set; }
 
         Vector2 _last;
-        Image _face;
-        Color _faceColor;
-        Image _grab;
-        readonly List<GameObject> _hidden = new();
 
         RectTransform Area => Target != null ? Target.parent as RectTransform : null;
 
@@ -359,7 +368,6 @@ namespace ProtocolSeoul.Game
             RectTransformUtility.ScreenPointToLocalPointInRectangle(Area, e.position, e.pressEventCamera, out _last);
             Target.SetAsLastSibling(); // 다른 서류 위로
             Target.localScale = new Vector3(GrabScale, GrabScale, 1f);
-            ShowGrabArt(true);
         }
 
         public void OnDrag(PointerEventData e)
@@ -394,44 +402,41 @@ namespace ProtocolSeoul.Game
             if (!Dragging) return;
             Dragging = false;
             if (Target != null) Target.localScale = Vector3.one;
-            ShowGrabArt(false);
             if (notify) Dropped?.Invoke();
         }
+    }
 
-        Sprite FindGrabArt()
+    // 마우스를 댄 동안만 보이는 것 (C255 상자 속 도구 · C258 탁자 위 서류): 윤곽 테두리 (누를 수 있을 때만) · 이름 글
+    public class HoverShow : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        public GameObject Line, Label;
+        bool _on;
+        public void OnPointerEnter(PointerEventData e) => Show(true);
+        public void OnPointerExit(PointerEventData e) => Show(false);
+        void Update() { if (_on) Show(true); } // 댄 채로 도구를 쓰면 (한 번만 쓸 수 있음) 테두리가 꺼짐
+
+        public void Show(bool on)
         {
-            if (GrabArt == null) return null;
-            foreach (var n in GrabArt) { var s = Ui.Art(n); if (s != null) return s; }
-            return null;
+            _on = on;
+            var b = GetComponent<Button>();
+            if (Line != null) Line.SetActive(on && b != null && b.IsInteractable());
+            if (Label != null) Label.SetActive(on);
         }
+    }
 
-        // 집기 그림: 이 물체의 다른 그림·글자를 숨기고 집기 그림 한 장만 보임 (누름 판정용 바탕은 투명으로 남김)
-        void ShowGrabArt(bool on)
+    // 네모 칸 안에서 다각형 모양 안쪽만 마우스를 받음 (C255). Points = 칸 기준 비율 (왼쪽 아래 0,0)
+    public class ShapeHit : MonoBehaviour, ICanvasRaycastFilter
+    {
+        public Vector2[] Points;
+        public bool IsRaycastLocationValid(Vector2 sp, Camera cam)
         {
-            if (on)
-            {
-                var art = FindGrabArt();
-                if (art == null) return;
-                _face = GetComponent<Image>();
-                if (_face != null) { _faceColor = _face.color; _face.color = Color.clear; }
-                _hidden.Clear();
-                foreach (Transform c in transform)
-                    if (c.gameObject.activeSelf) { _hidden.Add(c.gameObject); c.gameObject.SetActive(false); }
-                if (_grab == null)
-                {
-                    _grab = Ui.Picture(transform, "Grab", 0, 0, 1, 1, art);
-                    _grab.preserveAspect = true;
-                }
-                _grab.sprite = art;
-                _grab.gameObject.SetActive(true);
-                _grab.transform.SetAsLastSibling();
-                return;
-            }
-            if (_grab == null || !_grab.gameObject.activeSelf) return;
-            _grab.gameObject.SetActive(false);
-            foreach (var g in _hidden) if (g != null) g.SetActive(true);
-            _hidden.Clear();
-            if (_face != null) _face.color = _faceColor;
+            var rt = (RectTransform)transform;
+            if (Points == null || !RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, sp, cam, out var l)) return true;
+            var p = Rect.PointToNormalized(rt.rect, l);
+            bool inside = false;
+            for (int i = 0, j = Points.Length - 1; i < Points.Length; j = i++)
+                if (Points[i].y > p.y != Points[j].y > p.y && p.x < (Points[j].x - Points[i].x) * (p.y - Points[i].y) / (Points[j].y - Points[i].y) + Points[i].x) inside = !inside;
+            return inside;
         }
     }
 

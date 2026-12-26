@@ -48,11 +48,11 @@ namespace ProtocolSeoul.Game
                     float sy0 = 1f - (ReceivedArt.TopSlotY1 - r.y) / r.height, sy1 = 1f - (ReceivedArt.TopSlotY0 - r.y) / r.height;
                     return Ui.Shrink(Ui.Label(fit, name, sx0, sy0, sx1, sy1, "", size, c, a, 2), 8);
                 }
-                // 날짜 칸 (C153): 그림 비율대로면 글자 칸이 좁아 "10일차-2050.03.10"이 12px 안팎 → 규칙 칸처럼 달력 아이콘(왼쪽)·끝(오른쪽)은 그대로 두고
+                // 날짜 칸 (C153): 그림 비율대로면 글자 칸이 좁아 "10일차-2050.03.12"이 12px 안팎 → 규칙 칸처럼 달력 아이콘(왼쪽)·끝(오른쪽)은 그대로 두고
                 //   가운데만 늘려 방문자 번호 칸 왼쪽 빈 곳(x 0.2)까지 넓힘
                 var dr = ReceivedArt.TopDay;
                 float dL = ReceivedArt.TopDaySlot.x - dr.x, dR = dr.x + dr.width - ReceivedArt.TopDaySlot.y;
-                // C191: 방문자 수 칸을 빼서 (4차 회의 261201 안건 2) 날짜 칸을 x 0.28까지 ("2주차 5일-2050.03.10"이 "10일차-…"보다 김)
+                // C191: 방문자 수 칸을 빼서 (4차 회의 261201 안건 2) 날짜 칸을 x 0.28까지 ("2주차 5일-2050.03.12"이 "10일차-…"보다 김)
                 var dayArea = Ui.Box(bar, "DayArea", 0.003f, 0, 0.28f, 1, Color.white);
                 dayArea.raycastTarget = false;
                 Ui.Sliced(dayArea, Ui.ArtPartSliced("top_bar", dr.x, dr.y, dr.width, dr.height, new Vector4(dL, 0, dR, 0)));
@@ -186,8 +186,12 @@ namespace ProtocolSeoul.Game
                 // C226 (받은 QA 261222 글자): 이유 글이 길면 아래 칸(x ~1049)에서 12px까지 줄고 잘림 → 글자 칸만 위 칸 오른쪽 끝(x 1579)까지 넓힘 (20px 유지)
                 // C234 재작업 (C236 QA): Neo둥근모에서 "놓친 것: 임시통행증의 날짜가 잘못됨 · 받은 날만 입성 가능"이 한 줄에 안 들어가 17px로 줄었음
                 //   → 글자 칸을 아래 칸 가운데(y 237.5) 기준 위아래로 넓힘 (y 180~295, 위 칸 아래 · 아래 테두리 위). 한 줄에 들어가면 가운데 한 줄, 안 들어가면 20px 두 줄. 최소 20px
-                _verdictWhy = Ui.Label(band, "Why", 424f / 1724f, 1f - 295f / 362f, 1579f / 1724f, 1f - 180f / 362f, "", 20, Color.white, TextAnchor.MiddleLeft);
-                Ui.Shrink(_verdictText, 12); Ui.Shrink(_verdictWhy, 20);
+                // C252 (C247 QA): 이유 글이 아래 어두운 칸 밖으로 넘침 → 글 길이에 맞춰 어두운 칸(위 칸과 같은 그림)을 넓히고 글자는 그 안에만 (LayoutWhy)
+                _whyPlate = Ui.Box(band, "WhyPlate", 0, 0, 1, 1, Color.white);
+                Ui.Sliced(_whyPlate, Ui.ArtPartSliced("band_bad", 414, 107, 1176, 72, new Vector4(10, 10, 10, 10)));
+                _whyPlate.raycastTarget = false;
+                _verdictWhy = Ui.Label(band, "Why", 424f / 1724f, 1f - 271f / 362f, 1579f / 1724f, 1f - 201f / 362f, "", 20, Color.white, TextAnchor.MiddleLeft);
+                Ui.Shrink(_verdictText, 12);
             }
             else
             {
@@ -211,6 +215,13 @@ namespace ProtocolSeoul.Game
                 Ui.Picture(fit, "Art", 0, 0, 1, 1, dialogArt);
                 Vector2 py = ReceivedArt.DialogPaperY;
                 _speech = Ui.Shrink(Ui.Label(fit, "Text", (68f - r.x) / r.width, 1f - (py.y - r.y) / r.height, (2100f - r.x) / r.width, 1f - (py.x - r.y) / r.height, "", 30, Ui.Ink, TextAnchor.MiddleLeft, 12), 16);
+                // C262: 위아래 여백만 12 → 6. 가장 긴 대사(3일차 강00 귓속말)가 19px로 줄던 것을 20px 이상으로
+                var sr = _speech.rectTransform;
+                sr.offsetMin = new Vector2(sr.offsetMin.x, 6f); sr.offsetMax = new Vector2(sr.offsetMax.x, -6f);
+                // C262: 이름표(초록 칸 x 379~777)에 누가 말하는지. 칸 높이가 17px이라 글자(20px)는 이름표 틀 안에서 위아래로 조금 넘침
+                Vector2 ny = ReceivedArt.DialogPlateY;
+                _speaker = Ui.Label(fit, "Speaker", (360f - r.x) / r.width, 1f - (ny.y - r.y) / r.height, (796f - r.x) / r.width, 1f - (ny.x - r.y) / r.height, "", 20, Ui.Light, TextAnchor.MiddleCenter);
+                _speaker.horizontalOverflow = HorizontalWrapMode.Overflow;
             }
             else
             {
@@ -218,15 +229,16 @@ namespace ProtocolSeoul.Game
                 _bubble = bubble.gameObject;
                 _speech = Ui.Shrink(Ui.Label(bubble, "Text", 0, 0, 1, 1, "", 30, Ui.Ink, TextAnchor.MiddleLeft, 20), 18);
             }
-            // 스토리 대사 중 대화창 클릭 → 다음 줄 (C085)
+            // 스토리 대사 중 대화창 클릭 → 다음 줄 (C085, C262 TalkPress)
             var skip = _bubble.AddComponent<Button>();
             skip.transition = Selectable.Transition.None;
-            skip.onClick.AddListener(() => { if (_talking && !_leaving) _talkSkip = true; });
+            skip.onClick.AddListener(() => { if (_talking) TalkPress(); else if (SpeechRule) OnTableClicked(); }); // C259: 방문자의 말을 보는 항목을 골랐으면 대조
 
             // 대화 로그 (C211, 노션 배치안 261220): 테이블 위 오른쪽 = 갈색 책 (빨간 책갈피). 책 그림이 아직 없어 색 칸으로 책 모양을 만듦 (가정 — 그림 오면 교체).
             //   누르면 로그가 테이블 위 NPC 영역에 펼쳐짐. 다시 누르면 닫힘. 단축키 [Tab] 유지
             var bookFit = TableSlot(2, "LogOpenArea", 0.75f);
             var logBtn = Ui.Button(bookFit, "LogOpen", 0, 0, 1, 1, "", new Color(0.45f, 0.29f, 0.16f), Ui.Light, 24, () => { SetLog(!LogOpen); Play(_tick); });
+            _logBook = logBtn;
             DestroyImmediate(logBtn.GetComponentInChildren<Text>().gameObject);
             Ui.Box(logBtn.transform, "Pages", 0.9f, 0.03f, 1f, 0.97f, new Color(0.86f, 0.8f, 0.66f)).raycastTarget = false;   // 종이 옆면
             Ui.Box(logBtn.transform, "Spine", 0f, 0f, 0.12f, 1f, new Color(0.3f, 0.18f, 0.09f)).raycastTarget = false;        // 책등
@@ -258,7 +270,8 @@ namespace ProtocolSeoul.Game
             _inspectLine.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
             _inspectLine.raycastTarget = false;
             (_bandOk != null ? _verdictBand.transform.parent : _verdictBand.transform).SetAsLastSibling(); // 띠는 대화창 위에 뜸
-            BuildLog(npc, TableTop);
+            BuildLog(npc, WinBottom, NpcLayout.InspectTop); // C269: 덮개는 인물 창 아래 끝부터 (대화창을 안 덮음), 글은 안내 줄 위부터
+            BuildThermoHand(npc); // C260 재는 온도계: 인물 창 위 · 말풍선 뒤 (C266), 안내 줄 · 테이블 위 상자 아래
             (lineBox != null ? lineBox : _inspectLine.transform).SetAsLastSibling(); // 대화 로그를 연 채 비교해도 안내 줄이 덮개 위에 보임 (C061)
             _toolBox.SetAsLastSibling(); // 펼친 상자는 로그 · 안내 줄 위
             logTop.SetAsLastSibling(); // 테이블 위 물건(로그 · 상자)은 로그 덮개 · 펼친 상자 위에도 보임. 다시 누르면 닫힘
@@ -280,12 +293,11 @@ namespace ProtocolSeoul.Game
             _docContent = Ui.Rect(_docView, "Content", 0, 0, 1, 1);
             Ui.Button(_docView, "Close", 0.8f, 0.9f, 0.98f, 0.985f, "닫기 [Esc]", new Color(0.3f, 0.27f, 0.22f), Color.white, 20, () => { CloseDoc(); Play(_tick); });
             _docView.gameObject.SetActive(false);
-            // C190 대조 상호작용: 매뉴얼 항목을 고른 동안만 테이블 전체를 덮는 칸 (살짝 노랗게). 클릭 = 테이블 클릭
-            _contrastCatch = Ui.Box(desk, "ContrastCatch", 0, 0, 1, 1, new Color(1f, 0.85f, 0.2f, 0.12f));
+            // C190 대조 상호작용: 매뉴얼 항목을 고른 동안만 테이블 전체를 덮는 투명 칸. 클릭 = 테이블 클릭. C255: 노란 색 뺌
+            _contrastCatch = Ui.Box(desk, "ContrastCatch", 0, 0, 1, 1, new Color(1f, 1f, 1f, 0f));
             var catchBtn = _contrastCatch.gameObject.AddComponent<Button>();
             catchBtn.transition = Selectable.Transition.None;
             catchBtn.onClick.AddListener(OnTableClicked);
-            // C235: 칸 위 안내 글 "테이블 클릭 → 고른 매뉴얼 항목 대조" 뺌 (노란 칸만)
             _contrastCatch.gameObject.SetActive(false);
 
             // ③ 단말기 / DB 영역 (우측 하단): 주민등록 DB · 규칙 및 매뉴얼 (탭)
@@ -377,6 +389,7 @@ namespace ProtocolSeoul.Game
             }
             else
                 _nextBtn = Ui.Button(verdict, "Next", 0.06f, 0.03f, 0.94f, 0.18f, "다음 방문자 [Enter] ▶", new Color(0.25f, 0.35f, 0.55f), Color.white, 28, Next);
+            BuildDim(root); // C262: 작업 영역 전부 위에
             SetInspect(false);
         }
 
@@ -440,6 +453,10 @@ namespace ProtocolSeoul.Game
             }
         }
 
+        // 상자 그림(862×832) 속 도구 모양 (마우스를 받는 곳). 테두리 그림 toolbox_thermo_line · toolbox_stetho_line 과 같은 윤곽을 조금 넉넉히
+        static readonly Vector2[] ThermoShape = { new(196, 336), new(300, 336), new(420, 356), new(420, 474), new(380, 496), new(318, 500), new(318, 540), new(264, 540), new(248, 636), new(180, 630), new(100, 616), new(130, 540), new(158, 460), new(150, 436) };
+        static readonly Vector2[] StethoShape = { new(392, 540), new(392, 500), new(422, 456), new(470, 428), new(520, 424), new(526, 386), new(560, 366), new(640, 366), new(700, 378), new(756, 416), new(752, 470), new(702, 566), new(690, 606), new(646, 646), new(600, 654), new(594, 684), new(550, 684), new(544, 646), new(480, 628), new(462, 656), new(400, 662), new(356, 636), new(346, 590), new(362, 556) };
+
         void BuildToolBox(Transform npc, float tableTop)
         {
             _boxClosed = Ui.Art("toolbox_closed");
@@ -448,7 +465,7 @@ namespace ProtocolSeoul.Game
             var fit = TableSlot(0, "ToolBoxArea", _boxClosed != null ? _boxClosed.rect.width / _boxClosed.rect.height : 1.3f);
             _boxArea = (RectTransform)fit.parent;
             _boxBtn = Ui.Button(fit, "ToolBox", 0, 0, 1, 1, _boxClosed != null ? "" : "소품 상자", _boxClosed != null ? Color.white : new Color(0.3f, 0.25f, 0.2f), Color.white, 22,
-                () => { if (ToolBoxOpen) CloseToolBox(); else OpenToolBox(); Play(_tick); });
+                () => { if (_talking || _dimOn) { TalkBlocked(); return; } if (ToolBoxOpen) CloseToolBox(); else OpenToolBox(); Play(_tick); }); // C262: 스토리 대사 중에는 상자도 안 열림
             if (_boxClosed != null) { _boxBtn.image.sprite = _boxClosed; DestroyImmediate(_boxBtn.GetComponentInChildren<Text>().gameObject); }
 
             // 펼친 상자: 테이블 위 NPC 영역을 어둡게 덮고 열린 상자 그림 (862×832). 상자 밖(어두운 곳)을 누르면 닫힘
@@ -459,15 +476,17 @@ namespace ProtocolSeoul.Game
             closeBtn.onClick.AddListener(() => { CloseToolBox(); Play(_tick); });
             const float BW = 862f, BH = 832f;
             var bfit = Ui.Fit(pop.transform, "Box", 0.02f, 0.01f, 0.98f, 0.99f, BW / BH);
-            if (_boxOpen != null) Ui.Picture(bfit, "Art", 0, 0, 1, 1, _boxOpen);
+            if (_boxOpen != null) Ui.Picture(bfit, "Art", 0, 0, 1, 1, _boxOpen).raycastTarget = true; // C255: 도구 옆 빈 곳을 눌러도 상자가 닫히지 않게
             else Ui.Box(bfit, "Art", 0, 0, 1, 1, new Color(0.3f, 0.25f, 0.2f)).raycastTarget = false;
             // 그림 px 칸 (왼쪽 위 기준 x0, y0, x1, y1) → 비율 (y는 아래가 0)
             static Vector4 P(float x0, float y0, float x1, float y1) => new(x0 / BW, 1f - y1 / BH, x1 / BW, 1f - y0 / BH);
-            Button Hot(string name, Vector4 r, string title, Action use, out GameObject lockGo)
+            // C255 (12/24 사용자): 마우스를 대면 네모 칸이 아니라 물건 윤곽을 따라 노란 테두리(toolbox_*_line, 열린 상자 그림에서 딴 것)만. 이름 글도 그때만 보임
+            //   shape = 물건 모양 (그림 px). 마우스는 이 안에서만 받음
+            Button Hot(string name, Vector4 r, Vector2[] shape, string lineArt, string title, Action use, out GameObject lockGo)
             {
                 var b = Ui.Button(bfit, name, r.x, r.y, r.z, r.w, "", new Color(1f, 1f, 1f, 0f), Color.white, 20, () => use());
-                var cb = b.colors; cb.normalColor = cb.selectedColor = new Color(1f, 1f, 1f, 0f); cb.highlightedColor = new Color(1f, 1f, 0.7f, 0.12f); cb.pressedColor = new Color(0f, 0f, 0f, 0.2f); cb.disabledColor = new Color(0f, 0f, 0f, 0f); b.colors = cb; // 그림 위 투명 칸: 올림만 살짝 밝게
-                b.image.color = Color.white;
+                b.transition = Selectable.Transition.None;
+                b.gameObject.AddComponent<ShapeHit>().Points = shape.Select(p => new Vector2((p.x / BW - r.x) / (r.z - r.x), (1f - p.y / BH - r.y) / (r.w - r.y))).ToArray();
                 DestroyImmediate(b.GetComponentInChildren<Text>().gameObject);
                 // 도구 이름 · 클릭 안내: 상자 앞판 (도구 아래)
                 Ui.Shrink(Ui.Label(b.transform, "Title", 0.02f, 0.0f, 0.98f, 0.2f, title, 24, Color.white, TextAnchor.MiddleCenter), 20).lineSpacing = Ui.Spacing(0.85f);
@@ -476,11 +495,16 @@ namespace ProtocolSeoul.Game
                 Ui.Label(lk.transform, "Soon", 0, 0.4f, 1, 0.65f, "(준비 중)", 24, Soon, TextAnchor.MiddleCenter);
                 lockGo = lk.gameObject;
                 foreach (var t in b.GetComponentsInChildren<Text>()) t.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.85f);
+                var la = Ui.Art(lineArt);
+                var line = la != null ? Ui.Picture(bfit, name + "Line", 0, 0, 1, 1, la).gameObject : null;
+                var hs = b.gameObject.AddComponent<HoverShow>();
+                hs.Line = line; hs.Label = b.transform.Find("Title").gameObject;
+                hs.Show(false);
                 return b;
             }
-            // 온도계 x 100~425 · 청진기 x 430~775 (천 위 y 350~640) + 그 아래 앞판 (y 640~790)
-            _thermoHot = Hot("ToolThermo", P(100, 350, 425, 790), ThermoTitle, UseThermometer, out _thermoLock);
-            _stethoHot = Hot("ToolStetho", P(430, 350, 775, 790), StethoTitle, UseStethoscope, out _stethoLock);
+            // 온도계 x 100~425 · 청진기 x 345~775 (천 위 y 340~680) + 그 아래 앞판 (y 700~790) = 이름 글
+            _thermoHot = Hot("ToolThermo", P(100, 340, 425, 790), ThermoShape, "toolbox_thermo_line", ThermoTitle, UseThermometer, out _thermoLock);
+            _stethoHot = Hot("ToolStetho", P(345, 350, 775, 790), StethoShape, "toolbox_stetho_line", StethoTitle, UseStethoscope, out _stethoLock);
             // 뚜껑 안 (y 40~330): 왼쪽 = 다시 잰 온도계 화면 (04 그림, 쓴 뒤에만), 오른쪽 = 결과 글
             var thermoArt = Ui.Art("thermo_normal");
             float ta = thermoArt != null ? thermoArt.rect.width / thermoArt.rect.height : 0.875f;
@@ -488,8 +512,7 @@ namespace ProtocolSeoul.Game
             _thermoPic = tfit.gameObject.AddComponent<Image>();
             _thermoPic.sprite = thermoArt;
             _thermoPic.raycastTarget = false;
-            // 화면 칸 (thermo_* 573×655 중 x 81~251 · y 74~198)
-            _thermoLcd = Ui.Shrink(Ui.Label(tfit, "Lcd", 81f / 573f, 1f - 198f / 655f, 251f / 573f, 1f - 74f / 655f, "", 32, new Color(0.08f, 0.08f, 0.07f), TextAnchor.MiddleCenter), 20);
+            _thermoLcd = ThermoLcd(tfit, 20); // C266: 숫자가 색 화면 안에 (전: 24px, 좌우로 넘침)
             _thermoPic.gameObject.SetActive(false);
             Vector4 a = P(445, 60, 790, 185), s = P(445, 190, 790, 315);
             _thermoText = Ui.Shrink(Ui.Label(bfit, "ThermoResult", a.x, a.y, a.z, a.w, "", 26, Ui.Pick, TextAnchor.MiddleLeft, 4), 20);
@@ -501,7 +524,7 @@ namespace ProtocolSeoul.Game
 
         void OpenToolBox()
         {
-            if (_toolBox == null || !_boxArea.gameObject.activeSelf) return;
+            if (_toolBox == null || !_boxArea.gameObject.activeSelf || Measuring) return;
             SetLog(false);
             _toolBox.gameObject.SetActive(true);
             if (_boxOpen != null) _boxBtn.image.sprite = _boxOpen;
@@ -510,6 +533,7 @@ namespace ProtocolSeoul.Game
         void CloseToolBox()
         {
             if (_toolBox == null) return;
+            foreach (var h in _toolBox.GetComponentsInChildren<HoverShow>(true)) h.Show(false); // C255
             _toolBox.gameObject.SetActive(false);
             if (_boxClosed != null) _boxBtn.image.sprite = _boxClosed;
         }
@@ -517,6 +541,7 @@ namespace ProtocolSeoul.Game
         // 새 방문자마다: 상자 닫음 · 결과 지움 · 그날 쓰는 도구만 누를 수 있음
         void BuildTools()
         {
+            StopThermo(); // C260
             _thermoUsed = false;
             _boxArea.gameObject.SetActive(Day.Thermometer || Day.Stethoscope);
             _thermoBtn = Day.Thermometer ? _thermoHot : null;
@@ -547,13 +572,13 @@ namespace ProtocolSeoul.Game
         }
 
         // 온도계 화면 색 (04 그림): 정상 초록 · 40.0 이상 빨강 · 나머지 주황
+        string ThermoArtName => Rules.TempNormal(V.BodyTempX10) ? "thermo_normal" : V.BodyTempX10 >= Week2Temp.KillFrom ? "thermo_fever" : "thermo_high";
+        string ThermoNumber => (V.BodyTempX10 / 10f).ToString("0.0");
         void ShowThermoReading()
         {
-            int t = V.BodyTempX10;
-            string art = Rules.TempNormal(t) ? "thermo_normal" : t >= Week2Temp.KillFrom ? "thermo_fever" : "thermo_high";
-            var s = Ui.Art(art);
+            var s = Ui.Art(ThermoArtName);
             if (s != null) _thermoPic.sprite = s;
-            _thermoLcd.text = (t / 10f).ToString("0.0");
+            _thermoLcd.text = ThermoNumber;
             _thermoPic.gameObject.SetActive(true);
         }
 
@@ -584,8 +609,13 @@ namespace ProtocolSeoul.Game
                 Play(_buzz);
                 return;
             }
-            _thermoUsed = true;
-            UseTool("온도계로 다시 잰 체온", ThermometerResult(), _thermoText);
+            StartThermo(); // C260: 상자가 닫히고 재는 움직임. 결과는 ThermoResultShown
+        }
+
+        // 재는 움직임에서 숫자가 나올 때 (C260)
+        void ThermoResultShown()
+        {
+            ShowToolResult("온도계로 다시 잰 체온", ThermometerResult(), _thermoText);
             ShowThermoReading(); // C211 온도계 그림 화면 색 · 숫자
             var title = _thermoBtn != null ? _thermoBtn.transform.Find("Title")?.GetComponent<Text>() : null;
             if (title != null) title.text = "온도계\n(1회 사용함)";
@@ -601,6 +631,11 @@ namespace ProtocolSeoul.Game
         void UseTool(string what, string result, Text label)
         {
             if (ToolBlocked()) return;
+            ShowToolResult(what, result, label);
+        }
+
+        void ShowToolResult(string what, string result, Text label)
+        {
             if (label != null) label.text = (label == _thermoText ? "온도계: " : label == _stethoText ? "청진기: " : "") + result; // C211 상자 뚜껑 안 결과 글 (도구 이름을 붙임)
             _inspectLine.text = $"{what}: {result}";
             _inspectLine.color = Ui.Pick;
