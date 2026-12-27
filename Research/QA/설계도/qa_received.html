@@ -89,12 +89,13 @@ tr{break-inside:avoid;page-break-inside:avoid}
   $("checks").innerHTML = html;
   if (!nrec) $("recnote").style.display = "none";
   var m = n - nrec, bugs = r.bugs || [], now = bugs.filter(function (b) { return b.when === "즉시"; }).length;
+  var noWhen = bugs.length > 0 && bugs.every(function (b) { return !b.when; });  // 원문에 "고칠 때"가 없는 보고서
   $("t1").textContent = cp + " / " + m; $("t2").textContent = cf + " / " + m; $("t3").textContent = cu + " / " + m;
-  $("t4").textContent = cr + " / " + nrec; $("t5").textContent = now + "개";
+  $("t4").textContent = cr + " / " + nrec; $("t5").textContent = noWhen ? "-" : now + "개";
   var b = "";
   bugs.forEach(function (x, i) {
     var bd = Array.isArray(x.body) ? x.body.map(esc).join("<br>") : esc(x.body);
-    b += '<tr><td class="c">' + (x.no || (i + 1)) + "</td><td>" + esc(x.t) + "</td><td>" + esc(x.where) + "</td><td>" + bd + '</td><td class="c">' + esc(x.img || "-") + '</td><td class="c">' + esc(x.when) + "</td></tr>";
+    b += '<tr><td class="c">' + (x.no || (i + 1)) + "</td><td>" + esc(x.t) + "</td><td>" + esc(x.where) + "</td><td>" + bd + '</td><td class="c">' + esc(x.img || "-") + '</td><td class="c">' + esc(x.when || "-") + "</td></tr>";
   });
   if (!bugs.length) b = '<tr><td class="c">1</td><td></td><td></td><td></td><td></td><td></td></tr>';
   $("bugs").innerHTML = b;
@@ -105,9 +106,9 @@ tr{break-inside:avoid;page-break-inside:avoid}
   });
   if (!(r.decisions || []).length) $("decsec").style.display = "none"; else $("decs").innerHTML = d;
   if (!(r.texts || []).length) $("txtsec").style.display = "none"; else $("texts").innerHTML = r.texts.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("");
-  // extra: 틀에 없는 원문 절 [{h: 제목, lines: [줄...]}]
+  // extra: 틀에 없는 원문 절 [{h: 제목, lines: [줄...], tail: 목록 뒤 문단(선택)}]
   $("extra").innerHTML = (r.extra || []).map(function (s) {
-    return '<div class="dec"><h2>' + esc(s.h) + "</h2><ul>" + s.lines.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul></div>";
+    return '<div class="dec"><h2>' + esc(s.h) + "</h2><ul>" + s.lines.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul>" + (s.tail ? "<p>" + esc(s.tail) + "</p>" : "") + "</div>";
   }).join("");
   var imgs = r.images || [], files = r.imageFiles || [], base = "../" + V + "/받은 보고서/QA_" + V + "_" + r.author + "_";
   if (!imgs.length) $("imgsec").style.display = "none";
