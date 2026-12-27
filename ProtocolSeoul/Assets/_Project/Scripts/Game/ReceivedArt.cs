@@ -41,8 +41,10 @@ namespace ProtocolSeoul.Game
         //   짧은 그림 기준 y = 원본 y (770 이하) 또는 원본 y - 232 (1002 이상). 범죄 DB 탭 빈 틀은 원래 띠(DbBands) 그대로
         public const float DbCutY0 = 770f, DbCutY1 = 1002f, DbHC = DbH - (DbCutY1 - DbCutY0);
         public static readonly Vector4[] DbBandsC = { new(0, 60, 118, 1330), new(60, DbCutY0, 56, 1392), new(DbCutY1, 1086, 118, 1330) };
-        // 짧은 그림 기준 칸 (y는 짧은 그림 px): "no result" 아래 안내 · 맨 아래 안내 (틀 선 y 813 위)
-        public static readonly Vector4 DbNoneC = new(100, 590, 1348, 765), DbFootC = new(40, 742, 1408, 808);
+        // C280 결과 없음 화면: 가운데 띠를 검색 칸(60~250)과 영어 "no result"가 있는 빈 화면(250~770)으로 나눔 (뒤 띠는 빈 바탕으로 채움)
+        public static readonly Vector4[] DbBandsNone = { new(0, 60, 118, 1330), new(60, 250, 56, 1392), new(250, DbCutY0, 56, 1392), new(DbCutY1, 1086, 118, 1330) };
+        // 짧은 그림 기준 칸 (y는 짧은 그림 px): 결과 없음 글 (빈 화면 가운데) · 맨 아래 안내 (틀 선 y 813 위)
+        public static readonly Vector4 DbNoneC = new(100, 260, 1348, 760), DbFootC = new(40, 742, 1408, 808);
         public static Vector4 DbBoxC(Vector4 px) => new(px.x / DbW, 1f - px.w / DbHC, px.z / DbW, 1f - px.y / DbHC);
 
         // ───── 03 검역 소견서 양식 (C212, 12/19 받은 그림. 보라 단색 배경 투명 처리 · 잘라 냄 → cert_form 1018×1446, 세로) ─────

@@ -457,21 +457,21 @@ namespace ProtocolSeoul.Game
             StopWalk();
             if (!_walkOn || FaceView.LastTop == null) return;
             FaceView.LastTopImage.color = VisitorWalk.EnterColor(0f);
-            FaceView.LastTop.anchoredPosition = new Vector2(_boothFace.rect.width, 0f);
+            FaceView.LastTop.anchoredPosition = new Vector2(BoothWalk, 0f);
             _entering = _enterLock;
             _walkCo = StartCoroutine(EnterThenUnlock());
         }
 
         IEnumerator EnterThenUnlock()
         {
-            yield return VisitorWalk.Enter(FaceView.LastTop, FaceView.LastTopImage, _boothFace.rect.width);
+            yield return VisitorWalk.Enter(FaceView.LastTop, FaceView.LastTopImage, BoothWalk);
             _walkCo = null;
             if (!_entering) yield break;
             _entering = false;
             if (_vi < _visitors.Count && !IsStory(V) && !_decided && _overlay == null) SetVerdictButtons(true);
         }
 
-        IEnumerator ExitWalk(bool kill) => VisitorWalk.Exit(FaceView.LastTop, FaceView.LastTopImage, _boothFace.rect.width, kill, () => Play(_gunshot));
+        IEnumerator ExitWalk(bool kill) => VisitorWalk.Exit(FaceView.LastTop, FaceView.LastTopImage, BoothWalk, kill, () => Play(_gunshot));
 
         void StartExit(bool kill)
         {
@@ -561,6 +561,7 @@ namespace ProtocolSeoul.Game
             ("-c264check", C264CheckRun, 0, false),      // C264 날짜 (주말 이틀 건너뜀). -scene days|save -day N -visitor K (-oldsave <저장 파일;...>)
             ("-c276check", C276CheckRun, 0, false),      // C276 3주차 (11~15일차): 저장한 10일차 → 11일차 → 15일차 정산 = 끝. -oldsave <저장 파일;...> -to N (서류 판정 표는 -judgecheck -day 11~15)
             ("-c277check", C277CheckRun, 0, true),       // C277 임시통행증 AI 검사 버튼 (12일차~). -scene days|kinds|overlap|save -day N -visitor K -kind 오류 (-day · -visitor를 주면 한 장면만)
+            ("-c280check", C280CheckRun, 0, false),      // C280 뒤에 줄 선 실루엣 · 창 안 바닥 · DB 결과 없음 통일 · 초상 띠. -scene queue|dbnone|glow -day N -visitor K (-kind 오류)
             ("-fontcheck", FontCheckRun, 1, false),     // C234 게임 글꼴 Neo둥근모 (화면마다 글자 크기 · 칸 넘침 · 잘림 · 글꼴). -scene menu|intro|desk|docs|term|settle -day N -visitor K (-stay)
         };
 
@@ -734,6 +735,7 @@ namespace ProtocolSeoul.Game
             SetSpeaker(""); // C262: 이름표는 스토리 대사에서만
             _bubble.SetActive(true);
             FaceView.Draw(_boothFace, V.Face, _boothBg != null ? Color.clear : Ui.Booth * 1.2f, true); // 배경 그림이 있으면 얼굴 뒤로 검문소가 보임. 폭을 꽉 채우고 아래를 자름 (C050)
+            DrawQueue(); // C280: 뒤에 줄 선 다음 방문자들
             StartEnter(); // 검정 실루엣으로 오른쪽에서 걸어 들어옴 (C120)
             _termTab = DbDay ? 0 : 1;
             CloseDoc();

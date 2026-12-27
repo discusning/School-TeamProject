@@ -176,34 +176,42 @@ namespace ProtocolSeoul.Game
         public FaceView.FaceRows Rows;
         public float Extra;     // 늘리는 길이 (그림 높이 비율)
         public float Fill = 1f; // 칸 폭 ÷ 그림 폭 (1 이상)
+        public float Down;      // 그림 맨 아래 줄을 아래로 더 늘리는 길이 (그림 높이 비율). 뒤에 줄 선 실루엣이 바닥에서 잘리지 않게 (C280)
         const float Side = 0.05f;
+        // C280: 뒤 배경이 초상 칸 밖까지 이어져, 그림 양옆 끝에서 어깨가 세로로 잘려 보임 → 끝 줄을 바깥 아래로 비스듬히 늘려 어깨선이 이어지게 (폭 · 내려가는 길이, 그림 폭 비율)
+        public const float Skirt = 0.3f, SkirtDrop = 0.36f;
+        public bool Slope = true; // false: 비스듬히 늘리지 않음 (줄 선 실루엣은 팔처럼 곧게 내려감)
+        const float Edge = 0.004f; // 맨 끝 픽셀 안쪽
 
         // 그림의 줄(위 0 → 아래 1)이 그려지는 자리
         public static float MapRow(float row, FaceView.FaceRows r, float extra) => row + extra * Mathf.InverseLerp(r.Chin, r.Collar, row);
 
         public override void ModifyMesh(VertexHelper vh)
         {
-            if (!IsActive() || vh.currentVertCount != 4 || (Extra <= 0f && Fill <= 1.001f)) return;
+            if (!IsActive() || vh.currentVertCount != 4) return;
             var a = new UIVertex(); var b = new UIVertex();
             vh.PopulateUIVertex(ref a, 0); // 왼쪽 아래
             vh.PopulateUIVertex(ref b, 2); // 오른쪽 위
             float w = b.position.x - a.position.x, h = b.position.y - a.position.y, over = w * (Fill - 1f) * 0.5f;
-            var xs = new[] { (0f, -over), (Side, 0f), (1f - Side, 0f), (1f, over) };
-            var ys = new[] { 0f, Rows.Chin, Rows.Collar, 1f };
+            float side = Slope ? w * Skirt : 0f, fall = Slope ? w * SkirtDrop : 0f;
+            // (그림 x, 옆으로 옮김, 아래로 내림)
+            var xs = new[] { (Edge, -over - side, fall), (Edge, -over, 0f), (Side, 0f, 0f), (1f - Side, 0f, 0f), (1f - Edge, over, 0f), (1f - Edge, over + side, fall) };
+            var ys = new[] { 0f, Rows.Chin, Rows.Collar, 1f, 1f + Down };
             vh.Clear();
             var v = a;
             foreach (float y in ys)
-                foreach (var (x, move) in xs)
+                foreach (var (x, move, drop) in xs)
                 {
-                    v.position = new Vector3(a.position.x + w * x + move, b.position.y - h * MapRow(y, Rows, Extra), a.position.z);
-                    v.uv0 = new Vector4(Mathf.Lerp(a.uv0.x, b.uv0.x, x), Mathf.Lerp(b.uv0.y, a.uv0.y, y), 0f, 0f);
+                    v.position = new Vector3(a.position.x + w * x + move, b.position.y - h * MapRow(y, Rows, Extra) - drop, a.position.z);
+                    v.uv0 = new Vector4(Mathf.Lerp(a.uv0.x, b.uv0.x, x), Mathf.Lerp(b.uv0.y, a.uv0.y, Mathf.Min(y, 1f - Edge)), 0f, 0f);
                     vh.AddVert(v);
                 }
-            for (int r = 0; r < 3; r++)
-                for (int c = 0; c < 3; c++)
+            int n = xs.Length;
+            for (int r = 0; r < ys.Length - 1; r++)
+                for (int c = 0; c < n - 1; c++)
                 {
-                    int i = r * 4 + c;
-                    vh.AddTriangle(i, i + 1, i + 5); vh.AddTriangle(i, i + 5, i + 4);
+                    int i = r * n + c;
+                    vh.AddTriangle(i, i + 1, i + n + 1); vh.AddTriangle(i, i + n + 1, i + n);
                 }
         }
     }

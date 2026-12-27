@@ -223,6 +223,7 @@ namespace ProtocolSeoul.Game
             CloseToolBox();
             if (_dropCo != null) { StopCoroutine(_dropCo); _dropCo = null; }
             Ui.Clear(_boothFace);
+            if (_queue != null) Ui.Clear(_queue); // C280
             FaceView.LastTop = null; FaceView.LastTopImage = null;
             Ui.Clear(_tray);
             _smallDocs.Clear();

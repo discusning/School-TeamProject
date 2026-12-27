@@ -77,18 +77,23 @@ namespace ProtocolSeoul
 
         public static bool IsReserved(int id) => Reserved.Contains(id);
 
+        // C280: 한00 · 박00 초상을 바꿔도 날마다 나오는 방문자(사람 · 순서 · 오류)는 그대로여야 함 (같은 seed · 하루 중간 저장 파일).
+        //   방문자 뽑기는 초상 번호로 겹침을 거르므로, 뽑기용 번호(Resident.DrawKey)는 바꾸기 전 예약 번호로 만듦 (새 번호 → 전 번호)
+        static readonly Dictionary<int, int> DrawReservedAs = new() { { Week2Temp.HanPortrait, 16 }, { Week2Temp.ParkPortrait, 14 } };
+        public static HashSet<int> DrawReserved() => new(Reserved.Select(id => DrawReservedAs.TryGetValue(id, out int old) ? old : id));
+
         // 12세 이하 아이 초상 (p20 6살 · p22 9살 · p23 11살 · p29 4살). C207 윤신재 확정 초안 건의: 일반 방문자로 쓰지 않음
         public const int KidMaxAge = 12;
         public static bool IsKid(int id) { var e = Get(id); return e.Id != 0 && e.MaxAge <= KidMaxAge; }
 
         // 나이·성별이 맞는 초상 후보 (없으면 같은 성별에서 나이가 가장 가까운 것)
         // allowReserved = false: 일반 입성자용. 예약 초상 · 아이 초상을 뺀 뒤 고름 (다 빠지면 원래 후보). 13~15세는 나이가 가장 가까운 초상 (전과 같은 방식)
-        public static List<Entry> Candidates(int age, bool male, bool allowReserved = false)
+        public static List<Entry> Candidates(int age, bool male, bool allowReserved = false, HashSet<int> reserved = null)
         {
             var sex = All.Where(e => e.Male == null || e.Male == male).ToList();
             if (!allowReserved)
             {
-                var open = sex.Where(e => !Reserved.Contains(e.Id) && !IsKid(e.Id)).ToList();
+                var open = sex.Where(e => !(reserved ?? Reserved).Contains(e.Id) && !IsKid(e.Id)).ToList();
                 if (open.Count > 0) sex = open;
             }
             var fit = sex.Where(e => age >= e.MinAge && age <= e.MaxAge).ToList();
@@ -100,9 +105,9 @@ namespace ProtocolSeoul
 
         // pick: 같은 DB면 같은 초상이 나오게 정해진 수 (생성기의 난수에서 받음)
         // allowReserved = true: 스토리 방문자용 (예약 초상도 후보)
-        public static int Pick(DateTime birth, string residentId, int pick, bool allowReserved = false)
+        public static int Pick(DateTime birth, string residentId, int pick, bool allowReserved = false, HashSet<int> reserved = null)
         {
-            var c = Candidates(Age(birth), IsMale(residentId), allowReserved);
+            var c = Candidates(Age(birth), IsMale(residentId), allowReserved, reserved);
             return c[Math.Abs(pick) % c.Count].Id;
         }
     }

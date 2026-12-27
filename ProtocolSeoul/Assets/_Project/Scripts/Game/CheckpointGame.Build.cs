@@ -144,24 +144,19 @@ namespace ProtocolSeoul.Game
             var winArt = Ui.ArtPartSliced("booth_window", 0, 0, 606, 843, new Vector4(40, 130, 37, 47)); // 테두리 왼 · 아래(종이 틈 포함) · 오른 · 위 px
             var winFit = Ui.Rect(npc, "BoothWindow", NpcLayout.WinX0, WinBottom, NpcLayout.WinX1, WinTop);
             Ui.Box(winFit, "Behind", 0.03f, 0.03f, 0.97f, 0.97f, new Color(0.1f, 0.11f, 0.1f)).raycastTarget = false; // 창 뒤 어두운 곳
+            BuildBoothScene(winFit); // C280: 창 유리 전체에 검문소 그림(바닥까지) + 뒤에 줄 선 실루엣
             var wf = NpcLayout.WinFace;
             // 선택됨 · 불일치 띠 (초상 칸 바깥 6px)
             var glow = Ui.Box(winFit, "Glow", wf.x, wf.y, wf.z, wf.w, Ui.Pick);
             glow.rectTransform.offsetMin = new Vector2(-6f, -6f); glow.rectTransform.offsetMax = new Vector2(6f, 6f);
             glow.raycastTarget = false;
+            if (_boothBg != null) RingOnly(glow); // C280: 배경이 칸 뒤에 있어 띠만 그림 (안을 채우지 않음)
             glow.gameObject.SetActive(false);
             _boothCell = MakeCell(winFit, wf.x, wf.y, wf.z, wf.w, Source.Booth, Field.Photo, null, _boothBg != null ? Color.clear : Ui.Booth * 1.2f, Ui.Light, out _);
             _boothCell.Bg.rectTransform.offsetMin = _boothCell.Bg.rectTransform.offsetMax = Vector2.zero; // 칸 여백 없이
-            _boothCell.Bg.gameObject.AddComponent<RectMask2D>();
-            if (_boothBg != null)
-            {
-                var bg = Ui.Picture(_boothCell.Bg.transform, "Backdrop", 0, 0, 1, 1, _boothBg);
-                var env = bg.gameObject.AddComponent<AspectRatioFitter>();
-                env.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-                env.aspectRatio = _boothBg.rect.width / _boothBg.rect.height;
-                bg.color = new Color(0.85f, 0.85f, 0.85f);
-            }
             _boothFace = Ui.Rect(_boothCell.Bg.transform, "Face", 0, 0, 1, 1);
+            _boothFace.gameObject.AddComponent<RectMask2D>();
+            _boothFace.gameObject.AddComponent<BoothMask>(); // C280: 걸어 들어오고 나갈 때 초상 칸 옆이 아니라 창 유리 끝에서 잘림
             if (winArt != null)
             {
                 var frameImg = Ui.Box(winFit, "Frame", 0, 0, 1, 1, Color.white);

@@ -536,6 +536,38 @@ namespace ProtocolSeoul.Tests
             });
         }
 
+        // C280: 한00(26세 남) · 박00(30세 여) 초상이 기획서 나이 · 성별과 맞고, 스토리 인물끼리 · 일반 방문자와 안 겹침
+        [Test]
+        public void C280_StoryPortraits_MatchPlan_AndStayUnique()
+        {
+            var han = Portraits.Get(Week2Temp.HanPortrait); var park = Portraits.Get(Week2Temp.ParkPortrait);
+            Assert.IsTrue(han.Male == true && han.MinAge <= 26 && han.MaxAge >= 26, han.Caption);
+            Assert.IsTrue(park.Male == false && park.MinAge <= 30 && park.MaxAge >= 30, park.Caption);
+            Assert.AreEqual(6, Portraits.Reserved.Count, "스토리 인물 6명 초상이 서로 다름");
+            var all = GeneralVisitors(Db());
+            Assert.AreEqual(0, all.Count(v => Portraits.IsReserved(v.Face.Portrait) || Portraits.IsReserved(v.Pass.Photo.Portrait)), "일반 방문자");
+            Assert.AreEqual(0, all.Count(v => v.Reason == ErrorKind.PhotoMismatch && v.Face.Portrait == v.Pass.Photo.Portrait), "사진 다름인데 같은 초상");
+        }
+
+        // C280 재작업 (C281 F1): 같은 날 같은 사람이 두 번 오지 않음. 같은 얼굴(사진 불일치 제외)이 겹치는 날은 C280 전보다 늘지 않음.
+        //   seed 0~3999만 (0~65535 전체는 따로 1번 확인: 같은 사람 0일, 같은 얼굴 223일 · C280 전 423일). 뽑기 번호는 게임과 같음 (seed * 31 + 일차)
+        [Test]
+        public void C280_SameDay_NoSamePerson_SameFaceNotMoreThanBefore()
+        {
+            const int FaceDaysBefore = 26; // C280 전 같은 범위에서 잰 값
+            var db = Db(); int faceDays = 0; var twice = new List<string>();
+            foreach (var day in DayConfig.Defaults())
+                for (int seed = 0; seed < 4000; seed++)
+                {
+                    var list = new VisitorGenerator(db, seed * 31 + day.Day).GenerateDay(day).Where(v => v.Story == null).ToList();
+                    if (list.Select(v => v.Pass.Name).Distinct().Count() < list.Count) twice.Add($"seed {seed} {day.Day}일차");
+                    var faces = list.Where(v => v.Planted != ErrorKind.PhotoMismatch).Select(v => v.Face.Portrait).ToList();
+                    if (faces.Distinct().Count() < faces.Count) faceDays++;
+                }
+            Assert.IsEmpty(twice, "같은 사람 2번: " + string.Join(", ", twice.Take(5)));
+            Assert.LessOrEqual(faceDays, FaceDaysBefore, "같은 얼굴이 겹친 날");
+        }
+
         // C207 (윤신재 확정 초안 6-2 · 건의): 입성 사유 허용 5 · 불허 6 (사유서는 방문자 말투 문구), 일반 방문자 13~100세 · 아이 초상 4장 안 씀
         [Test]
         public void C207_Reasons_Ages_KidPortraits()

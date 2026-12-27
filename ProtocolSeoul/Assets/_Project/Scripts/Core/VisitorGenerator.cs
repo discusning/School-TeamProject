@@ -77,6 +77,7 @@ namespace ProtocolSeoul
                 if (clean.Count == 0) clean = Enumerable.Range(0, list.Count).Where(i => list[i].Planted is not (ErrorKind.CriminalRecord or ErrorKind.CriminalViolent)).ToList();
                 if (clean.Count > 0) list[clean[_rng.Next(clean.Count)]] = Generate(day, ErrorKind.TempFever, used);
             }
+            SplitSameFaces(list, day);
             // 대본 인물 (에셋 ScriptedVisitors): 강00은 앞쪽, 진00은 그 뒤 끝 무렵에 옴 (순서 자리는 가정)
             if (day.ScriptedVisitors.Contains("kang")) list.Insert(Math.Min(1, list.Count), Kang(day));
             if (day.ScriptedVisitors.Contains("jin")) list.Insert(Math.Max(0, list.Count - 1), Jin(day));
@@ -88,6 +89,33 @@ namespace ProtocolSeoul
             foreach (var id in day.ScriptedVisitors)
                 if (Week2Story.Is(id) && Week2Story.Comes(id, Story)) list.Insert(Week2Temp.StorySlot(id, list.Count), Week2Visitor(id, day));
             return list;
+        }
+
+        // C280 재작업: 같은 날 같은 초상이 남았으면 (뒤에 온 사람을 바꿀 후보가 없던 날) 그중 사람과 상관없는 값만 다른 방문자(또는 문제 없는 방문자)를 같은 지역의 오늘 안 온 다른 주민으로 바꿈.
+        //   난수를 안 뽑음 → 나머지 방문자 · 오류 · 정답은 그대로. 사진 불일치(남의 얼굴)로 겹친 것은 전과 같이 둠
+        static readonly HashSet<ErrorKind> AnyPersonKinds = new()
+        {
+            ErrorKind.None, ErrorKind.PassMissing, ErrorKind.PassDateWrong, ErrorKind.ForgedStamp, ErrorKind.QuarantineMissing, ErrorKind.CertStampForged, ErrorKind.CertNotToday,
+            ErrorKind.EntryMissing, ErrorKind.EntryReasonDenied, ErrorKind.EntryDestMismatch,
+            ErrorKind.TempFever, ErrorKind.TempKill, ErrorKind.PulseDeny, ErrorKind.PulseKill, ErrorKind.BpDeny, ErrorKind.BpKill,
+        };
+        void SplitSameFaces(List<Visitor> list, DayConfig day)
+        {
+            if (!day.HasVitals) return; // 초상이 모자란 날은 9일차~만 있음
+            foreach (var v in list.Where(x => AnyPersonKinds.Contains(x.Planted)).OrderBy(x => x.Planted == ErrorKind.None ? 0 : 1).ToList())
+            {
+                if (!list.Any(x => x != v && x.Planted != ErrorKind.PhotoMismatch && x.Face.Portrait == v.Face.Portrait)) continue;
+                var r = _db.Clean.FirstOrDefault(x => ResidentDatabase.IsSeoul(x.Address) == ResidentDatabase.IsSeoul(v.Pass.Address) && !Portraits.IsReserved(x.Face.Portrait)
+                    && !list.Any(o => o.Pass.Name == x.Name || o.Face.Portrait == x.Face.Portrait || o.Pass.Photo.Portrait == x.Face.Portrait));
+                if (r == null) continue;
+                v.Face = v.Pass.Photo = r.Face;
+                v.Pass.Name = r.Name; v.Pass.ResidentId = r.ResidentId; v.Pass.BirthDate = r.BirthDate; v.Pass.Address = r.Address;
+                if (v.Cert != null) v.Cert.Name = r.Name;
+                if (v.Permit != null) v.Permit.Name = r.Name;
+                if (v.Detail != null) v.Detail.Name = r.Name;
+                if (v.Deep != null) v.Deep.Name = r.Name;
+                (v.Correct, v.Reason) = Rules.Judge(v, day, _db);
+            }
         }
 
         // 4일차 대본 자리 이름 (에셋 ScriptedVisitors) · 방문자 Story 값
@@ -153,11 +181,21 @@ namespace ProtocolSeoul
                 if (open.Count > 0) pool = open;
             }
             // 같은 날 같은 초상 그림이 두 번 나오지 않게 (남은 사람이 있을 때만)
-            var fresh = pool.Where(x => !used.Contains("#P" + x.Face.Portrait)).ToList();
+            var fresh = pool.Where(x => !used.Contains("#P" + x.DrawKey)).ToList();
+            var wide = pool; // C280
             if (fresh.Count > 0) pool = fresh;
             var r = pool[_rng.Next(pool.Count)];
             used.Add(r.Name);
-            used.Add("#P" + r.Face.Portrait);
+            used.Add("#P" + r.DrawKey); // 다음 사람 뽑기는 뽑힌 사람 기준 그대로 (아래에서 바꿔도)
+            // C280: 뽑힌 사람의 화면 초상이 오늘 이미 나왔으면, 후보 목록에서 그다음 사람 중 안 나온 초상으로 (난수를 더 뽑지 않음. 없으면 그대로)
+            if (used.Contains("#F" + r.Face.Portrait))
+            {
+                int at = pool.IndexOf(r);
+                r = pool.Skip(at + 1).Concat(pool.Take(at)).Concat(wide).FirstOrDefault(x => !used.Contains("#F" + x.Face.Portrait))
+                    ?? pool.Skip(at).Concat(pool.Take(at)).Concat(wide).FirstOrDefault(x => !used.Contains("#N" + x.Name)) ?? r; // 안 나온 초상이 없으면 오늘 안 온 사람 (C280 재작업)
+            }
+            used.Add("#N" + r.Name); // C280 재작업: 바뀌어 실제로 온 사람의 이름. 뽑기 목록(위 r.Name)은 그대로 두어 같은 seed의 다음 방문자가 안 바뀜
+            used.Add("#F" + r.Face.Portrait);
 
             var v = new Visitor
             {
@@ -300,7 +338,10 @@ namespace ProtocolSeoul
                     if (v.SaidAge == Portraits.Age(p.BirthDate)) v.SaidAge += 3;
                     break;
                 case ErrorKind.PhotoMismatch: // 다른 사람 얼굴 (초상이 다른 주민)
-                    var o = Other(v, x => x.Face.Portrait != p.Photo.Portrait && !Portraits.IsReserved(x.Face.Portrait));
+                    int key = _db.FindByName(p.Name).DrawKey;
+                    var o = Other(v, x => x.DrawKey != key && !Portraits.IsReserved(x.Face.Portrait));
+                    // C280: 뽑기용 번호는 다른데 화면 초상이 같으면 (같은 사진 = 오류가 안 보임) 초상이 다른 첫 사람으로
+                    if (o != null && o.Face.Portrait == p.Photo.Portrait) o = _db.Clean.FirstOrDefault(x => x.Name != p.Name && x.Face.Portrait != p.Photo.Portrait && !Portraits.IsReserved(x.Face.Portrait));
                     if (o != null) v.Face = o.Face;
                     break;
                 case ErrorKind.SpokenNameMismatch:

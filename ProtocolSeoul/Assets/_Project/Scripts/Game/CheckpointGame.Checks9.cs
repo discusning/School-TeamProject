@@ -66,7 +66,7 @@ namespace ProtocolSeoul.Game
                         _termTab = tab; RebuildTerminal();
                         yield return ck.Shot($"db_day{d}_{(tab == 0 ? "resident" : "crime")}");
                         string all = string.Join(" / ", _termContent.GetComponentsInChildren<Text>().Select(t => t.text.Replace("\n", " ")));
-                        ck.Expect(all.Contains(NoPassText) && !all.Contains("등록되지 않은"), $"{(tab == 0 ? "주민등록 DB" : "범죄 DB")} 글 [{all}]");
+                        ck.Expect(all.Contains(NoPassText) && !all.Contains("검색 결과 없음"), $"{(tab == 0 ? "주민등록 DB" : "범죄 DB")} 글 [{all}]");
                         ck.Fonts($"{d}일차 통행증 없음 {(tab == 0 ? "주민등록 DB" : "범죄 DB")}", _termContent.transform);
                     }
                     _termTab = 0;
@@ -76,7 +76,7 @@ namespace ProtocolSeoul.Game
                     if (none == null) { ck.Expect(false, "DB 미등록 방문자 만듦"); continue; }
                     _visitors[k] = none; ShowVisitor(); StopTalk();
                     yield return ck.Shot("db_day2_not_registered");
-                    ck.Expect(_termContent.GetComponentsInChildren<Text>().Any(t => t.text.Contains("등록되지 않은 이름입니다.")), "DB에 없는 사람은 \"등록되지 않은 이름입니다.\" 그대로");
+                    ck.Expect(_termContent.GetComponentsInChildren<Text>().Any(t => t.text == "검색 결과 없음"), "DB에 없는 사람은 \"검색 결과 없음\" 한 줄 (C280)");
                 }
             }
 

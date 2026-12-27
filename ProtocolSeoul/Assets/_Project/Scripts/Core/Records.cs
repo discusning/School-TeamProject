@@ -11,6 +11,7 @@ namespace ProtocolSeoul
         public string Disposition; // 처분 결과 (범죄DB, 9일차~ 표시. C146 임시값). 범죄 이력 없으면 null
         public DateTime BirthDate;
         public Face Face;
+        public int DrawKey; // 방문자 뽑기에서 같은 날 초상 겹침을 거르는 번호 (C280, Portraits.DrawReserved). 화면 초상은 Face.Portrait
     }
 
     // 임시 통행증 — 1차 선별소 발급. DB 항목 복사본 + 발급일 + 도장
@@ -106,6 +107,7 @@ namespace ProtocolSeoul
         {
             var rng = new Random(seed);
             var db = new ResidentDatabase();
+            var drawReserved = Portraits.DrawReserved(); // C280
             while (db._byName.Count < count)
             {
                 string name = Surnames[rng.Next(Surnames.Length)] + Given[rng.Next(Given.Length)];
@@ -125,50 +127,62 @@ namespace ProtocolSeoul
                     CriminalRecord = rng.NextDouble() < 0.2 ? Crimes[rng.Next(Crimes.Length)] : null,
                 };
                 // 초상: 나이·성별 맞는 그림 중 하나 (난수를 더 뽑지 않아 기존 DB 내용은 그대로)
-                r.Face.Portrait = Portraits.Pick(birth, r.ResidentId, r.Face.Skin * 4 + r.Face.Hair + birth.Day + db._byName.Count);
+                r.Face.Portrait = Portraits.Pick(birth, r.ResidentId, r.Face.Skin * 4 + r.Face.Hair + birth.Day + db._byName.Count, reserved: drawReserved);
                 db.Add(r);
             }
             // C177: 초상 30장을 모두 쓰도록. 아직 아무도 안 쓴 일반 초상이 있으면, 그 초상이 나이·성별 후보에 드는 주민 중
             //   지금 초상을 다른 주민과 같이 쓰는 사람 하나를 그 초상으로 옮김 (난수를 안 뽑아 다른 DB 내용은 그대로)
-            for (bool moved = true; moved;)
+            void UseAll(HashSet<int> reserved)
             {
-                moved = false;
-                var used = db._byName.Values.GroupBy(x => x.Face.Portrait).ToDictionary(g => g.Key, g => g.Count());
-                // C207: 12세 이하 초상(Portraits.IsKid)은 일반 방문자에게 안 씀 → 옮길 대상에서 뺌
-                foreach (var e in Portraits.All.Where(e => !Portraits.IsReserved(e.Id) && !Portraits.IsKid(e.Id) && !used.ContainsKey(e.Id)))
+                for (bool moved = true; moved;)
                 {
-                    var who = db._byName.Values.FirstOrDefault(x => used[x.Face.Portrait] > 1
-                        && Portraits.Candidates(Portraits.Age(x.BirthDate), Portraits.IsMale(x.ResidentId)).Any(c => c.Id == e.Id));
-                    // C181: 나이·성별이 맞는 주민이 없으면 (예: p24 20대 초반 여성) 초상을 같이 쓰는 주민 중 성별 같고 나이가 가장 가까운 1명의
-                    //   출생 연도(·성별)를 그 초상에 맞게 고침. 월·일 · 주민번호 뒷자리 숫자는 그대로, 출생 범위 1950~2046 안 (난수 안 씀)
-                    if (who == null)
+                    moved = false;
+                    var used = db._byName.Values.GroupBy(x => x.Face.Portrait).ToDictionary(g => g.Key, g => g.Count());
+                    // C207: 12세 이하 초상(Portraits.IsKid)은 일반 방문자에게 안 씀 → 옮길 대상에서 뺌
+                    foreach (var e in Portraits.All.Where(e => !reserved.Contains(e.Id) && !Portraits.IsKid(e.Id) && !used.ContainsKey(e.Id)))
                     {
-                        int lo = Math.Max(e.MinAge, Portraits.GameYear - BirthMaxYear), hi = Math.Min(e.MaxAge, Portraits.GameYear - BirthMinYear);
-                        int Dist(Resident x) { int a = Portraits.Age(x.BirthDate); return a < lo ? lo - a : a > hi ? a - hi : 0; }
-                        who = db._byName.Values.Where(x => used[x.Face.Portrait] > 1)
-                            .OrderBy(x => e.Male == null || Portraits.IsMale(x.ResidentId) == e.Male ? 0 : 1).ThenBy(Dist).FirstOrDefault();
-                        if (who == null) continue;
-                        int age = Math.Clamp(Portraits.Age(who.BirthDate), lo, hi);
-                        bool male = e.Male ?? Portraits.IsMale(who.ResidentId);
-                        who.BirthDate = new DateTime(Portraits.GameYear - age, who.BirthDate.Month, who.BirthDate.Day);
-                        int g = who.BirthDate.Year >= 2000 ? (male ? 3 : 4) : (male ? 1 : 2);
-                        who.ResidentId = $"{who.BirthDate:yyMMdd}-{g}{who.ResidentId.Substring(8)}";
+                        var who = db._byName.Values.FirstOrDefault(x => used[x.Face.Portrait] > 1
+                            && Portraits.Candidates(Portraits.Age(x.BirthDate), Portraits.IsMale(x.ResidentId), reserved: reserved).Any(c => c.Id == e.Id));
+                        // C181: 나이·성별이 맞는 주민이 없으면 (예: p24 20대 초반 여성) 초상을 같이 쓰는 주민 중 성별 같고 나이가 가장 가까운 1명의
+                        //   출생 연도(·성별)를 그 초상에 맞게 고침. 월·일 · 주민번호 뒷자리 숫자는 그대로, 출생 범위 1950~2046 안 (난수 안 씀)
+                        if (who == null)
+                        {
+                            int lo = Math.Max(e.MinAge, Portraits.GameYear - BirthMaxYear), hi = Math.Min(e.MaxAge, Portraits.GameYear - BirthMinYear);
+                            int Dist(Resident x) { int a = Portraits.Age(x.BirthDate); return a < lo ? lo - a : a > hi ? a - hi : 0; }
+                            who = db._byName.Values.Where(x => used[x.Face.Portrait] > 1)
+                                .OrderBy(x => e.Male == null || Portraits.IsMale(x.ResidentId) == e.Male ? 0 : 1).ThenBy(Dist).FirstOrDefault();
+                            if (who == null) continue;
+                            int age = Math.Clamp(Portraits.Age(who.BirthDate), lo, hi);
+                            bool male = e.Male ?? Portraits.IsMale(who.ResidentId);
+                            who.BirthDate = new DateTime(Portraits.GameYear - age, who.BirthDate.Month, who.BirthDate.Day);
+                            int g = who.BirthDate.Year >= 2000 ? (male ? 3 : 4) : (male ? 1 : 2);
+                            who.ResidentId = $"{who.BirthDate:yyMMdd}-{g}{who.ResidentId.Substring(8)}";
+                        }
+                        who.Face.Portrait = e.Id;
+                        moved = true;
+                        break;
                     }
-                    who.Face.Portrait = e.Id;
-                    moved = true;
-                    break;
                 }
             }
+            UseAll(drawReserved);
+            // C280: 뽑기용 번호를 적어 둔 뒤, 지금 예약된 초상(한00 · 박00)을 가진 주민은 나이 · 성별이 맞는 다른 초상으로 (가장 적게 쓰인 것). 풀린 초상(p14 · p16)도 쓰이게
+            foreach (var x in db._byName.Values) x.DrawKey = x.Face.Portrait;
+            foreach (var x in db._byName.Values.Where(x => Portraits.IsReserved(x.Face.Portrait)))
+                x.Face.Portrait = Portraits.Candidates(Portraits.Age(x.BirthDate), Portraits.IsMale(x.ResidentId))
+                    .OrderBy(e => db._byName.Values.Count(o => o.Face.Portrait == e.Id)).First().Id;
+            UseAll(Portraits.Reserved);
             // 처분 결과 (범죄DB 9일차~ 표시, C146 임시값): 난수를 더 뽑지 않고 이름 글자로 고름 (기존 DB 내용 그대로)
             foreach (var x in db._byName.Values.Where(x => x.CriminalRecord != null))
                 x.Disposition = Week2Temp.Dispositions[x.Name.Sum(ch => ch) % Week2Temp.Dispositions.Length];
             // 대본 인물 진00 (20대 후반 남). 위조 서류가 완벽해 DB와 맞음 (1주차 스토리 261122 강00 이벤트). 세부 값은 가정
             var jin = new Resident { Name = JinName, BirthDate = JinBirth, ResidentId = JinId, Address = "서울 마포 B-7 블록", Face = new Face(1, 0) };
             jin.Face.Portrait = Portraits.Pick(JinBirth, JinId, 0, allowReserved: true);
+            jin.DrawKey = jin.Face.Portrait;
             db.Add(jin);
             // 대본 인물 강00 (56세 남). 4일차에 진00과 같은 방식의 위조 서류로 옴 → DB와 맞음 (1주차 스토리 261122 분기 B·C). 주소는 가정
             var kang = new Resident { Name = KangName, BirthDate = KangBirth, ResidentId = KangId, Address = "서울 용산 C-3 블록", Face = new Face(2, 2) };
             kang.Face.Portrait = Portraits.Pick(KangBirth, KangId, 0, allowReserved: true);
+            kang.DrawKey = kang.Face.Portrait;
             db.Add(kang);
             return db;
         }

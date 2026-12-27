@@ -24,6 +24,13 @@ namespace ProtocolSeoul.Game
         //   C216: 노션 배치안 그림 비율대로 창 폭의 52% (전 66%). 확인 실행 기준 50~55%
         public static readonly Vector4 WinFace = new(0.24f, 0.08f, 0.76f, 0.7f);
 
+        // 창 유리 안 (인물 창 안 비율): 비 내리는 검문소 그림이 깔리는 곳. 아래 끝은 창 틀(종이 틈)에 가려짐. 그림은 아래(바닥)를 맞추고 위를 자름 (C280, 6차 회의 "바닥이 보이도록")
+        public static readonly Vector4 WinGlass = new(0.03f, 0.13f, 0.97f, 0.955f);
+        // 뒤에 줄 선 사람 (C280, 노단비 11/26 답 1번): 인물 창 안 비율 (가운데 x, 그림 위 끝 y, 폭). 앞 = 바로 다음 방문자. 뒤로 갈수록 오른쪽 · 작게
+        public static readonly Vector3[] QueueSpots = { new(0.75f, 0.6f, 0.19f), new(0.855f, 0.565f, 0.155f), new(0.935f, 0.54f, 0.125f) };
+        // 줄의 진하기: 바로 다음 사람은 완전 검정, 뒤로 갈수록 비 배경이 조금 비침 (사람끼리 구분되게)
+        public static readonly float[] QueueAlpha = { 1f, 0.82f, 0.66f };
+
         // 벽시계 (05 그림): 날짜 칸 바로 아래, 인물 창 왼쪽 위 모서리에 겹침
         public const float ClockX0 = 0.01f, ClockX1 = 0.3f, ClockBottom = 0.875f, ClockTop = 0.993f;
 

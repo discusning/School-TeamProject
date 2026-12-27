@@ -31,7 +31,8 @@ namespace ProtocolSeoul.Game
             if (_termTab == 1) { BuildManual(t); return; }
             if (_termTab == 2) { BuildCrimeDb(t); return; }
             var r = Record;
-            var dbArt = Ui.Art(r != null ? "db_found" : V.PassMissing ? "db_search" : "db_noresult"); // C250: 통행증이 없으면 검색한 적이 없으므로 "no result" 그림 대신 빈 검색 화면 // 16번 그림 3상태 (C161). 옛 db_screen·db_none 은 안 씀
+            if (r == null && !NoSearch && BuildDbNone(t, "이름 검색")) return; // C280: 결과 없음 = 범죄 DB와 같은 화면
+            var dbArt = Ui.Art(r != null ? "db_found" : "db_search"); // 16번 그림 3상태 (C161). 옛 db_screen·db_none 은 안 씀
             if (dbArt != null)
             {
                 BuildDbScreen(t, r, dbArt);
@@ -56,32 +57,48 @@ namespace ProtocolSeoul.Game
             // C235: 아래 안내 글 "※ 멸망 전 서버 일부만 복구됨 — 사진은 등록 당시 모습" 뺌 (기획에 없는 부가 설명)
         }
 
-        // 주민등록 DB 화면 그림 (16번, C161, 1448×1086) 3장: 정상 db_found · 잠금(검색 중) db_search · 결과 없음 db_noresult
-        //   정상: 사진 칸 + 글줄 막대 4개. 잠금(검색 중) = 검색할 이름이 없는 스토리 인물 (빈 칸 그대로). 결과 없음 = 그림의 "no result" 아래 한글 안내
+        // 주민등록 DB 화면 그림 (16번, C161, 1448×1086) 3장: 정상 db_found · 잠금(검색 중) db_search · 결과 없음 db_noresult (BuildDbNone, C280)
+        //   정상: 사진 칸 + 글줄 막대 4개. 잠금(검색 중) = 검색할 이름이 없는 스토리 인물 (빈 칸 그대로).
         //   C212 (사용자 12/20): 범죄 이력 칸 없음 (범죄 이력은 범죄 DB 탭에서만). 그림의 범죄 이력 칸 띠를 잘라 낸 짧은 그림(ReceivedArt.DbBandsC)으로 그려
         //   같은 단말기 칸에서 화면이 약 1.27배 커짐. 칸 자리는 ReceivedArt (원본 px → 짧은 그림 px). 글줄 값은 밝은 막대 위 어두운 글자, 검사 모드 고름·불일치는 막대 위 반투명 색
         static readonly Color DbBarInk = new(0.03f, 0.09f, 0.04f);
         static readonly Color[] DbBarTints = { new(1f, 1f, 1f, 0f), new(1f, 0.85f, 0.2f, 0.6f), new(1f, 0.4f, 0.3f, 0.65f) };
         const float DbAspectC = ReceivedArt.DbW / ReceivedArt.DbHC;
-        void BuildDbScreen(Transform t, Resident r, Sprite screenArt)
+        // C167: 단말기 칸이 그림보다 넓으면 매뉴얼처럼 칸 가로 전체를 씀. 그림은 비율 그대로 가운데, 양옆은 그림 틀만 이어 붙임 (DbWideFrame). 돌려주는 값 = 그림 자리
+        Transform DbScreenFrame(Transform t, string art, Vector4[] bands, int blankBand = -1)
         {
-            // C167: 단말기 칸이 그림보다 넓으면 매뉴얼처럼 칸 가로 전체를 씀. 그림은 비율 그대로 가운데, 양옆은 그림 틀만 이어 붙임 (DbWideFrame)
             float c0 = DbWideLeft(t, DbAspectC);
             Transform frame = t;
             if (c0 <= 0f) { frame = Ui.Fit(t, "ScreenBox", 0, 0, 1, 1, DbAspectC); c0 = 0f; }
-            DbWideFrame(frame, screenArt.texture.name, c0, true, ReceivedArt.DbBandsC);
-            var scr = Ui.Rect(frame, "Screen", c0, 0, 1f - c0, 1);
+            DbWideFrame(frame, art, c0, true, bands, blankBand);
+            return Ui.Rect(frame, "Screen", c0, 0, 1f - c0, 1);
+        }
+
+        void DbSearchLabel(Transform scr, string title)
+        {
+            var sb = ReceivedArt.DbBoxC(ReceivedArt.DbSearch);
+            Ui.Shrink(Ui.Label(scr, "Search", sb.x, sb.y, sb.z, sb.w, $"{title} > {(V.PassMissing ? "" : V.Pass.Name)}_", 26, Ui.TermText), 20);
+        }
+
+        // C280 (6차 회의 12/22 "주민등록 DB와 범죄 DB는 같은 방식 · 두 줄씩 띄우지 않음 · 결과 없을 때 표시 통일"): 두 DB의 결과 없음 화면.
+        //   받은 결과 없음 그림(검색 칸 + 빈 화면)에 글 한 줄. 그림에 박힌 영어 "no result"는 글과 겹쳐 두 줄이 되므로 그 띠만 빈 바탕으로. 그림이 없으면 false
+        bool BuildDbNone(Transform t, string title)
+        {
+            if (Ui.Art("db_noresult") == null) return false;
+            var scr = DbScreenFrame(t, "db_noresult", ReceivedArt.DbBandsNone, 2);
+            DbSearchLabel(scr, title);
+            var nb = ReceivedArt.DbBoxC(ReceivedArt.DbNoneC);
+            NoResultLabel(scr, nb.x, nb.y, nb.z, nb.w);
+            return true;
+        }
+
+        void BuildDbScreen(Transform t, Resident r, Sprite screenArt)
+        {
+            var scr = DbScreenFrame(t, screenArt.texture.name, ReceivedArt.DbBandsC);
             // 원본 px 칸 → 짧은 그림 기준 비율 (범죄 이력 칸 띠보다 위인 칸만)
             Vector4 B(Vector4 px) => ReceivedArt.DbBoxC(px);
-            var sb = B(ReceivedArt.DbSearch);
-            Ui.Shrink(Ui.Label(scr, "Search", sb.x, sb.y, sb.z, sb.w, $"이름 검색 > {(V.PassMissing ? "" : V.Pass.Name)}_", 26, Ui.TermText), 20);
-            if (r == null)
-            {
-                var nb = B(V.PassMissing ? new Vector4(ReceivedArt.DbRowX0, 298, ReceivedArt.DbRowX1, 721) : ReceivedArt.DbNoneC); // 통행증 없음: 사진 칸 오른쪽
-                var none = NoResultLabel(scr, nb.x, nb.y, nb.z, nb.w);
-                if (none != null) Ui.Shrink(none, 20);
-                return;
-            }
+            DbSearchLabel(scr, "이름 검색");
+            if (r == null) return; // 검색할 이름이 없는 스토리 인물: 빈 화면 (C151). 결과 없음은 BuildDbNone
             // 사진 칸: 그림의 모서리 꺾쇠 안쪽
             var pb = B(ReceivedArt.DbPhoto);
             var photo = MakeCell(scr, pb.x, pb.y, pb.z, pb.w, Source.Database, Field.Photo, null, new Color(1f, 1f, 1f, 0f), Ui.TermText, out _);
@@ -119,8 +136,9 @@ namespace ProtocolSeoul.Game
         // C167: 주민등록 DB 그림 틀을 칸 가로 전체로 넓힘. 그림 조각은 모두 크기·비율 그대로 (칸 높이 기준), 늘리는 것은 글·칸이 없는 8px 세로줄 (틀 선 + 어두운 바탕)만.
         //   띠 3개 (ReceivedArt.DbBands): 띠마다 [왼쪽 끝 조각][늘린 세로줄][가운데 조각 (그림 자리 그대로)][늘린 세로줄][오른쪽 끝 조각]
         //   content = false 면 가운데 조각 없이 세로줄로 채움 (빈 틀, 범죄 DB 바탕)
+        //   C280: blankBand = 가운데 조각 없이 채울 띠 번호 (결과 없음 화면의 영어 글자 띠)
         //   C212: bands를 주면 그 띠들을 위에서부터 이어 붙임 (주민등록 DB = 범죄 이력 칸 띠를 뺀 DbBandsC). 띠 높이 합이 칸 높이
-        void DbWideFrame(Transform t, string art, float c0, bool content, Vector4[] bands = null)
+        void DbWideFrame(Transform t, string art, float c0, bool content, Vector4[] bands = null, int blankBand = -1)
         {
             bands ??= ReceivedArt.DbBands;
             const float W = ReceivedArt.DbW, F = ReceivedArt.DbFill;
@@ -141,7 +159,7 @@ namespace ProtocolSeoul.Game
                 float xl = b.z, xr = b.w;
                 Piece($"ArtL{i}", 0, xl, b, 0f, S(xl));
                 Piece($"ArtR{i}", xr, W, b, 1f - S(W - xr), 1f);
-                if (content)
+                if (content && i != blankBand)
                 {
                     Piece($"ArtFillL{i}", xl - F, xl, b, S(xl), c0 + S(xl));
                     Piece(i == 1 ? "Art" : $"ArtM{i}", xl, xr, b, c0 + S(xl), c0 + S(xr));
@@ -158,11 +176,12 @@ namespace ProtocolSeoul.Game
         // C250 (받은 QA 261222 윤신재 결정 1): 통행증을 안 낸 방문자는 조회할 것이 없음 (전에는 DB에 있는 주민인데 "등록되지 않은 이름"이라고 나옴)
         const string NoPassText = "조회할 통행증 없음";
         Text NoResultLabel(Transform t, float x0 = 0.05f, float y0 = 0.35f, float x1 = 0.95f, float y1 = 0.75f) =>
-            NoSearch ? null : Ui.Label(t, "None", x0, y0, x1, y1, V.PassMissing ? NoPassText : "검색 결과 없음\n등록되지 않은 이름입니다.", 28, new Color(1f, 0.5f, 0.45f), TextAnchor.MiddleCenter);
+            NoSearch ? null : Ui.Label(t, "None", x0, y0, x1, y1, V.PassMissing ? NoPassText : "검색 결과 없음", 28, new Color(1f, 0.5f, 0.45f), TextAnchor.MiddleCenter);
 
         void BuildCrimeDb(Transform t)
         {
             var art = Ui.Art("term_crime_db");
+            if (art == null && Record == null && !NoSearch && BuildDbNone(t, "범죄 DB 이름 검색")) return; // C280: 결과 없음 = 주민등록 DB와 같은 화면
             if (art != null) Ui.Picture(t, "Art", 0, 0, 1, 1, art).raycastTarget = false;
             else if (Ui.Art("db_found") != null)
             {

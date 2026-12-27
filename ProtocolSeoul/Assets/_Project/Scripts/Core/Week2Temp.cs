@@ -63,9 +63,9 @@ namespace ProtocolSeoul
         public const int HanShareFood = -2;   // 9일차 한00에게 나눠줌 (원문에 양 없음, 빈칸 12 → 6일차 교환과 같은 양)
         public const int HanRewardFood = 4;   // 9일차 한00 보상 (원문 "식량 + 4")
         // 이벤트 인물 초상 (기존 초상 번호. 이벤트 캐릭터 그림 · 대응표가 오면 번호만 바꿈)
-        public const int HanPortrait = 16;    // 40대 남성, 수척함 (9일차 만신창이와 맞춤)
+        public const int HanPortrait = 25;    // 20대 후반 남성 (기획서 한00 26세 남, C280. 전에는 p16 40대 남성)
         public const int KimPortrait = 1;     // 10대 후반 남자 (기획서 김00 15세에 가장 가까운 그림)
-        public const int ParkPortrait = 14;   // 30대 남성, 보통 체형
+        public const int ParkPortrait = 5;    // 30대 여성 (기획서 박00 30세 여, C280. 전에는 p14 30대 남성)
         public const int GovPortrait = 27;    // 30대 초반 여성 (기획서 최00 31세 여와 같은 인물로 봄)
         // 하루 중 등장 자리 (0부터): 박00은 "문을 닫기 전" → 맨 끝, 정부여자는 "중간쯤" → 가운데, 나머지는 3번째
         public static int StorySlot(string id, int count) => id switch
