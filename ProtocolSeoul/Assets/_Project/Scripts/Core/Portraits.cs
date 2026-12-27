@@ -15,7 +15,7 @@ namespace ProtocolSeoul
         public struct Entry
         {
             public int Id, MinAge, MaxAge;
-            public bool? Male;      // null = 캡션에 성별 없음 (70대 노인)
+            public bool? Male;      // null = 캡션에 성별 없음 (지금은 없음. p10 노인은 그림이 남성이라 C284에서 남)
             public string Caption;
         }
 
@@ -32,7 +32,7 @@ namespace ProtocolSeoul
             E(7, 50, 59, false, "50대 여성, 다부진 형"),
             E(8, 40, 69, true, "60-40대 남성, 보통 체형, 안경"),
             E(9, 60, 69, true, "60대 남성, 뚱뚱한 체형"),
-            E(10, 70, 79, null, "70대 노인, 구부정한 자세"),
+            E(10, 70, 79, true, "70대 노인, 구부정한 자세"),
             E(11, 60, 89, false, "80-60대 여성, 통통한 체형"),
             E(12, 20, 29, false, "20대 여성, 큰"),
             E(13, 24, 29, false, "20대 중후반 여성, 주근깨"),
@@ -82,15 +82,31 @@ namespace ProtocolSeoul
         static readonly Dictionary<int, int> DrawReservedAs = new() { { Week2Temp.HanPortrait, 16 }, { Week2Temp.ParkPortrait, 14 } };
         public static HashSet<int> DrawReserved() => new(Reserved.Select(id => DrawReservedAs.TryGetValue(id, out int old) ? old : id));
 
+        // C284 (C282 QA): 나이 · 성별이 그림과 안 맞는 주민의 화면 초상을 바꿈 (주민 7명). 뽑기용 번호(Resident.DrawKey)는 그대로 → 얼굴이 겹치지 않는 날의 방문자는 전과 같음. 겹치는 날은 방문자가 다른 주민으로 바뀜 (VisitorGenerator, 2026-12-27 답)
+        //   여성 p10(노인 남성 그림) → p11 / 10대 여성 p24(남자아이처럼 보임) → p03 / 20~25세 남성 p26(30~40대로 보임) → p14
+        //   30대 남성 p14 → p04 (주민 1명, 나이 맞음): p14로 온 3명과 같은 날 같은 얼굴이 되는 일을 줄임
+        public static int ScreenFor(int portrait, int age, bool male) => portrait switch
+        {
+            10 when !male => 11,
+            24 when !male && age < 20 => 3,
+            26 when male && age is >= 20 and <= 25 => 14,
+            14 when male && age is >= 30 and <= 39 => 4,
+            _ => portrait,
+        };
+
+        // 뽑기용 성별: p10은 전처럼 성별 없음 (뽑기용 번호가 안 바뀌게, C284)
+        public static bool? DrawMale(Entry e) => e.Id == 10 ? null : e.Male;
+
         // 12세 이하 아이 초상 (p20 6살 · p22 9살 · p23 11살 · p29 4살). C207 윤신재 확정 초안 건의: 일반 방문자로 쓰지 않음
         public const int KidMaxAge = 12;
         public static bool IsKid(int id) { var e = Get(id); return e.Id != 0 && e.MaxAge <= KidMaxAge; }
 
         // 나이·성별이 맞는 초상 후보 (없으면 같은 성별에서 나이가 가장 가까운 것)
         // allowReserved = false: 일반 입성자용. 예약 초상 · 아이 초상을 뺀 뒤 고름 (다 빠지면 원래 후보). 13~15세는 나이가 가장 가까운 초상 (전과 같은 방식)
-        public static List<Entry> Candidates(int age, bool male, bool allowReserved = false, HashSet<int> reserved = null)
+        // forDraw = true: 뽑기용 번호를 만들 때 (C284, DrawMale)
+        public static List<Entry> Candidates(int age, bool male, bool allowReserved = false, HashSet<int> reserved = null, bool forDraw = false)
         {
-            var sex = All.Where(e => e.Male == null || e.Male == male).ToList();
+            var sex = All.Where(e => (forDraw ? DrawMale(e) : e.Male) is not bool m || m == male).ToList();
             if (!allowReserved)
             {
                 var open = sex.Where(e => !(reserved ?? Reserved).Contains(e.Id) && !IsKid(e.Id)).ToList();
@@ -105,9 +121,9 @@ namespace ProtocolSeoul
 
         // pick: 같은 DB면 같은 초상이 나오게 정해진 수 (생성기의 난수에서 받음)
         // allowReserved = true: 스토리 방문자용 (예약 초상도 후보)
-        public static int Pick(DateTime birth, string residentId, int pick, bool allowReserved = false, HashSet<int> reserved = null)
+        public static int Pick(DateTime birth, string residentId, int pick, bool allowReserved = false, HashSet<int> reserved = null, bool forDraw = false)
         {
-            var c = Candidates(Age(birth), IsMale(residentId), allowReserved, reserved);
+            var c = Candidates(Age(birth), IsMale(residentId), allowReserved, reserved, forDraw);
             return c[Math.Abs(pick) % c.Count].Id;
         }
     }

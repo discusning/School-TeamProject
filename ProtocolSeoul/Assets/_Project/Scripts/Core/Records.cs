@@ -127,7 +127,7 @@ namespace ProtocolSeoul
                     CriminalRecord = rng.NextDouble() < 0.2 ? Crimes[rng.Next(Crimes.Length)] : null,
                 };
                 // 초상: 나이·성별 맞는 그림 중 하나 (난수를 더 뽑지 않아 기존 DB 내용은 그대로)
-                r.Face.Portrait = Portraits.Pick(birth, r.ResidentId, r.Face.Skin * 4 + r.Face.Hair + birth.Day + db._byName.Count, reserved: drawReserved);
+                r.Face.Portrait = Portraits.Pick(birth, r.ResidentId, r.Face.Skin * 4 + r.Face.Hair + birth.Day + db._byName.Count, reserved: drawReserved, forDraw: true);
                 db.Add(r);
             }
             // C177: 초상 30장을 모두 쓰도록. 아직 아무도 안 쓴 일반 초상이 있으면, 그 초상이 나이·성별 후보에 드는 주민 중
@@ -142,7 +142,7 @@ namespace ProtocolSeoul
                     foreach (var e in Portraits.All.Where(e => !reserved.Contains(e.Id) && !Portraits.IsKid(e.Id) && !used.ContainsKey(e.Id)))
                     {
                         var who = db._byName.Values.FirstOrDefault(x => used[x.Face.Portrait] > 1
-                            && Portraits.Candidates(Portraits.Age(x.BirthDate), Portraits.IsMale(x.ResidentId), reserved: reserved).Any(c => c.Id == e.Id));
+                            && Portraits.Candidates(Portraits.Age(x.BirthDate), Portraits.IsMale(x.ResidentId), reserved: reserved, forDraw: true).Any(c => c.Id == e.Id));
                         // C181: 나이·성별이 맞는 주민이 없으면 (예: p24 20대 초반 여성) 초상을 같이 쓰는 주민 중 성별 같고 나이가 가장 가까운 1명의
                         //   출생 연도(·성별)를 그 초상에 맞게 고침. 월·일 · 주민번호 뒷자리 숫자는 그대로, 출생 범위 1950~2046 안 (난수 안 씀)
                         if (who == null)
@@ -150,10 +150,10 @@ namespace ProtocolSeoul
                             int lo = Math.Max(e.MinAge, Portraits.GameYear - BirthMaxYear), hi = Math.Min(e.MaxAge, Portraits.GameYear - BirthMinYear);
                             int Dist(Resident x) { int a = Portraits.Age(x.BirthDate); return a < lo ? lo - a : a > hi ? a - hi : 0; }
                             who = db._byName.Values.Where(x => used[x.Face.Portrait] > 1)
-                                .OrderBy(x => e.Male == null || Portraits.IsMale(x.ResidentId) == e.Male ? 0 : 1).ThenBy(Dist).FirstOrDefault();
+                                .OrderBy(x => Portraits.DrawMale(e) is not bool m || Portraits.IsMale(x.ResidentId) == m ? 0 : 1).ThenBy(Dist).FirstOrDefault();
                             if (who == null) continue;
                             int age = Math.Clamp(Portraits.Age(who.BirthDate), lo, hi);
-                            bool male = e.Male ?? Portraits.IsMale(who.ResidentId);
+                            bool male = Portraits.DrawMale(e) ?? Portraits.IsMale(who.ResidentId);
                             who.BirthDate = new DateTime(Portraits.GameYear - age, who.BirthDate.Month, who.BirthDate.Day);
                             int g = who.BirthDate.Year >= 2000 ? (male ? 3 : 4) : (male ? 1 : 2);
                             who.ResidentId = $"{who.BirthDate:yyMMdd}-{g}{who.ResidentId.Substring(8)}";
@@ -168,9 +168,12 @@ namespace ProtocolSeoul
             // C280: 뽑기용 번호를 적어 둔 뒤, 지금 예약된 초상(한00 · 박00)을 가진 주민은 나이 · 성별이 맞는 다른 초상으로 (가장 적게 쓰인 것). 풀린 초상(p14 · p16)도 쓰이게
             foreach (var x in db._byName.Values) x.DrawKey = x.Face.Portrait;
             foreach (var x in db._byName.Values.Where(x => Portraits.IsReserved(x.Face.Portrait)))
-                x.Face.Portrait = Portraits.Candidates(Portraits.Age(x.BirthDate), Portraits.IsMale(x.ResidentId))
+                x.Face.Portrait = Portraits.Candidates(Portraits.Age(x.BirthDate), Portraits.IsMale(x.ResidentId), forDraw: true)
                     .OrderBy(e => db._byName.Values.Count(o => o.Face.Portrait == e.Id)).First().Id;
             UseAll(Portraits.Reserved);
+            // C284: 화면 초상만 바꿈 (C282 QA 7명). 뽑기용 번호는 그대로
+            foreach (var x in db._byName.Values)
+                x.Face.Portrait = Portraits.ScreenFor(x.Face.Portrait, Portraits.Age(x.BirthDate), Portraits.IsMale(x.ResidentId));
             // 처분 결과 (범죄DB 9일차~ 표시, C146 임시값): 난수를 더 뽑지 않고 이름 글자로 고름 (기존 DB 내용 그대로)
             foreach (var x in db._byName.Values.Where(x => x.CriminalRecord != null))
                 x.Disposition = Week2Temp.Dispositions[x.Name.Sum(ch => ch) % Week2Temp.Dispositions.Length];

@@ -449,6 +449,8 @@ namespace ProtocolSeoul.Tests
                 Assert.IsTrue(e.Male == null || e.Male == male, $"{r.Name} 성별 다름: {e.Caption}");
                 // 스토리 인물(강00·진00)은 예약 초상도 후보 (C151 예약 목록)
                 bool story = r.Name == ResidentDatabase.KangName || r.Name == ResidentDatabase.JinName;
+                // C284: 20~22세 남성 3명은 나이가 가장 가까운 p26 대신 p14 (C282 QA: p26은 30~40대로 보임)
+                if (r.Name is "김건우" or "이선우" or "정현우") { Assert.AreEqual(14, e.Id, r.Name); continue; }
                 CollectionAssert.Contains(Portraits.Candidates(Portraits.Age(r.BirthDate), male, story).Select(c => c.Id).ToList(), e.Id, r.Name);
             }
             var v = new VisitorGenerator(db, 9).Generate(Day(1), ErrorKind.None);
@@ -566,6 +568,26 @@ namespace ProtocolSeoul.Tests
                 }
             Assert.IsEmpty(twice, "같은 사람 2번: " + string.Join(", ", twice.Take(5)));
             Assert.LessOrEqual(faceDays, FaceDaysBefore, "같은 얼굴이 겹친 날");
+        }
+
+        // C284 (C282 QA): 나이 · 성별이 안 맞던 주민 7명의 화면 초상. 부스 얼굴 = 통행증 사진 = DB 사진, p10(노인 남성)은 남성만, 사진 불일치는 늘 다른 그림
+        [Test]
+        public void C284_SevenResidents_NewPortraits()
+        {
+            var db = Db();
+            var want = new Dictionary<string, int> { { "박다은", 11 }, { "조다은", 11 }, { "한수아", 3 }, { "정가은", 3 }, { "김건우", 14 }, { "이선우", 14 }, { "정현우", 14 } };
+            foreach (var w in want) Assert.AreEqual(w.Value, db.FindByName(w.Key).Face.Portrait, w.Key);
+            Assert.AreEqual(4, db.FindByName("오서윤").Face.Portrait, "오서윤 (p14가 겹치지 않게 p04)");
+            Assert.IsTrue(db.All.Where(r => r.Face.Portrait == 10).All(r => Portraits.IsMale(r.ResidentId)), "p10은 남성만");
+            var seen = new HashSet<string>();
+            foreach (var v in GeneralVisitors(db))
+            {
+                if (v.Planted == ErrorKind.PhotoMismatch) { Assert.AreNotEqual(v.Face.Portrait, v.Pass.Photo.Portrait, v.Pass.Name); continue; }
+                Assert.AreEqual(v.Face.Portrait, v.Pass.Photo.Portrait, v.Pass.Name);
+                if (!want.TryGetValue(v.Pass.Name, out int p)) continue;
+                Assert.AreEqual(p, v.Face.Portrait, v.Pass.Name); seen.Add(v.Pass.Name);
+            }
+            Assert.AreEqual(7, seen.Count, "7명 모두 방문자로 나옴");
         }
 
         // C207 (윤신재 확정 초안 6-2 · 건의): 입성 사유 허용 5 · 불허 6 (사유서는 방문자 말투 문구), 일반 방문자 13~100세 · 아이 초상 4장 안 씀

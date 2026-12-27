@@ -1309,7 +1309,8 @@ namespace ProtocolSeoul.Game
                 log.AppendLine("  초상별 방문자 등장 수 (일반 + 스토리):");
                 foreach (var e in Portraits.All)
                     log.AppendLine($"    p{e.Id:00} {(shownCount.TryGetValue(e.Id, out int sc) ? sc : 0),4}명 {(Portraits.IsReserved(e.Id) ? "(예약) " : "")}{e.Caption}");
-                ck.Expect(Portraits.All.Where(e => !Portraits.IsKid(e.Id)).All(e => shownCount.ContainsKey(e.Id)), "아이 초상 4장을 뺀 초상 26장 모두 방문자로 등장 (0인 초상 없음)");
+                // C284: p24는 쓰던 주민 2명(한수아 · 정가은)이 p03으로 바뀌어 아무도 안 씀
+                ck.Expect(Portraits.All.Where(e => !Portraits.IsKid(e.Id) && e.Id != 24).All(e => shownCount.ContainsKey(e.Id)), "아이 초상 4장 · p24(C284)를 뺀 초상 25장 모두 방문자로 등장 (0인 초상 없음)");
                 int kidPics = made.Count(v => Portraits.IsKid(v.Face.Portrait) || (!v.PassMissing && Portraits.IsKid(v.Pass.Photo.Portrait)));
                 log.AppendLine($"  아이 초상(p20 · p22 · p23 · p29) 사용: 얼굴 · 통행증 사진 합계 {kidPics}회 (스토리 인물 포함, 김00은 p{Week2Temp.KimPortrait:00} {Portraits.Get(Week2Temp.KimPortrait).Caption})");
                 ck.Expect(kidPics == 0, "아이 초상 4장 사용 0 (C207 건의)");
@@ -1334,9 +1335,9 @@ namespace ProtocolSeoul.Game
                 ck.Expect(kill != null && kill.text == "사살", "판정 버튼 글자 사살");
                 ck.Fonts("방문자 화면 판정 버튼 (통과 · 거부 · 사살)", VerdictRoot());
                 ck.Expect(kill != null && Px(kill) >= MinPx, $"사살 버튼 글자 {(kill != null ? Px(kill) : 0)}px ≥ {MinPx}px");
-                yield return ShowAs(Find(x => Normal(x) && x.Face.Portrait == 24, 24), "day1_p24"); // C181: p24 "20대 초반 여성" 방문자
-                ck.Expect(V.Face.Portrait == 24, $"p24 방문자 화면 (지금 p{V.Face.Portrait:00})");
-                ck.Fonts("p24 방문자 화면 판정 버튼", VerdictRoot());
+                yield return ShowAs(Find(x => Normal(x) && x.Face.Portrait == 3, 24), "day1_p03"); // C181: p24 "20대 초반 여성" 방문자 → C284: p24 주민이 p03으로 바뀜
+                ck.Expect(V.Face.Portrait == 3, $"p03 방문자 화면 (지금 p{V.Face.Portrait:00})");
+                ck.Fonts("p03 방문자 화면 판정 버튼", VerdictRoot());
                 yield return ShowAs(Find(Old, 11), "day1_old");
                 ck.Expect(Old(V), $"노인 방문자 화면 (나이 {AgeOf(V)})");
                 Decide(Verdict.Kill);
