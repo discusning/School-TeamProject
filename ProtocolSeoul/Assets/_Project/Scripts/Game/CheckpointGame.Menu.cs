@@ -268,6 +268,7 @@ namespace ProtocolSeoul.Game
                 VisitorIndex = inDay ? _vi : 0,
                 VisitorCount = inDay ? _visitors.Count : 0,
                 Seed = _seed,
+                Draw = inDay ? _draw : SaveData.CurrentDraw,
                 RunTotal = _runTotal,
                 JinChoice = _jinChoice ?? "",
                 DayJinChoice = inDay ? _dayJinChoice ?? "" : "",
@@ -480,6 +481,7 @@ namespace ProtocolSeoul.Game
             }
             // 그 일차 방문자를 만들던 때와 같은 조건으로 다시 만든 뒤, 저장된 판정을 차례로 다시 적음
             _jinChoice = s.DayJinChoice == "" ? null : s.DayJinChoice;
+            _draw = s.Draw; // C293
             SetupDay();
             _jinChoice = s.JinChoice == "" ? null : s.JinChoice;
             _kangChoice = s.KangChoice < 0 ? null : (Verdict)s.KangChoice;

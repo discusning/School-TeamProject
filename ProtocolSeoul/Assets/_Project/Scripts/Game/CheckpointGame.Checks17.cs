@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace ProtocolSeoul.Game
 {
     // 확인 실행 17: C276 3주차 (11~15일차) 서울 · 서울지역 외 사람별 검역 소견서
-    //   서류 판정 표: -judgecheck <폴더> -day 11~15 [-region seoul|outer] [-doc cert|detail|deep] [-case ok|missing|name|date] (CertCases)
+    //   서류 판정 표: -judgecheck <폴더> -day 11~15 [-region seoul|outer] [-doc cert|detail|deep] [-case ok|missing|name|date|shape|nostamp] (CertCases. shape · nostamp = 도장 모양 다름 · 없음, C293)
     //   이어 하기: -c276check <폴더> -oldsave <저장 파일;저장 파일...> [-to N] (저장한 곳 → 15일차 정산. -to N이면 N일차 하루 시작 창까지)
     public partial class CheckpointGame
     {
@@ -21,7 +21,10 @@ namespace ProtocolSeoul.Game
             _ => (ErrorKind.QuarantineMissing, ErrorKind.CertNameMismatch, ErrorKind.CertNotToday),
         };
 
-        // 지금 일차(StartDay 뒤)에서 지역 × 서류 × 정상 · 없음 · 이름 다름 · 날짜 다름 방문자를 세워 탁자 서류 · 펼친 글자 · 판정을 확인
+        static ErrorKind StampKind(Doc d) => d switch { Doc.Detail => ErrorKind.DetailStampForged, Doc.Deep => ErrorKind.DeepStampForged, _ => ErrorKind.CertStampForged };
+        static string StampOf(Visitor v, Doc d) => d switch { Doc.Detail => v.Detail?.Stamp, Doc.Deep => v.Deep?.Stamp, _ => v.Cert?.Stamp };
+
+        // 지금 일차(StartDay 뒤)에서 지역 × 서류 × 정상 · 없음 · 이름 다름 · 날짜 다름 · 도장 모양 다름 · 도장 없음 방문자를 세워 탁자 서류 · 펼친 글자 · 판정을 확인
         IEnumerator CertCases(string dir, CheckLog ck, int day)
         {
             string argRegion = ArgStr("-region"), argCase = ArgStr("-case"), argDoc = ArgStr("-doc");
@@ -43,13 +46,17 @@ namespace ProtocolSeoul.Game
                     cases.Add(("missing", dn + " 없음", d, missing));
                     cases.Add(("name", dn + " 이름 다름", d, name));
                     cases.Add(("date", dn + " 날짜 다름", d, date));
+                    cases.Add(("shape", dn + " 도장 모양 다름", d, StampKind(d)));
+                    cases.Add(("nostamp", dn + " 도장 없음", d, StampKind(d)));
                 }
                 foreach (var (tag, label, doc, kind) in cases)
                 {
                     if (argCase != null && argCase != tag || argDoc != null && doc.HasValue && argDoc != GrabKey(doc.Value)) continue;
                     string key = $"day{day}_{(seoul ? "seoul" : "outer")}_{(doc.HasValue ? GrabKey(doc.Value) + "_" : "")}{tag}";
                     string who = seoul ? "서울사람" : "서울지역 외 사람";
-                    var v = MakeVisitor(kind, _seed + day * 1000, x => !x.PassMissing && _db.FindByName(x.Pass.Name) is Resident r && ResidentDatabase.IsSeoul(r.Address) == seoul);
+                    var v = MakeVisitor(kind, _seed + day * 1000, x => !x.PassMissing && _db.FindByName(x.Pass.Name) is Resident r && ResidentDatabase.IsSeoul(r.Address) == seoul
+                        && (tag is not ("shape" or "nostamp") || (StampOf(x, doc.Value) == "") == (tag == "nostamp")));
+                    bool stampCase = tag is "shape" or "nostamp";
                     if (v == null) { ck.Expect(false, key + " 방문자 못 만듦"); continue; }
                     var bad = new List<string>();
                     void Want(bool ok, string what) { if (!ok) bad.Add(what); }
@@ -60,6 +67,10 @@ namespace ProtocolSeoul.Game
                     expect.AddRange(need.Where(d => d != Doc.Cert));
                     if (tag == "missing") expect.Remove(doc.Value);
                     Want(_docKinds.SequenceEqual(expect) && _smallDocs.Count == expect.Count, "탁자 서류가 기대와 다름: " + string.Join(", ", expect.Select(DocName)));
+
+                    // C293: 탁자 위 작은 소견서 — 도장이 없으면 그림의 도장을 덮음
+                    foreach (var d in need.Where(_docKinds.Contains))
+                        Want(_smallDocs[_docKinds.IndexOf(d)].GetComponentsInChildren<Image>().Any(x => x.name == "StampCover") == string.IsNullOrEmpty(StampOf(v, d)), $"탁자 {DocName(d)} 도장 덮개");
 
                     // 펼친 소견서: 이름 · 검사일 글자가 그 경우대로
                     foreach (var d in need.Where(_docKinds.Contains))
@@ -72,6 +83,9 @@ namespace ProtocolSeoul.Game
                         bool wrongName = tag == "name" && doc == d, wrongDate = tag == "date" && doc == d;
                         Want(Cell(Field.Name) != null && (Cell(Field.Name) != Record.Name) == wrongName, $"{DocName(d)} 이름 \"{Cell(Field.Name)}\" / DB \"{Record.Name}\"");
                         Want(Cell(Field.TestDate) != null && (Cell(Field.TestDate) != Fmt.Date(Day.Today)) == wrongDate, $"{DocName(d)} 검사일 \"{Cell(Field.TestDate)}\"");
+                        string stampShown = Cell(Field.Stamp) ?? "";
+                        bool stampArt = _docView.GetComponentsInChildren<RectTransform>().Any(x => x.name == "StampArt"), badStamp = stampCase && doc == d;
+                        Want(stampShown.Replace('\n', ' ') == (StampOf(v, d) ?? "") && stampArt == (stampShown != "") && (stampShown.Replace('\n', ' ') != Rules.GenuineStamp) == badStamp, $"{DocName(d)} 도장 \"{stampShown.Replace("\n", " ")}\" · 도장 그림 {stampArt}");
                         var texts = _docView.GetComponentsInChildren<Text>().Select(t => t.text).ToList();
                         Want(texts.Contains(CertTitle(d == Doc.Cert ? 0 : d == Doc.Detail ? 1 : 2)), $"{DocName(d)} 제목");
                         if (d != Doc.Cert) Want(!texts.Any(t => t.Contains("채혈") || t.Contains("폐") || t.Contains("PCR") || t.Contains("X-ray")), $"{DocName(d)}에 켜지 않은 검사 글자");
@@ -88,21 +102,31 @@ namespace ProtocolSeoul.Game
                     string hitText = hits.Count == 0 ? "이상 없다" : string.Join(" / ", hits.Select(x => $"{x.name}: {x.r.Text}"));
 
                     // 판정: 틀린 처분 → 실수 +1 · 오답 띠, 맞는 처분 → 실수 그대로
-                    var right = kind == ErrorKind.None ? Verdict.Pass : Verdict.Deny;
-                    var wrong = right == Verdict.Pass ? Verdict.Deny : Verdict.Pass;
+                    //   C293: 도장 위조는 신고가 정답. 나머지 세 처분을 모두 눌러 봄
+                    var right = kind == ErrorKind.None ? Verdict.Pass : stampCase ? Verdict.Report : Verdict.Deny;
+                    var wrongs = stampCase ? new[] { Verdict.Pass, Verdict.Deny, Verdict.Kill } : new[] { right == Verdict.Pass ? Verdict.Deny : Verdict.Pass };
                     Want(v.Correct == right && v.Reason == kind, $"정답 {v.Correct} {v.Reason}");
-                    int m0 = _ledger.Mistakes;
-                    Decide(wrong); StopForce();
-                    string band = _verdictText.text + (_verdictWhy != null ? " / " + _verdictWhy.text : "");
-                    int m1 = _ledger.Mistakes;
-                    Want(m1 == m0 + 1 && _verdictBand.gameObject.activeInHierarchy, "틀린 처분이 오판이 아님");
+                    int m0 = _ledger.Mistakes, m1 = m0;
+                    string band = "";
+                    foreach (var wrong in wrongs)
+                    {
+                        if (wrong != wrongs[0]) { StopTalk(); _vi = 0; ShowVisitor(); }
+                        int before = _ledger.Mistakes;
+                        Decide(wrong); StopForce();
+                        band = _verdictText.text + (_verdictWhy != null ? " / " + _verdictWhy.text : "");
+                        m1 = _ledger.Mistakes;
+                        Want(m1 == before + 1 && _verdictBand.gameObject.activeInHierarchy, $"{Name(wrong)}: 틀린 처분이 오판이 아님");
+                        Want(_verdictText.text == $"경고 — 처리 {Name(wrong)}" && (kind == ErrorKind.None || band.Contains(Fmt.ErrorText(kind))), $"띠 글 \"{band}\"");
+                    }
+                    if (stampCase) { ck.Fonts($"{key} 띠", _verdictBand.transform); yield return ck.Shot(key + "_band"); }
+                    string wrongNames = string.Join("·", wrongs.Select(Name));
                     StopTalk(); _vi = 0; ShowVisitor();
                     Decide(right); StopForce();
                     int m2 = _ledger.Mistakes;
                     Want(m2 == m1 && !_verdictBand.gameObject.activeInHierarchy, "맞는 처분이 오판");
                     string docs = string.Join(" · ", _docKinds.Select(DocName));
-                    ck.Expect(bad.Count == 0, $"{day}일차 {who} {label}: {v.Pass.Name} ({Record.Address}) 서류 [{docs}] 정답 {Name(v.Correct)} ({Fmt.ErrorText(v.Reason)}) · 대조 \"{hitText}\" · {Name(wrong)} 실수 {m0}→{m1} \"{band}\" · {Name(right)} 실수 {m1}→{m2}{(bad.Count > 0 ? " ▶ " + string.Join(" / ", bad) : "")}");
-                    table.AppendLine($"| {day} | {who} | {label} | {docs} | {Name(v.Correct)} ({Fmt.ErrorText(v.Reason)}) | {hitText} | {Name(wrong)} 실수 +{m1 - m0} / {Name(right)} 실수 +{m2 - m1} | {(bad.Count == 0 ? "통과" : "실패")} |");
+                    ck.Expect(bad.Count == 0, $"{day}일차 {who} {label}: {v.Pass.Name} ({Record.Address}) 서류 [{docs}] 정답 {Name(v.Correct)} ({Fmt.ErrorText(v.Reason)}) · 대조 \"{hitText}\" · {wrongNames} 실수 {m0}→{m1} \"{band}\" · {Name(right)} 실수 {m1}→{m2}{(bad.Count > 0 ? " ▶ " + string.Join(" / ", bad) : "")}");
+                    table.AppendLine($"| {day} | {who} | {label} | {docs} | {Name(v.Correct)} ({Fmt.ErrorText(v.Reason)}) | {hitText} | {wrongNames} 실수 +{m1 - m0} / {Name(right)} 실수 +{m2 - m1} | {(bad.Count == 0 ? "통과" : "실패")} |");
                     yield return null;
                 }
             }

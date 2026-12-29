@@ -98,7 +98,7 @@ namespace ProtocolSeoul.Game
             {
                 ErrorKind.None => Verdict.Pass,
                 ErrorKind.OutsiderAppearance or ErrorKind.NotInDatabase or ErrorKind.TempKill or ErrorKind.CriminalViolent or ErrorKind.PulseKill or ErrorKind.BpKill => Verdict.Kill, // C189 DB 미등록 → 사살
-                ErrorKind.ForgedStamp or ErrorKind.CertStampForged => Verdict.Report,
+                ErrorKind.ForgedStamp or ErrorKind.CertStampForged or ErrorKind.DetailStampForged or ErrorKind.DeepStampForged => Verdict.Report,
                 ErrorKind.TempFever => Rules.ThermometerUsable(v, Day) ? Rules.TempVerdict(v.BodyTempX10) : Verdict.Deny,
                 ErrorKind.LungNoise => Day.Stethoscope && v.LungRecheckNormal ? Verdict.Pass : Verdict.Deny,
                 _ => Verdict.Deny,
@@ -280,7 +280,7 @@ namespace ProtocolSeoul.Game
             var log = ck.Log;
             void PressChoice(int k) => _choicePanel.GetComponentsInChildren<Button>().First(b => b.name == $"Choice{k}").onClick.Invoke();
             // C159: 2주차 스토리 장면에 판정 표시가 없는지 — 판정 띠(체크 · X 그림) · 다음 방문자 버튼 · 판정 장부 · 화면 글자 속 판정 글자
-            string[] markWords = { "✓", "✔", "✗", "✘", "×", "○", "맞음", "틀림", "정답", "오답" };
+            string[] markWords = { "✓", "✔", "✗", "✘", "×", "○", "맞음", "틀림", "정답", "오답", "경고" }; // C293: 판정 띠 머리 글이 "경고"로 바뀜
             string MarkText()
             {
                 var hit = new List<string>();

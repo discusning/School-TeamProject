@@ -562,6 +562,7 @@ namespace ProtocolSeoul.Game
             ("-c276check", C276CheckRun, 0, false),      // C276 3주차 (11~15일차): 저장한 10일차 → 11일차 → 15일차 정산 = 끝. -oldsave <저장 파일;...> -to N (서류 판정 표는 -judgecheck -day 11~15)
             ("-c277check", C277CheckRun, 0, true),       // C277 임시통행증 AI 검사 버튼 (12일차~). -scene days|kinds|overlap|save -day N -visitor K -kind 오류 (-day · -visitor를 주면 한 장면만)
             ("-c280check", C280CheckRun, 0, false),      // C280 뒤에 줄 선 실루엣 · 창 안 바닥 · DB 결과 없음 통일 · 초상 띠. -scene queue|dbnone|glow -day N -visitor K (-kind 오류)
+            ("-c293check", C293CheckRun, 0, false),      // C293 난동 대사 6유형 × 원문 줄 (대화창 글자 · 목적지 대조 · 처분). -day N -visitor K (-type 1~6)
             ("-fontcheck", FontCheckRun, 1, false),     // C234 게임 글꼴 Neo둥근모 (화면마다 글자 크기 · 칸 넘침 · 잘림 · 글꼴). -scene menu|intro|desk|docs|term|settle -day N -visitor K (-stay)
         };
 
@@ -694,19 +695,21 @@ namespace ProtocolSeoul.Game
             CloseOverlay();
             if (_dayIndex == 0) { _jinChoice = null; _kangSuicide = false; _w2 = new Week2State(); _ai = new AiUse(); }
             _inMenu = false;
+            _draw = SaveData.CurrentDraw;
             SetupDay();
             _lastSave = Snapshot(true); // ESC 메뉴 저장 지점: 이 일차 첫 방문자 (파일은 쓰지 않음, C187)
             ShowVisitor();
         }
 
         // 그날 방문자·정산·화면 머리를 준비 (첫 방문자는 아직 안 띄움). 불러오기도 이 함수를 씀
+        int _draw = SaveData.CurrentDraw; // 이 일차 방문자를 뽑은 방식 (C293, 예전 저장 파일을 이어 하는 날만 0)
         void SetupDay()
         {
             _kangChoice = null;
             _kangThanked = _suicidePending = false;
             _dayJinChoice = _jinChoice;
             // 4일차 강00: 3일차에 진00을 들여보냈으면 위조 서류로 옴 (분기 B·C), 거부·반려했으면 사례하러 옴 (분기 A)
-            _visitors = new VisitorGenerator(_db, _seed * 31 + Day.Day) { JinPassed = _jinChoice == "통과", JinDenied = _jinChoice != null && _jinChoice != "통과", Story = _w2 }.GenerateDay(Day);
+            _visitors = new VisitorGenerator(_db, _seed * 31 + Day.Day) { JinPassed = _jinChoice == "통과", JinDenied = _jinChoice != null && _jinChoice != "통과", Story = _w2, OldDraw = _draw < 1 }.GenerateDay(Day);
             _ledger = new DayLedger();
             _vi = 0;
             if (Day.PassAi) _ai.Begin(Day.Day, _visitors.Count); // C277: 그날 AI 사용 기록 (불러오면 이어 씀)
@@ -810,9 +813,9 @@ namespace ProtocolSeoul.Game
                 ? (ok ? "문제 없는 방문자" : RecheckHint(V) ?? "이 방문자는 문제가 없었습니다")
                 : (ok ? "이유: " : "놓친 것: ") + Fmt.ErrorText(V.Reason);
             // 판정 결과: 초상 아래쪽 띠. 대화 로그에는 판정 줄 없음 (대화로그 PDF 4·6쪽, C051)
-            // 맞으면 띠 없음, 틀리면 오답 띠만. 띠에 "정답 ○○" 글자 없음 (노단비 1126 답 13번, C130)
+            // 맞으면 띠 없음, 틀리면 오답 띠만. 띠에 "정답 ○○" 글자 없음 (노단비 1126 답 13번, C130). 머리 글은 "오답" 대신 "경고" (같은 답, C293)
             if (ok) SetBand(false);
-            else ShowBand(false, $"오답 — 처리 {Name(chosen)}", why);
+            else ShowBand(false, $"경고 — 처리 {Name(chosen)}", why);
             SetVerdictButtons(false);
             ReadyNext(); // C188: 다음이 스토리 인물이면 버튼 없이 강제 진입, 아니면 "다음 방문자" 버튼
         }

@@ -48,13 +48,16 @@ namespace ProtocolSeoul
         // 처분 결과: "혐의없음"처럼 판정이 갈릴 값은 넣지 않음 (원문 "범죄 이력이 있는 모든 시민 거부")
         public static readonly string[] Dispositions = { "징역 1년 (만기 출소)", "벌금 300만 원", "징역 6개월 집행유예 1년", "징역 2년 (가석방)" };
         // 폭력적인 행동: 범죄 이력이 있는 방문자가 첫마디로 위협함 (대화창 · 대화 로그). 판정 사살 (원문) = 제거 버튼 (X8)
-        //   {0} = 말한 목적지
-        public static readonly string[] ViolentLines =
-        {
-            "{0}에 가야 한다고! 비켜, 안 비키면 이 창살 다 부숴 버린다!",
-            "{0}! 당장 문 열어. 안 열면 너부터 가만 안 둬!",
-            "{0}에 간다니까! 한 번만 더 막으면 주먹이 나간다!",
-        };
+        //   C293: 임시 대사 3줄 → 윤신재 초안 4차 과제 "방문자 유형별 말투" 원문 그대로 (성별 × 나이 6유형. 청년 ~29세 / 중년 30~59세 / 노년 60세~)
+        //   유형마다 첫 줄 = 어미 변환 표 "난동" 줄, 둘째 줄 = 대사 예시 "난동형" 칸. 예시가 "종이 쪼가리"(서류 누락) 문장인 청년 · 남, 중년 · 남은 첫 줄만
+        static readonly string[] YoungMan = { "밖에서 죽느니 여기서 죽겠어! 비켜!" };
+        static readonly string[] YoungWoman = { "들여보내 달라고요!", "들여보내 달라고요! 밖에 있으면 죽는다고요!" };
+        static readonly string[] MiddleMan = { "들여보내!" };
+        static readonly string[] MiddleWoman = { "우리 애들 죽으면 책임질 거야?!", "우리 애들 굶어 죽으면 당신이 책임질 거야?!" };
+        static readonly string[] OldMan = { "이놈! 어른 앞길을 막아서다니!", "이놈! 어른 앞길을 막아서다니, 고얀 놈 같으니!" };
+        static readonly string[] OldWoman = { "이 늙은이를 밖에서 죽으라는 거야?!", "이 늙은이를 밖에서 죽으라는 거야?! 비켜!" };
+        public static string[] ViolentLines(int age, bool male) =>
+            age < 30 ? (male ? YoungMan : YoungWoman) : age < 60 ? (male ? MiddleMan : MiddleWoman) : male ? OldMan : OldWoman;
 
         // ═════ 2주차 스토리 이벤트 임시값 (C147, 기획 답 대기). 대사 · 선택 처리는 Week2Story.cs ═════
         // 식량: 배급 포인트(DayLedger)와 따로 세는 값 (C145 5-1 "해석: 다른 값"). 시작 값은 임시

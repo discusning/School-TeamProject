@@ -77,6 +77,8 @@ namespace ProtocolSeoul
             ErrorKind.DeepMissing => "심층 검역 소견서가 없다",
             ErrorKind.DeepNameMismatch => "심층 검역 소견서 이름이 DB와 다르다",
             ErrorKind.DeepNotToday => "심층 검역 소견서 검사일이 오늘과 다르다",
+            ErrorKind.DetailStampForged => string.IsNullOrEmpty(v.Detail?.Stamp) ? "정밀 검역 소견서 도장이 없다" : "정밀 검역 소견서 도장이 진짜와 다르다",
+            ErrorKind.DeepStampForged => string.IsNullOrEmpty(v.Deep?.Stamp) ? "심층 검역 소견서 도장이 없다" : "심층 검역 소견서 도장이 진짜와 다르다",
             ErrorKind.LungNoise => "폐 소리가 정상과 다르다",
             ErrorKind.EntryNameMismatch => "입성 사유서 이름이 DB와 다르다",
             ErrorKind.EntryReasonDenied => "입성 사유가 허용 사유와 다르다",

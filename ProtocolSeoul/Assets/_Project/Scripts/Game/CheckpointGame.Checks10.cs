@@ -154,7 +154,7 @@ namespace ProtocolSeoul.Game
                 yield return Go(5);
                 var whys = Enum.GetValues(typeof(ErrorKind)).Cast<ErrorKind>().Where(e => e != ErrorKind.None).Select(e => "놓친 것: " + Fmt.ErrorText(e))
                     .Append("이 방문자는 문제가 없었습니다").Append("온도계로 다시 재면 정상 체온이었습니다").Append("청진기로 다시 들으면 정상이었습니다").ToList();
-                string Head() => "오답 — 처리 거부";
+                string Head() => "경고 — 처리 거부";
                 (bool ok, string text) Fit()
                 {
                     Canvas.ForceUpdateCanvases();
@@ -418,7 +418,7 @@ namespace ProtocolSeoul.Game
                     yield return ck.Shot("unreg_before");
                     int miss = _ledger.Mistakes;
                     yield return ClickOn(_denyBtn, "거부");
-                    ck.Expect(_verdictBand.gameObject.activeInHierarchy && _verdictText.text == "오답 — 처리 거부" && _verdictWhy.text.Contains("주민등록 DB에 없는 사람") && _ledger.Mistakes == miss + 1,
+                    ck.Expect(_verdictBand.gameObject.activeInHierarchy && _verdictText.text == "경고 — 처리 거부" && _verdictWhy.text.Contains("주민등록 DB에 없는 사람") && _ledger.Mistakes == miss + 1,
                         $"오답 띠 \"{_verdictText.text}\" / \"{_verdictWhy.text}\" · 실수 {miss} → {_ledger.Mistakes}");
                     yield return ck.Shot("unreg_deny_band");
                     ck.Fonts("오답 띠", _verdictBand.transform);

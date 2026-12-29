@@ -18,6 +18,9 @@ namespace ProtocolSeoul
         public int VisitorIndex;       // 근무 중: 다음에 볼 방문자 번호 (0부터). 방문자 수와 같으면 정산 화면
         public int VisitorCount;       // 표시용
         public int Seed;
+        // 방문자를 뽑는 방식 (C293). 0 = 정밀 · 심층 도장 위조를 넣기 전 (예전 저장 파일엔 없음 → 0), 1 = 지금. 근무 중에 저장한 날은 저장할 때의 방식으로 다시 뽑아야 같은 방문자가 나옴
+        public const int CurrentDraw = 1;
+        public int Draw;
         public int RunTotal;           // 누적 배급 (이 일차 정산 전)
         public string JinChoice = "";  // 진00 처분 ("" = 아직 없음)
         public string DayJinChoice = ""; // 이 일차 방문자를 만들 때의 진00 처분

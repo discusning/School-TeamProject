@@ -97,10 +97,10 @@ namespace ProtocolSeoul
         // 범죄DB (죄명 · 처분 결과 표시, 폭력 → 사살): 9일차~
         public bool HasCrimeDb => Has(ErrorKind.CriminalViolent);
         // 정밀 검역 소견서: 11일차~ (3주차 원문, C276. 내는 사람은 DetailSeoul)
-        public bool HasDetail => Has(ErrorKind.DetailMissing) || Has(ErrorKind.DetailNameMismatch) || Has(ErrorKind.DetailNotToday) || Has(ErrorKind.LungNoise);
+        public bool HasDetail => Has(ErrorKind.DetailMissing) || Has(ErrorKind.DetailNameMismatch) || Has(ErrorKind.DetailNotToday) || Has(ErrorKind.DetailStampForged) || Has(ErrorKind.LungNoise);
 
         // 심층 검역 소견서 (서울지역 외 사람): 13일차~ (3주차 원문, C276)
-        public bool HasDeep => Has(ErrorKind.DeepMissing) || Has(ErrorKind.DeepNameMismatch) || Has(ErrorKind.DeepNotToday);
+        public bool HasDeep => Has(ErrorKind.DeepMissing) || Has(ErrorKind.DeepNameMismatch) || Has(ErrorKind.DeepNotToday) || Has(ErrorKind.DeepStampForged);
 
         // 임시통행증 글줄. 생년월일은 모든 일차 (C060 가정: 2일차~ 목록에 없는 것을 뺀 근거로 보지 않음).
         // 범죄기록은 범죄 이력 거부가 켜진 날~ (C207 초안 6-1 "4일 범죄 이력 거부 (DB 범죄기록 칸)". 전에는 2일차~, 스토리 261122)
@@ -193,7 +193,7 @@ namespace ProtocolSeoul
 
         // 3주차 11~15일차 (C276, 받은 기획 3주차 원문 "검역소견서". 3주차 1~5일 = 11~15일차는 가정). 나머지 규칙은 10일차를 이어받음
         //   11 · 12일차: 서울사람 간이 / 서울지역 외 사람 간이, 정밀    13~15일차: 서울사람 간이, 정밀 / 서울지역 외 사람 간이, 심층
-        //   정밀 · 심층 판정은 있는가 · 이름 · 검사날짜 셋만 (채혈 · 폐활량 · PCR · X-ray · 청진기는 회의 대기)
+        //   정밀 · 심층 판정은 있는가 · 이름 · 검사날짜 · 도장 위조(C293, 신고) 넷만 (채혈 · 폐활량 · PCR · X-ray · 청진기는 회의 대기)
         const string Same10 = "임시통행증 · 범죄DB · 입성 사유서 · 검역 소견서 · 체온 · 온도계 · 맥박 · 혈압: 10일차와 같음";
         const string DetailBriefLine = "정밀 검역 소견서: 이름이 DB와 일치하는가? 검사날짜가 오늘인가?";
         const string DeepBriefLine = "심층 검역 소견서: 이름이 DB와 일치하는가? 검사날짜가 오늘인가?";
@@ -207,8 +207,8 @@ namespace ProtocolSeoul
 
         static List<DayConfig> Week3(List<ErrorKind> d10)
         {
-            var d11 = new List<ErrorKind>(d10) { ErrorKind.DetailMissing, ErrorKind.DetailNameMismatch, ErrorKind.DetailNotToday };
-            var d13 = new List<ErrorKind>(d11) { ErrorKind.DeepMissing, ErrorKind.DeepNameMismatch, ErrorKind.DeepNotToday };
+            var d11 = new List<ErrorKind>(d10) { ErrorKind.DetailMissing, ErrorKind.DetailNameMismatch, ErrorKind.DetailNotToday, ErrorKind.DetailStampForged };
+            var d13 = new List<ErrorKind>(d11) { ErrorKind.DeepMissing, ErrorKind.DeepNameMismatch, ErrorKind.DeepNotToday, ErrorKind.DeepStampForged };
             int n = Week2Temp.Week3VisitorCount;
             float r = Week2Temp.Week3ErrorRate;
             var list = new List<DayConfig>

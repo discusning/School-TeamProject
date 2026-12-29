@@ -20,7 +20,7 @@ namespace ProtocolSeoul.Game
         //                  ② 9 · 10일차 seed 50개: 범죄 이력 방문자 수 (버그 1) · 10일차 정밀 검역 소견서 수 (버그 6)
         //                  ③ 6일차 (C207, 전에는 5일차) 정상 · 도장 없음 방문자: 작은 통행증 · 펼친 통행증 · 펼친 소견서 도장 이미지 유무 + 캡처 + 글자 크기 목록 (버그 2, X23 기준 20px)
         // 한 장면만 (E9): -day N [-visitor K] [-stay] → N일차 (K번째 방문자만) ① 표 + 그 방문자 서류 캡처. -stay면 끄지 않음
-        //                  ④ -day 11~15 (C276, CertCases): 서울 · 서울지역 외 × 간이 · 정밀 · 심층 × 정상 · 없음 · 이름 다름 · 날짜 다름. -region seoul|outer · -case ok|missing|name|date · -doc cert|detail|deep 로 좁힘
+        //                  ④ -day 11~15 (C276, CertCases): 서울 · 서울지역 외 × 간이 · 정밀 · 심층 × 정상 · 없음 · 이름 다름 · 날짜 다름 · 도장 모양 다름 · 도장 없음(C293). -region seoul|outer · -case ok|missing|name|date|shape|nostamp · -doc cert|detail|deep 로 좁힘
         IEnumerator JudgeCheckRun(string dir)
         {
             Directory.CreateDirectory(dir);
@@ -72,7 +72,7 @@ namespace ProtocolSeoul.Game
                     Decide(press);
                     StopForce();
                     bool right = _ledger.Entries.Last().Correct;
-                    bool bandOn = _verdictBand.gameObject.activeInHierarchy && _verdictText.text.Contains("오답");
+                    bool bandOn = _verdictBand.gameObject.activeInHierarchy && _verdictText.text.Contains("경고");
                     bool ok = press == expect ? right && _ledger.Mistakes == c0 && !_verdictBand.gameObject.activeInHierarchy
                                               : !right && _ledger.Mistakes == c0 + 1 && bandOn;
                     all &= ok;
@@ -102,7 +102,7 @@ namespace ProtocolSeoul.Game
                     int m0 = _ledger.Mistakes;
                     Decide(wrong);
                     StopForce();
-                    bool band = _verdictBand.gameObject.activeInHierarchy && _verdictText.text.Contains("오답");
+                    bool band = _verdictBand.gameObject.activeInHierarchy && _verdictText.text.Contains("경고");
                     string bandText = _verdictText.text.Replace("\n", " ") + (_verdictWhy != null ? " / " + _verdictWhy.text : "");
                     bool wrongOk = _ledger.Mistakes == m0 + 1 && band && !_ledger.Entries.Last().Correct;
                     if (argVisitor >= 1 || (d == 10 && v.Correct == Verdict.Pass && i == _visitors.FindIndex(x => !IsStory(x) && x.Correct == Verdict.Pass)))

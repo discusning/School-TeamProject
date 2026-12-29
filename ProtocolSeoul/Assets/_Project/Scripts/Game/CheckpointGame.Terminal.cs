@@ -265,7 +265,7 @@ namespace ProtocolSeoul.Game
             // 위조 도장: 5일차 선별소 도장 · 6일차~ 검역 소견서 도장도 (C207). C213: 잠금 줄의 정상 도장 글은 이 줄로 옮김
             if (d.HasForgery) Add(d.Has(ErrorKind.CertStampForged) ? "임시통행증 · 검역 소견서" : "임시통행증",
                     (d.Has(ErrorKind.CertStampForged) ? "선별소 도장, 검역 소견서 도장이 위조되지 않았는가?" : "선별소 도장이 위조되지 않았는가?") + $" 정상 도장: 「{Rules.GenuineStamp}」",
-                    "신고", "도장", ErrorKind.ForgedStamp, ErrorKind.CertStampForged);
+                    "신고", "도장", ErrorKind.ForgedStamp, ErrorKind.CertStampForged, ErrorKind.DetailStampForged, ErrorKind.DeepStampForged); // C293: 정밀 · 심층 도장도 이 줄
             if (d.Has(ErrorKind.QuarantineExpired)) Add("검역 소견서", $"검사일이 오늘 기준 {Rules.QuarantineValidDays}일 이내인가?", "거부", "검역 소견서 검사일", ErrorKind.QuarantineExpired);
             // C212 · C213: 범죄 이력은 범죄 DB 탭(4일차~)에서 봄
             if (d.Has(ErrorKind.CriminalRecord)) Add("범죄 DB", "범죄 이력이 있는가?", "거부", "범죄 이력", ErrorKind.CriminalRecord);
@@ -446,6 +446,8 @@ namespace ProtocolSeoul.Game
             ErrorKind.DetailMissing => (Doc.Detail, new Field[0]),
             ErrorKind.DetailNameMismatch => (Doc.Detail, new[] { Field.Name }),
             ErrorKind.DetailNotToday => (Doc.Detail, new[] { Field.TestDate, Field.Today }),
+            ErrorKind.DetailStampForged => (Doc.Detail, new[] { Field.Stamp }),
+            ErrorKind.DeepStampForged => (Doc.Deep, new[] { Field.Stamp }),
             ErrorKind.LungNoise => (Doc.Detail, new[] { Field.Lung }),
             ErrorKind.DeepMissing => (Doc.Deep, new Field[0]),
             ErrorKind.DeepNameMismatch => (Doc.Deep, new[] { Field.Name }),

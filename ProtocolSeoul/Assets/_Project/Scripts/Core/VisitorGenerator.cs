@@ -45,20 +45,24 @@ namespace ProtocolSeoul
 
         public VisitorGenerator(ResidentDatabase db, int seed) { _db = db; _rng = new Random(seed); }
 
+        // C293: 예전 저장 파일(SaveData.Draw 0)의 근무 중이던 날을 이어 할 때 켬 — 정밀 · 심층 도장 위조를 빼고 뽑아 저장할 때와 같은 방문자가 나옴
+        public bool OldDraw;
+
         public List<Visitor> GenerateDay(DayConfig day)
         {
+            var kinds = OldDraw ? day.Rules.Where(k => k is not (ErrorKind.DetailStampForged or ErrorKind.DeepStampForged)).ToList() : day.Rules;
             var list = new List<Visitor>();
             var used = new HashSet<string>();
             for (int i = 0; i < day.VisitorCount; i++)
             {
                 var kind = ErrorKind.None;
-                if (day.Rules.Count > 0 && _rng.NextDouble() < day.ErrorRate) kind = day.Rules[_rng.Next(day.Rules.Count)];
+                if (kinds.Count > 0 && _rng.NextDouble() < day.ErrorRate) kind = kinds[_rng.Next(kinds.Count)];
                 list.Add(Generate(day, kind, used));
             }
             // 하루에 오류가 하나도 없으면 연습이 안 되므로 마지막 1명에게 심음.
             // 7일차~ 체온 · 10일차~ 폐잡음은 다시 재면 정상(통과)일 수 있어 "모두 통과"인 동안 다시 심음 (1~5일차는 전과 같이 한 번)
-            for (int tries = 0; tries < 10 && day.Rules.Count > 0 && list.All(v => v.Correct == Verdict.Pass); tries++)
-                list[list.Count - 1] = Generate(day, day.Rules[_rng.Next(day.Rules.Count)], used);
+            for (int tries = 0; tries < 10 && kinds.Count > 0 && list.All(v => v.Correct == Verdict.Pass); tries++)
+                list[list.Count - 1] = Generate(day, kinds[_rng.Next(kinds.Count)], used);
             // C188 (4차 회의 261201 버그 1 "9일차 범죄 기록이 판정에 반영되지 않는다"): 범죄DB가 나오는 9일차~에 범죄 이력 방문자가 0명이면
             //   (켜진 오류 23종 중 범죄는 2종 · 오류 비율 0.6 · 8명 → (1 − 0.6×2/23)^8 ≈ 0.65, 약 2/3 날은 0명 → 범죄 기록으로 거부할 일이 없음) 문제 없는 일반 방문자 1명을 범죄 이력 방문자(거부)로 바꿈 (가정)
             if (day.HasCrimeDb && day.Has(ErrorKind.CriminalRecord) && !list.Any(v => v.Pass.CriminalRecord != null && !v.Violent))
@@ -95,7 +99,7 @@ namespace ProtocolSeoul
         //   난수를 안 뽑음 → 나머지 방문자 · 오류 · 정답은 그대로. 사진 불일치(남의 얼굴)로 겹친 것은 전과 같이 둠
         static readonly HashSet<ErrorKind> AnyPersonKinds = new()
         {
-            ErrorKind.None, ErrorKind.PassMissing, ErrorKind.PassDateWrong, ErrorKind.ForgedStamp, ErrorKind.QuarantineMissing, ErrorKind.CertStampForged, ErrorKind.CertNotToday,
+            ErrorKind.None, ErrorKind.PassMissing, ErrorKind.PassDateWrong, ErrorKind.ForgedStamp, ErrorKind.QuarantineMissing, ErrorKind.CertStampForged, ErrorKind.CertNotToday, ErrorKind.DetailStampForged, ErrorKind.DeepStampForged,
             ErrorKind.EntryMissing, ErrorKind.EntryReasonDenied, ErrorKind.EntryDestMismatch,
             ErrorKind.TempFever, ErrorKind.TempKill, ErrorKind.PulseDeny, ErrorKind.PulseKill, ErrorKind.BpDeny, ErrorKind.BpKill,
         };
@@ -160,8 +164,8 @@ namespace ProtocolSeoul
             used ??= new HashSet<string>();
             var pool = (kind is ErrorKind.CriminalRecord or ErrorKind.CriminalViolent ? _db.Criminals : _db.Clean).Where(r => !used.Contains(r.Name)).ToList();
             // 정밀 · 심층 검역 소견서 오류는 그 서류를 내는 사람에게만 (C146 · C276)
-            bool detailKind = kind is ErrorKind.DetailMissing or ErrorKind.DetailNameMismatch or ErrorKind.DetailNotToday or ErrorKind.LungNoise;
-            if (detailKind || kind is ErrorKind.DeepMissing or ErrorKind.DeepNameMismatch or ErrorKind.DeepNotToday)
+            bool detailKind = kind is ErrorKind.DetailMissing or ErrorKind.DetailNameMismatch or ErrorKind.DetailNotToday or ErrorKind.DetailStampForged or ErrorKind.LungNoise;
+            if (detailKind || kind is ErrorKind.DeepMissing or ErrorKind.DeepNameMismatch or ErrorKind.DeepNotToday or ErrorKind.DeepStampForged)
             {
                 bool seoul = detailKind && day.DetailSeoul;
                 var who = pool.Where(r => ResidentDatabase.IsSeoul(r.Address) == seoul).ToList();
@@ -259,13 +263,15 @@ namespace ProtocolSeoul
             v.Cert.Diastolic = r.Next(Week2Temp.DiaMin, Week2Temp.DiaMax + 1);
         }
 
+        static string DestLine(string dest) => $"{dest}에 가야 합니다.";
+
         // 첫마디: 1일차는 이름 · 나이를 말함, 3일차~는 목적지를 말함 (문장은 가정. 원문은 "나이를 물어보고", "방문자가 말한 목적지")
         string MakeLine(Visitor v)
         {
             var parts = new List<string>();
             if (v.SaidName != null) parts.Add($"{v.SaidName}입니다.");
             if (v.SaidAge >= 0) parts.Add($"나이는 {v.SaidAge}살이에요.");
-            if (v.SaidDest != null) parts.Add($"{v.SaidDest}에 가야 합니다.");
+            if (v.SaidDest != null) parts.Add(DestLine(v.SaidDest));
             else parts.Add(LineAt(_rng.Next(Lines.Length), v.PassMissing));
             return string.Join(" ", parts);
         }
@@ -310,6 +316,12 @@ namespace ProtocolSeoul
                     break;
                 case ErrorKind.CertStampForged:
                     if (v.Cert != null) v.Cert.Stamp = ForgedStampText();
+                    break;
+                case ErrorKind.DetailStampForged: // C293: 모양 다름 · 없음 비율은 간이와 같음
+                    if (v.Detail != null) v.Detail.Stamp = ForgedStampText();
+                    break;
+                case ErrorKind.DeepStampForged:
+                    if (v.Deep != null) v.Deep.Stamp = ForgedStampText();
                     break;
                 case ErrorKind.OutsiderAppearance: // 서류·사진은 진짜, 부스 얼굴만 미묘하게 다름
                     var f = v.Face;
@@ -419,9 +431,10 @@ namespace ProtocolSeoul
                         v.Cert.Systolic = i == 0 ? 0 : i <= lo ? Week2Temp.SysKillLow + i - 1 : Week2Temp.SysDenyMax + (i - lo);
                     }
                     break;
-                case ErrorKind.CriminalViolent: // 범죄 이력이 있는 사람이 첫마디로 위협함 (Week2Temp)
+                case ErrorKind.CriminalViolent: // 범죄 이력이 있는 사람이 첫마디로 위협함. 대사는 나이 · 성별 유형별 원문 (Week2Temp, C293) + 다른 방문자와 같은 목적지 말
                     v.Violent = true;
-                    v.Line = string.Format(Week2Temp.ViolentLines[_rng.Next(Week2Temp.ViolentLines.Length)], v.SaidDest ?? Destinations[0]);
+                    var shouts = Week2Temp.ViolentLines(Portraits.Age(p.BirthDate), Portraits.IsMale(p.ResidentId));
+                    v.Line = $"{shouts[_rng.Next(shouts.Length)]} {DestLine(v.SaidDest ?? Destinations[0])}"; // 난수는 전과 같이 한 번
                     break;
                 case ErrorKind.DetailMissing:
                     v.Detail = null;

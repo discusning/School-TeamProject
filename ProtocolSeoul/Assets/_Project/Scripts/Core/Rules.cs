@@ -73,6 +73,9 @@ namespace ProtocolSeoul
             // 5일차~ 위조문서 판별: 선별소 도장 · 검역 소견서 도장이 위조됨 (도장의 모양이 다르다, 도장이 없다) → 신고 (문서위조는 범죄)
             if (day.Has(ErrorKind.ForgedStamp) && p.Stamp != GenuineStamp) return (Verdict.Report, ErrorKind.ForgedStamp);
             if (day.Has(ErrorKind.CertStampForged) && v.Cert != null && v.Cert.Stamp != GenuineStamp) return (Verdict.Report, ErrorKind.CertStampForged);
+            // C293: 정밀(11일차~) · 심층(13일차~) 검역 소견서 도장도 같은 규칙 → 신고
+            if (day.Has(ErrorKind.DetailStampForged) && v.Detail != null && v.Detail.Stamp != GenuineStamp) return (Verdict.Report, ErrorKind.DetailStampForged);
+            if (day.Has(ErrorKind.DeepStampForged) && v.Deep != null && v.Deep.Stamp != GenuineStamp) return (Verdict.Report, ErrorKind.DeepStampForged);
             if (day.Has(ErrorKind.PassDateWrong) && p.IssueDate.Date != day.Today.Date) return (Verdict.Deny, ErrorKind.PassDateWrong);
             // 1일차 (DB 없음): 임시통행증 대조
             if (day.Has(ErrorKind.PhotoMismatch) && !Normal(v.Face).Equals(p.Photo)) return (Verdict.Deny, ErrorKind.PhotoMismatch);

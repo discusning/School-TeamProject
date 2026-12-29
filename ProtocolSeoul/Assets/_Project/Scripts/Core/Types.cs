@@ -50,6 +50,9 @@ namespace ProtocolSeoul
         DeepMissing,        // 심층 검역 소견서 없음 → 거부
         DeepNameMismatch,   // 심층 검역 소견서 이름 ≠ DB → 거부
         DeepNotToday,       // 심층 검역 소견서 검사날짜가 오늘이 아님 → 거부
+        // C293 (3주차 원문 "검역소견서 도장이 위조되지 않았는가? (도장의 모양이 다르다, 도장이 없다) - 신고"가 소견서 종류를 안 가림)
+        DetailStampForged,  // 정밀 검역 소견서 도장 위조 (11일차~ → 신고)
+        DeepStampForged,    // 심층 검역 소견서 도장 위조 (13일차~ → 신고)
     }
 
     // 화면에서 고를 수 있는 칸. 서류 칸과 DB 칸에 같은 종류가 붙어 있어야 비교됨 (보고서 9-6).
@@ -151,6 +154,8 @@ namespace ProtocolSeoul
             ErrorKind.DeepMissing => "심층 검역 소견서가 없음",
             ErrorKind.DeepNameMismatch => "심층 검역 소견서의 이름이 DB와 다름",
             ErrorKind.DeepNotToday => "심층 검역 소견서의 검사날짜가 오늘이 아님",
+            ErrorKind.DetailStampForged => "정밀 검역 소견서 도장이 위조됨",
+            ErrorKind.DeepStampForged => "심층 검역 소견서 도장이 위조됨",
             ErrorKind.LungNoise => "폐잡음 (청진기로 다시 들어도 그대로)",
             _ => e.ToString(),
         };

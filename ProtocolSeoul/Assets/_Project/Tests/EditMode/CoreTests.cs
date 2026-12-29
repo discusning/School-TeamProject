@@ -61,7 +61,7 @@ namespace ProtocolSeoul.Tests
                         bool recheckKill = thermo && v.BodyTempX10 >= Week2Temp.KillFrom;
                         var want = recheckOk ? Verdict.Pass
                             : recheckKill || kind is ErrorKind.OutsiderAppearance or ErrorKind.NotInDatabase or ErrorKind.TempKill or ErrorKind.CriminalViolent or ErrorKind.PulseKill or ErrorKind.BpKill ? Verdict.Kill
-                            : kind is ErrorKind.ForgedStamp or ErrorKind.CertStampForged ? Verdict.Report : Verdict.Deny;
+                            : kind is ErrorKind.ForgedStamp or ErrorKind.CertStampForged or ErrorKind.DetailStampForged or ErrorKind.DeepStampForged ? Verdict.Report : Verdict.Deny;
                         Assert.AreEqual(want, v.Correct, $"{d}일차 {kind} 방문자 판정이 {v.Correct}");
                         Assert.AreEqual(recheckOk ? ErrorKind.None : recheckKill ? ErrorKind.TempRecheckKill : kind, v.Reason, $"{d}일차 {kind}를 심었는데 이유가 {v.Reason}");
                     }
@@ -842,7 +842,8 @@ namespace ProtocolSeoul.Tests
                         Assert.AreEqual(kind != ErrorKind.QuarantineMissing, v.Cert != null, who + " 간이");
                         Assert.AreEqual(detail && kind != ErrorKind.DetailMissing, v.Detail != null, who + " 정밀");
                         Assert.AreEqual(deep && kind != ErrorKind.DeepMissing, v.Deep != null, who + " 심층");
-                        Assert.AreEqual((kind == ErrorKind.None ? Verdict.Pass : Verdict.Deny, kind), (v.Correct, v.Reason), who);
+                        var want = kind == ErrorKind.None ? Verdict.Pass : kind is ErrorKind.DetailStampForged or ErrorKind.DeepStampForged ? Verdict.Report : Verdict.Deny; // C293 도장 위조
+                        Assert.AreEqual((want, kind), (v.Correct, v.Reason), who);
                         Assert.AreEqual(kind == ErrorKind.None ? 0 : 1, Rules.Mismatches(v, day, db).Count, who + " 불일치 항목 수");
                     }
                 Assert.AreEqual(2, seen.Count);
@@ -851,6 +852,98 @@ namespace ProtocolSeoul.Tests
                         Assert.IsTrue(v.Story == null && Rules.Mismatches(v, day, db).Count <= 1, $"{d}일차 seed {seed} {v.Pass.Name}");
             }
             Assert.IsFalse(Day(10).HasDetail || Day(10).HasDeep);
+        }
+
+        // C293 (3주차 원문): 정밀 11일차~ · 심층 13일차~ 도장이 모양이 다르거나 없으면 신고, 이유 · 대조 글에 어느 소견서인지 나옴. 10일차까지는 규칙 없음. 일차 에셋도 코드와 같음
+        [Test]
+        public void C293_DetailDeepStamps_AreReported()
+        {
+            var db = Db();
+            foreach (var k in new[] { ErrorKind.DetailStampForged, ErrorKind.DeepStampForged })
+            {
+                bool deep = k == ErrorKind.DeepStampForged;
+                string doc = deep ? "심층 검역 소견서" : "정밀 검역 소견서";
+                for (int d = 1; d <= 15; d++) Assert.AreEqual(d >= (deep ? 13 : 11), Day(d).Has(k), $"{d}일차 {k}");
+                Assert.AreEqual(doc + " 도장이 위조됨", Fmt.ErrorText(k));
+                for (int d = deep ? 13 : 11; d <= 15; d++)
+                {
+                    var day = Day(d);
+                    var gen = new VisitorGenerator(db, 293 + d);
+                    foreach (var stamp in Rules.ForgedStamps.Append(""))
+                    {
+                        Visitor v;
+                        do v = gen.Generate(day, ErrorKind.None); while ((deep ? v.Deep : v.Detail) == null);
+                        (deep ? v.Deep : v.Detail).Stamp = stamp;
+                        Assert.AreEqual((Verdict.Report, k), Rules.Judge(v, day, db), $"{d}일차 {doc} 도장 \"{stamp}\"");
+                        CollectionAssert.AreEqual(new[] { k }, Rules.Mismatches(v, day, db));
+                        var c = Contrast.Check(v, day, db, new[] { ErrorKind.ForgedStamp, ErrorKind.CertStampForged, ErrorKind.DetailStampForged, ErrorKind.DeepStampForged }, false, false);
+                        Assert.AreEqual((k, doc + (stamp == "" ? " 도장이 없다" : " 도장이 진짜와 다르다")), (c.Reason, c.Text));
+                    }
+                    var stamps = Enumerable.Range(0, 80).Select(_ => gen.Generate(day, k)).Select(v => (deep ? v.Deep : v.Detail).Stamp).ToList();
+                    Assert.IsTrue(stamps.Contains("") && stamps.Any(s => s != ""), $"{d}일차 {k} 모양 다름 · 없음 둘 다 나옴");
+                    Assert.IsFalse(stamps.Contains(Rules.GenuineStamp));
+                }
+            }
+            for (int d = 1; d <= 15; d++)
+                CollectionAssert.AreEqual(Day(d).Rules, UnityEngine.Resources.Load<DayConfig>("Days/Day" + d).Rules, $"{d}일차 에셋 규칙 = 코드 기본값");
+        }
+
+        // C293: 전 빌드에서 근무 중에 저장한 파일(Draw 없음)은 전과 같은 방식으로 뽑음 → 정밀 · 심층 도장 위조가 안 나오고, 10일차까지는 두 방식이 같음
+        [Test]
+        public void C293_OldSave_DrawsWithoutNewKinds()
+        {
+            Assert.AreEqual(0, SaveData.FromJson("{\"Version\":1,\"DayIndex\":12,\"InDay\":true,\"Seed\":5}").Draw);
+            Assert.AreEqual(1, SaveData.FromJson(new SaveData { Draw = SaveData.CurrentDraw }.ToJson()).Draw);
+            var db = Db();
+            static string Key(Visitor v) => $"{v.Pass.Name}/{v.Planted}/{v.Correct}/{v.Reason}/{v.Line}";
+            int stamps = 0;
+            for (int d = 1; d <= 15; d++)
+                for (int seed = 0; seed < 60; seed++)
+                {
+                    var old = new VisitorGenerator(db, seed) { OldDraw = true }.GenerateDay(Day(d));
+                    var now = new VisitorGenerator(db, seed).GenerateDay(Day(d));
+                    Assert.IsFalse(old.Any(v => v.Planted is ErrorKind.DetailStampForged or ErrorKind.DeepStampForged));
+                    stamps += now.Count(v => v.Planted is ErrorKind.DetailStampForged or ErrorKind.DeepStampForged);
+                    if (d <= 10) CollectionAssert.AreEqual(old.Select(Key).ToList(), now.Select(Key).ToList(), $"{d}일차 seed {seed}");
+                }
+            Assert.Greater(stamps, 0);
+        }
+
+        // C293: 난동 대사 = 윤신재 초안 4차 과제 원문 (유형별 말투 "난동" 줄 · 대사 예시 "난동형" 칸, "종이 쪼가리" 문장 뺌) + 목적지 말. 판정 사살
+        [Test]
+        public void C293_ViolentLines_AreTheOriginalByType()
+        {
+            var want = new Dictionary<string, string[]>
+            {
+                ["청년남"] = new[] { "밖에서 죽느니 여기서 죽겠어! 비켜!" },
+                ["청년여"] = new[] { "들여보내 달라고요!", "들여보내 달라고요! 밖에 있으면 죽는다고요!" },
+                ["중년남"] = new[] { "들여보내!" },
+                ["중년여"] = new[] { "우리 애들 죽으면 책임질 거야?!", "우리 애들 굶어 죽으면 당신이 책임질 거야?!" },
+                ["노년남"] = new[] { "이놈! 어른 앞길을 막아서다니!", "이놈! 어른 앞길을 막아서다니, 고얀 놈 같으니!" },
+                ["노년여"] = new[] { "이 늙은이를 밖에서 죽으라는 거야?!", "이 늙은이를 밖에서 죽으라는 거야?! 비켜!" },
+            };
+            static string Type(int age, bool male) => (age <= 29 ? "청년" : age <= 59 ? "중년" : "노년") + (male ? "남" : "여");
+            for (int age = 13; age <= 100; age++)
+                foreach (bool male in new[] { true, false })
+                    CollectionAssert.AreEqual(want[Type(age, male)], Week2Temp.ViolentLines(age, male), $"{age}세 {(male ? "남" : "여")}");
+            var db = Db();
+            var seen = new HashSet<string>();
+            foreach (int d in new[] { 9, 10, 11, 13 })
+            {
+                var gen = new VisitorGenerator(db, 9293 + d);
+                for (int i = 0; i < 300; i++)
+                {
+                    var v = gen.Generate(Day(d), ErrorKind.CriminalViolent);
+                    string type = Type(Portraits.Age(v.Pass.BirthDate), Portraits.IsMale(v.Pass.ResidentId)), tail = $" {v.SaidDest}에 가야 합니다.";
+                    StringAssert.EndsWith(tail, v.Line);
+                    string shout = v.Line.Substring(0, v.Line.Length - tail.Length);
+                    CollectionAssert.Contains(want[type], shout, $"{type} {v.Pass.Name}");
+                    seen.Add(type + shout);
+                    Assert.AreEqual((Verdict.Kill, ErrorKind.CriminalViolent), (v.Correct, v.Reason));
+                    Assert.AreEqual(v.SaidDest, v.Permit.Destination);
+                }
+            }
+            Assert.AreEqual(want.Sum(x => x.Value.Length), seen.Count, "6유형의 모든 줄이 나옴");
         }
 
         // C239 (6차 회의 261222 안건 2 재검 대상 미출현): 온도계 날(8~10일차)마다 소견서 체온 재검 범위(37.1~39.9) 방문자 1명 이상, 정답 = 다시 잰 체온 기준
