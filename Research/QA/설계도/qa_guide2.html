@@ -23,6 +23,7 @@ tr{break-inside:avoid;page-break-inside:avoid}
 </style></head><body>
 <div class="page">
   <div class="sec" style="margin-top:0"><h1>프로토콜 게임 QA 안내서 <span id="ver"></span></h1></div>
+  <div id="front"></div>
   <div class="sec"><h2>이번 테스트 목적</h2><div class="goal"><ul id="goals"></ul></div></div>
   <div class="sec"><h2>게임 받는 곳과 켜는 법</h2>
     <table><colgroup><col style="width:16%"><col></colgroup><tbody id="build"></tbody></table></div>
@@ -34,13 +35,13 @@ tr{break-inside:avoid;page-break-inside:avoid}
   <div class="sec"><h2>확인 방법</h2><div class="goal"><ul id="method"></ul></div></div>
   <div class="sec"><h2>쓰는 순서</h2>
     <table><colgroup><col style="width:7%"><col></colgroup>
-      <tr><td class="c k">1</td><td>게임을 켜고, 아래 "확인 항목"을 번호 순서대로 해 봄. 같은 일차에 몰린 항목은 묶어서 해도 됨.</td></tr>
-      <tr><td class="c k">2</td><td>보고서의 같은 번호 칸에 통과·실패·확인 불가 중 하나에 ○. [기록] 항목은 칸에 보인 것을 적음.</td></tr>
-      <tr><td class="c k">3</td><td>실패면 바로 화면을 찍음 (Win + Shift + S). 보고서 "이상했던 것"에 한 줄 적음.</td></tr>
+      <tr><td class="c k">1</td><td id="order1">게임을 켜고, 아래 <span id="order">"확인 항목"</span>을 번호 순서대로 해 봄. 같은 일차에 몰린 항목은 묶어서 해도 됨.</td></tr>
+      <tr><td class="c k">2</td><td id="order2">보고서의 같은 번호 칸에 통과·실패·확인 불가 중 하나에 ○. [기록] 항목은 칸에 보인 것을 적음.</td></tr>
+      <tr><td class="c k">3</td><td id="order3">실패면 바로 화면을 찍음 (Win + Shift + S). 보고서 "이상했던 것"에 한 줄 적음.</td></tr>
       <tr><td class="c k">4</td><td>다 끝나면 "결과 요약"과 "해 보고 느낀 것"을 채움.</td></tr>
     </table></div>
   <div class="sec" style="break-inside:auto"><h2>확인 항목</h2>
-    <p style="margin:0;color:#5a6068">항목 한 줄 = 어디서 · 하는 것 · 통과 조건. <span class="tag">기록</span>은 회의 결정 전이라 통과·실패 대신 지금 동작을 적음.</p></div>
+    <p id="chknote" style="margin:0;color:#5a6068">항목 한 줄 = 어디서 · 하는 것 · 통과 조건. <span class="tag">기록</span>은 회의 결정 전이라 통과·실패 대신 지금 동작을 적음.</p></div>
   <div id="checks"></div>
   <div class="sec"><h2>"이상했던 것" 칸마다 적는 것</h2>
     <table><colgroup><col style="width:20%"><col style="width:48%"><col></colgroup>
@@ -56,7 +57,7 @@ tr{break-inside:avoid;page-break-inside:avoid}
     <table><colgroup><col style="width:14%"><col style="width:40%"><col></colgroup>
       <tr><th class="c">고칠 때</th><th>언제</th><th>예</th></tr><tbody id="fix"></tbody></table>
     <p style="margin:5px 0 0;color:#5a6068">헷갈리면 "즉시 수정"으로 적음.</p></div>
-  <div class="sec"><h2>파일 이름과 내는 곳</h2>
+  <div class="sec" id="submit"><h2>파일 이름과 내는 곳</h2>
     <table><colgroup><col style="width:20%"><col></colgroup>
       <tr><td class="k">보고서</td><td id="nameReport"></td></tr>
       <tr><td class="k">캡처</td><td id="nameShot"></td></tr>
@@ -78,6 +79,22 @@ tr{break-inside:avoid;page-break-inside:avoid}
   var ex = q.bugExample || []; ex.forEach(function (t, i) { $("ex" + i).textContent = t; });
 
   var n = 0, num = {}, html = "";
+  // focus(중점 확인)·due·split·notYet 이 있는 버전만 맨 앞에 붙임
+  var rows2 = function (title, list) { return '<div class="sec"><h2>' + title + '</h2><table><colgroup><col style="width:16%"><col></colgroup>' + list.map(function (r) { return '<tr><td class="k">' + r[0] + "</td><td>" + r[1] + "</td></tr>"; }).join("") + "</table></div>"; };
+  var front = q.due ? rows2("마감과 보고서 내는 법", q.due) : "";
+  if (q.focus) {
+    var fr = "";
+    q.focus.forEach(function (it) {
+      n++; num[it.k] = n;
+      fr += '<tr' + (it.rec ? ' class="rec"' : "") + '><td class="num">' + n + "</td><td><b>" + it.n + '</b><br><span style="color:#5a6068">왜: ' + it.y + (it.rec ? '</span><br><span class="tag">기록</span>' : "</span>") +
+        "</td><td>" + it.w + "</td><td>" + it.d + "</td><td>" + it.p + "</td></tr>";
+    });
+    front += '<div class="sec" style="break-inside:auto"><h2>이번에 중점으로 볼 것</h2><p style="margin:0 0 4px">' + q.focusIntro + '</p><table><colgroup><col style="width:5%"><col style="width:17%"><col style="width:20%"><col style="width:24%"><col></colgroup>' +
+      '<thead><tr><th class="c">번호</th><th>항목 · 왜 보나</th><th>어디로</th><th>무엇을</th><th>무엇이 보여야 맞나</th></tr></thead><tbody>' + fr + "</tbody></table></div>";
+  }
+  if (q.split) front += rows2("두 사람이 나눠 보는 법 (추천)", q.split);
+  if (q.notYet) front += '<div class="sec"><h2>아직 없는 것 (오류로 적지 않음)</h2><div class="goal"><ul>' + q.notYet.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul></div></div>";
+  $("front").innerHTML = front;
   q.checks.forEach(function (g) {
     var rows = "";
     g.items.forEach(function (it) {
@@ -89,6 +106,14 @@ tr{break-inside:avoid;page-break-inside:avoid}
       '<thead><tr><th class="c">번호</th><th>항목</th><th>어디서</th><th>하는 것</th><th>통과 조건</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
   });
   $("checks").innerHTML = html;
+  if (q.focus) { $("order").textContent = '"이번에 중점으로 볼 것"과 "확인 항목"'; $("chknote").textContent = "중점 13가지 다음 번호부터 이어짐. 항목 한 줄 = 어디서 · 하는 것 · 통과 조건."; }
+  // 노션으로 받는 버전(submit 있음)만 쓰는 순서·캡처·내는 법을 바꿈
+  if (q.submit) {
+    q.order.forEach(function (t, i) { $("order" + (i + 1)).textContent = t; });
+    $("ex4").previousElementSibling.textContent = q.shotNote;
+    $("ex4").parentNode.nextElementSibling.lastElementChild.previousElementSibling.textContent = "즉시 수정 · 나중 수정 중 하나만 남김 (PDF는 ○)";
+    $("submit").outerHTML = rows2("내는 법", q.submit);
+  }
   $("days").innerHTML = q.dayTable.map(function (r) {
     var seen = {}, ids = r[2].map(function (k) { return num[k]; }).filter(function (x) { if (!x || seen[x]) return false; seen[x] = 1; return true; }).sort(function (a, b) { return a - b; });
     return '<tr><td class="k">' + r[0] + "</td><td>" + r[1] + "</td><td>" + ids.join(" · ") + "</td></tr>";

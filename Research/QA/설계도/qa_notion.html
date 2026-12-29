@@ -10,13 +10,17 @@
   var q = window.QA, L = [];
   if (!q) { document.getElementById("out").textContent = "ERROR versions/" + V + ".js 없음"; return; }
   var n = 0, nrec = 0;
-  q.checks.forEach(function (g) { g.items.forEach(function (it) { n++; if (it.rec) nrec++; }); });
+  var groups = q.focus ? [{ area: "이번에 중점으로 볼 것", items: q.focus }].concat(q.checks) : q.checks;
+  groups.forEach(function (g) { g.items.forEach(function (it) { n++; if (it.rec) nrec++; }); });
   var m = n - nrec;
   L.push("# 프로토콜 게임 QA 보고서 · " + q.version);
   L.push("");
-  L.push("> 쓰는 법: 이 페이지 오른쪽 위의 '복제(Duplicate)'로 내 노션에 가져옴.");
+  if (q.due) L.push("> 쓰는 법: 팀장이 보낸 노션 링크를 열고 오른쪽 위 '복제(Duplicate)'로 내 노션에 가져옴. 링크가 없거나 복제가 안 되면 이 글 전체를 새 노션 페이지에 붙여넣음.");
+  else   L.push("> 쓰는 법: 이 페이지 오른쪽 위의 '복제(Duplicate)'로 내 노션에 가져옴.");
   L.push("> 칸을 채움. 확인 항목의 결과 칸에는 ○(통과) · ×(실패) · ?(확인 불가) 중 하나만 적음. 사진은 이상했던 것 아래에 붙여넣음.");
+  if (q.submit) L.push("> 사진 넣는 법: Win + Shift + S로 찍음 → 해당 '이상했던 것' 아래 빈 줄을 누르고 Ctrl + V.");
   L.push("> 다 채우면 우측 위 공유 → 웹 게시(Publish)를 켜고 링크를 팀장에게 보냄.");
+  if (q.due) L.push("> 마감 " + q.due[0][1] + " · 팀장에게 냄");
   L.push("");
   L.push("## 테스트 정보");
   L.push("");
@@ -43,7 +47,7 @@
   L.push("번호는 안내서와 같음. 결과 칸에 ○ · × · ? 중 하나. 실패(×)는 아래 '이상했던 것'에 같은 항목 번호로 적음. [기록] 줄은 결과 칸에 '기록'이 적혀 있고, 지금 보인 것을 메모 칸에 적음.");
   L.push("");
   var k = 0;
-  q.checks.forEach(function (g) {
+  groups.forEach(function (g) {
     L.push("### " + g.area);
     L.push("");
     L.push("| 번호 | 확인 항목 | 결과 | 메모 |");

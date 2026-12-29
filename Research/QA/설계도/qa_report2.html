@@ -26,6 +26,7 @@ tr{break-inside:avoid;page-break-inside:avoid}
 </style></head><body>
 <div class="page">
   <div class="sec" style="margin-top:0"><h1>프로토콜 게임 QA 보고서 <span id="ver"></span></h1></div>
+  <div id="due" class="small" style="margin-top:4px"></div>
   <div class="sec"><h2>테스트 정보</h2>
     <table><colgroup><col style="width:18%"><col style="width:32%"><col style="width:18%"><col></colgroup>
       <tr><td class="k">테스트한 사람</td><td></td><td class="k">날짜</td><td></td></tr>
@@ -55,7 +56,9 @@ tr{break-inside:avoid;page-break-inside:avoid}
   if (!q) { document.body.innerHTML = "<h1>versions/" + V + ".js 가 없습니다.</h1>"; return; }
   $("ver").textContent = "· " + q.version; $("ver2").textContent = q.version;
   var n = 0, nrec = 0, html = "";
-  q.checks.forEach(function (g) {
+  if (q.due) $("due").textContent = (q.submit ? "기본은 노션으로 냄 (안내서 첫 쪽). 이 PDF는 노션이 안 될 때만 씀 · " : "") + "마감 " + q.due[0][1] + " · 팀장에게 냄 · 파일 이름 QA_" + q.version + "_이름.pdf";
+  var groups = q.focus ? [{ area: "이번에 중점으로 볼 것", items: q.focus }].concat(q.checks) : q.checks;
+  groups.forEach(function (g) {
     var rows = "";
     g.items.forEach(function (it) {
       n++;
