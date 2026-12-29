@@ -74,8 +74,9 @@ namespace ProtocolSeoul.Game
                 ck.Expect(Clear(panel) && pr.xMin >= 0 && pr.yMin >= 0 && pr.xMax <= Screen.width && pr.yMax <= Screen.height, $"선택지 창 {R(pr)} · 대화창 · 이름표 안 겹침 · 화면 안");
                 foreach (var t in panel.GetComponentsInChildren<Text>())
                 {
+                    // C303: 글자가 줄지 않았는지는 창 크기 배율을 곱한 원래 크기와 비교 (전에는 배율 1인 1920x1080에서만 맞았음)
                     var tr = Scr(t.rectTransform); float w = t.preferredWidth * t.transform.lossyScale.x;
-                    ck.Expect(Px(t) == t.fontSize && w <= tr.width && t.cachedTextGenerator.characterCountVisible >= t.text.Length && tr.yMin >= pr.yMin && tr.yMax <= pr.yMax, $"선택지 글 {Px(t)}px · 폭 {w:0}/{tr.width:0} · 잘림 없음 \"{t.text}\"");
+                    ck.Expect(Px(t) == Mathf.RoundToInt(t.fontSize * t.transform.lossyScale.y) && Px(t) >= MinPx && w <= tr.width && t.cachedTextGenerator.characterCountVisible >= t.text.Length && tr.yMin >= pr.yMin && tr.yMax <= pr.yMax, $"선택지 글 {Px(t)}px · 폭 {w:0}/{tr.width:0} · 잘림 없음 \"{t.text}\"");
                 }
             }
 

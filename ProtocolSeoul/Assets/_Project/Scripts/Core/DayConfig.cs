@@ -197,8 +197,8 @@ namespace ProtocolSeoul
         const string Same10 = "임시통행증 · 범죄DB · 입성 사유서 · 검역 소견서 · 체온 · 온도계 · 맥박 · 혈압: 10일차와 같음";
         const string DetailBriefLine = "정밀 검역 소견서: 이름이 DB와 일치하는가? 검사날짜가 오늘인가?";
         const string DeepBriefLine = "심층 검역 소견서: 이름이 DB와 일치하는가? 검사날짜가 오늘인가?";
-        const string Need11 = "서울사람은 간이 검역 소견서 필요\n서울지역 외 사람은 간이, 정밀 검역 소견서 필요\n" + DetailBriefLine;
-        const string Need13 = "서울사람은 간이, 정밀 검역 소견서 필요\n서울지역 외 사람은 간이, 심층 검역 소견서 필요\n" + DetailBriefLine + "\n" + DeepBriefLine;
+        const string Need11 = "서울사람은 간이 검역 소견서 필요\n서울지역 외 사람은 간이, 정밀 검역 소견서 필요\n" + DetailBriefLine + "\n정밀 검역 소견서: 도장이 없거나 위조됐으면 신고"; // C303: 도장 확인 줄 (3주차 원문 25줄)
+        const string Need13 = "서울사람은 간이, 정밀 검역 소견서 필요\n서울지역 외 사람은 간이, 심층 검역 소견서 필요\n" + DetailBriefLine + "\n" + DeepBriefLine + "\n정밀 · 심층 검역 소견서: 도장이 없거나 위조됐으면 신고";
         public const string Day11Briefing = Need11 + "\n" + Same10;
         public const string Day12Briefing = Need11 + "\n나머지 규칙: 11일차와 같음";
         public const string Day13Briefing = Need13 + "\n" + Same10;
