@@ -35,6 +35,7 @@ tr{break-inside:avoid;page-break-inside:avoid}
 <div class="page">
   <div class="sec" style="margin-top:0"><h1>프로토콜 게임 QA 보고서 <span id="ver"></span></h1>
     <div class="by" id="by"></div></div>
+  <div class="sec" id="intro" style="display:none"></div>
   <div class="sec"><h2>테스트 정보</h2>
     <table><colgroup><col style="width:18%"><col style="width:32%"><col style="width:18%"><col></colgroup>
       <tr><td class="k">테스트한 사람</td><td id="who"></td><td class="k">보고서 작성일</td><td id="when"></td></tr>
@@ -46,12 +47,12 @@ tr{break-inside:avoid;page-break-inside:avoid}
       <tr><td class="k">확인 불가</td><td class="c" id="t3"></td><td class="k">즉시 수정으로 적은 것</td><td class="c" id="t5"></td></tr>
       <tr><td class="k">게임이 멈춘 적</td><td class="c" id="froze"></td><td class="k">[기록] 항목 칸 채움</td><td class="c" id="t4"></td></tr></table></div>
   <div class="sec" style="break-inside:auto"><h2>확인 항목</h2>
-    <p style="margin:0" class="small">번호는 안내서와 같음.<span id="recnote"> 노란 줄 [기록]은 지금 보인 것을 적음.</span></p></div>
+    <p style="margin:0" class="small">번호는 안내서와 같음.<span id="recnote"> 노란 줄 [기록]은 지금 보인 것을 적음.</span><span id="checknote"></span></p></div>
   <div id="checks"></div>
   <div class="sec" style="break-inside:auto"><h2>이상했던 것 (실패한 것)</h2>
     <table class="bug">
       <colgroup><col style="width:5%"><col style="width:17%"><col style="width:15%"><col style="width:41%"><col style="width:10%"><col style="width:12%"></colgroup>
-      <thead><tr><th class="c">번호</th><th>문제</th><th>일차·방문자</th><th>내용 · 고칠 것</th><th class="c">캡처 이미지</th><th class="c">고칠 때</th></tr></thead>
+      <thead><tr><th class="c">번호</th><th id="bughead">문제</th><th>일차·방문자</th><th>내용 · 고칠 것</th><th class="c">캡처 이미지</th><th class="c">고칠 때</th></tr></thead>
       <tbody id="bugs"></tbody></table></div>
   <div class="sec" style="break-inside:auto" id="decsec"><h2>기획 결정 필요</h2><div id="decs"></div></div>
   <div class="sec" id="txtsec"><h2>같이 정리하면 좋은 글자</h2><ul id="texts"></ul></div>
@@ -71,6 +72,10 @@ tr{break-inside:avoid;page-break-inside:avoid}
   $("who").textContent = r.author; $("when").textContent = r.date; $("ver2").textContent = gv;
   $("min").textContent = r.minutesText || (r.minutes ? r.minutes + "분" : ""); $("froze").textContent = r.froze || "";
   if (r.orig) { $("origsec").style.display = ""; $("orig").innerHTML = r.orig.map(esc).join("<br>"); }
+  // intro: 테스트 정보 앞에 넣는 원문 머리 문단 [줄...]. checkNote: 확인 항목 설명에 덧붙임. bugHead: "문제" 열 이름 바꿈
+  if (r.intro) { $("intro").style.display = ""; $("intro").innerHTML = r.intro.map(function (l) { return '<p style="margin:0">' + esc(l) + "</p>"; }).join(""); }
+  if (r.checkNote) $("checknote").textContent = " " + r.checkNote;
+  if (r.bugHead) $("bughead").textContent = r.bugHead;
   var res = r.results || {}, n = 0, nrec = 0, cp = 0, cf = 0, cu = 0, cr = 0, html = "";
   q.checks.forEach(function (g) {
     var rows = "";
@@ -88,7 +93,7 @@ tr{break-inside:avoid;page-break-inside:avoid}
   });
   $("checks").innerHTML = html;
   if (!nrec) $("recnote").style.display = "none";
-  var m = n - nrec, bugs = r.bugs || [], now = bugs.filter(function (b) { return b.when === "즉시"; }).length;
+  var m = n - nrec, bugs = r.bugs || [], now = bugs.filter(function (b) { return String(b.when || "").indexOf("즉시") === 0; }).length;
   var noWhen = bugs.length > 0 && bugs.every(function (b) { return !b.when; });  // 원문에 "고칠 때"가 없는 보고서
   $("t1").textContent = cp + " / " + m; $("t2").textContent = cf + " / " + m; $("t3").textContent = cu + " / " + m;
   $("t4").textContent = cr + " / " + nrec; $("t5").textContent = noWhen ? "-" : now + "개";
