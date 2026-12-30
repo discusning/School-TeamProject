@@ -111,7 +111,7 @@ tr{break-inside:avoid;page-break-inside:avoid}
   if (q.submit) {
     q.order.forEach(function (t, i) { $("order" + (i + 1)).textContent = t; });
     $("ex4").previousElementSibling.textContent = q.shotNote;
-    $("ex4").parentNode.nextElementSibling.lastElementChild.previousElementSibling.textContent = "즉시 수정 · 나중 수정 중 하나만 남김 (PDF는 ○)";
+    $("ex4").parentNode.nextElementSibling.lastElementChild.previousElementSibling.textContent = "즉시 수정 · 나중 수정 중 하나만 남김";
     $("submit").outerHTML = rows2("내는 법", q.submit);
   }
   $("days").innerHTML = q.dayTable.map(function (r) {
